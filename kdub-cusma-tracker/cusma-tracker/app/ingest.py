@@ -54,12 +54,15 @@ def ingest(conn, vault_paths, actor: str = "cli") -> dict:
         files = sorted(p for p in vault.rglob("*") if p.is_file())
         for f in files:
             digest = _sha256_file(f)
+            if conn.execute("SELECT 1 FROM docs WHERE abs_path = ? AND sha256 = ?",
+                            (str(f), digest)).fetchone():
+                continue
             name_lower = f.name.lower()
             new_hints = _hints(name_lower)
             sensitive = _is_sensitive(name_lower)
 
             existing = conn.execute(
-                "SELECT id FROM docs WHERE sha256 = ? ORDER BY id LIMIT 1", (digest,)
+                "SELECT id FROM docs WHERE sha256 = ? AND duplicate_of IS NULL LIMIT 1", (digest,)
             ).fetchone()
             swap_old_id = None
             if existing:
@@ -122,6 +125,6 @@ def ingest(conn, vault_paths, actor: str = "cli") -> dict:
                              (cur.lastrowid, swap_old_id))
                 stats["duplicates"] += 1
     for k, v in stats.items():
-        audit(conn, actor, f"ingest:{k}", "batch", str(vault), None, {"count": v})
+        audit(conn, actor, f"ingest:{k}", "batch", ", ".join(map(str, vault_paths)), None, {"count": v})
     conn.commit()
     return stats

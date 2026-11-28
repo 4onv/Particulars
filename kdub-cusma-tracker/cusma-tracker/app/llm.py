@@ -32,12 +32,16 @@ def strip_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
+COUNTRY_CODES = {"CA", "US", "MX", "CN", "TW", "DE", "FR", "GB", "IT", "JP", "KR",
+                 "IN", "BR", "VN", "TH", "PH"}
+
+
 def normalize_country(raw: str) -> str | None:
     if not raw:
         return None
     key = re.sub(r"[^a-z]", "", strip_accents(raw).lower())
-    if not key:
-        return None
+    if key.upper() in COUNTRY_CODES:
+        return key.upper()
     aliases = {
         "canada": "CA", "cdn": "CA", "cana": "CA", "canadaca": "CA",
         "usa": "US", "us": "US", "unitedstates": "US", "etatsunis": "US", "uusa": "US",

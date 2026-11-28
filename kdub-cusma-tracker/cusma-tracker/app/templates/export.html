@@ -1,16 +1,13 @@
 {% extends "base.html" %}
+{% from 'ui.html' import icon %}
 {% block content %}
-<h1>Export dossier</h1>
-<div class="notice">
-  The dossier is generated from <b>the current evidence state</b>. If claims are still
-  <i>proposed</i>, the export says so — an unfinished review is visibly unfinished.
-  {{ review.approved }} claims approved / {{ review.proposed }} pending.
+<div class="page-heading"><div><h1>Export dossier</h1><p>Download the current evidence and review decisions for {{ product_line }}.</p></div></div>
+<section class="panel"><h2>Review status</h2><dl class="facts export-totals">
+  {% for state in ['approved','proposed','rejected'] %}<div><dt>{{ 'Awaiting review' if state == 'proposed' else state|capitalize }}</dt><dd>{{ review[state] }}</dd></div>{% endfor %}
+</dl><p class="small">Each export includes the review state at the time of download.</p></section>
+<div class="lower-grid downloads">
+  {% for ext, symbol, title, desc in [('json','file-description','Evidence dossier','Sources, excerpts, flags, decisions and the RVC snapshot.'),('csv','file-spreadsheet','Material input table','One row per input with supplier, origin, cost and evidence references.')] %}
+  <section class="panel"><div class="stat-icon">{{ icon(symbol) }}</div><h2>{{ title }}</h2><p>{{ desc }}</p><a class="button primary" href="/export/latest/{{ ext }}" download>{{ icon('download') }} Download {{ ext|upper }}</a></section>
+  {% endfor %}
 </div>
-<div class="nav">
-  <a class="btn" href="/export/latest/json">Download dossier (JSON)</a>
-  <a class="btn" href="/export/latest/csv">Download per-input table (CSV)</a>
-</div>
-{% if files %}
-<div class="card small">Generated: {{ files.json }} and {{ files.csv }}</div>
-{% endif %}
 {% endblock %}

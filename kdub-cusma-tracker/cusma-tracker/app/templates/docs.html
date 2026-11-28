@@ -1,20 +1,21 @@
 {% extends "base.html" %}
+{% from 'ui.html' import icon, badge %}
 {% block content %}
-<h1>Documents in the evidence store</h1>
-<table>
-  <tr><th>Path</th><th>Kind</th><th>Language</th><th>SHA-256 (short)</th><th>Claims</th><th>Notes</th></tr>
+<div class="page-heading"><div><h1>Document vault</h1><p>{{ docs|length }} files indexed for this workspace.</p></div></div>
+<section class="panel" aria-label="Indexed documents">
+  <div class="index-head doc-cols" aria-hidden="true"><span>Source file</span><span>Language</span><span>Claims</span><span></span></div>
   {% for d in docs %}
-  <tr>
-    <td><a href="/doc/{{ d.id }}">{{ d.path }}</a></td>
-    <td>{{ d.kind }}</td>
-    <td>{{ d.language or "?" }}{% if d.language == 'fr' %} <span class="badge fr">FR</span>{% endif %}</td>
-    <td class="small" style="font-family:var(--mono)">{{ d.sha256[:12] }}…</td>
-    <td>{{ d.nclaims }}</td>
-    <td class="small">
-      {% if d.duplicate_of %}<span class="badge low">duplicate of {{ d.dup_path }}</span>{% endif %}
-      {% if 'sensitive' in (d.meta_json or '') %}<span class="badge high">sensitive — quarantined</span>{% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
+  <details class="index-row">
+    <summary class="doc-cols"><span class="record-name"><i class="row-icon">{{ icon('file-description') }}</i>
+      <span><strong>{{ d.path|filename }}</strong><small>{{ d.kind|upper }}{% if d.sensitive %} · Quarantined{% elif d.duplicate_of %} · Duplicate{% endif %}</small></span></span>
+      <span>{{ d.language or 'Unknown' }}</span><span>{{ d.nclaims }}</span><span class="disclose">{{ icon('chevron-down') }}</span></summary>
+    <div class="row-body"><div class="document-meta"><p>{{ d.path }}</p>
+      <small class="document-hash">SHA-256 · {{ d.sha256 }}</small>
+      {% if d.duplicate_of %}<p>Duplicate of {{ d.dup_path }}</p>{% endif %}
+      {% if d.sensitive %}<p>Quarantined · contents withheld.</p>{% endif %}</div>
+      <a class="text-link" href="/doc/{{ d.id }}">Open {{ 'metadata' if d.sensitive else 'document' }} {{ icon('arrow-right') }}</a>
+    </div>
+  </details>
+  {% else %}<p class="empty">Run the evidence pipeline to index files from your vault.</p>{% endfor %}
+</section>
 {% endblock %}

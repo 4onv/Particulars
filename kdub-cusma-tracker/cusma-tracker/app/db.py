@@ -12,6 +12,7 @@ Schema notes:
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -129,6 +130,9 @@ CREATE TABLE IF NOT EXISTS kv (
 CREATE INDEX IF NOT EXISTS idx_claims_subject ON claims(subject_type, subject_ref);
 CREATE INDEX IF NOT EXISTS idx_claims_doc ON claims(doc_id);
 CREATE INDEX IF NOT EXISTS idx_flags_status ON flags(status);
+CREATE VIEW IF NOT EXISTS active_claims AS
+SELECT c.* FROM claims c JOIN docs d ON d.id = c.doc_id
+WHERE c.status != 'rejected' AND d.duplicate_of IS NULL;
 """
 
 
@@ -148,7 +152,7 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
 
 def audit(conn: sqlite3.Connection, actor: str, action: str,
           entity_type: str = "", entity_id: str = "",
-          before: dict | None = None, after: dict | None = None) -> None:
+          before: dict | None = None, after: dict | None = None, *, commit: bool = True) -> None:
     conn.execute(
         "INSERT INTO audit_log (ts, actor, action, entity_type, entity_id, before_json, after_json)"
         " VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -156,15 +160,28 @@ def audit(conn: sqlite3.Connection, actor: str, action: str,
          json.dumps(before, ensure_ascii=False) if before is not None else None,
          json.dumps(after, ensure_ascii=False) if after is not None else None),
     )
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
-def kv_set(conn: sqlite3.Connection, key: str, value: str) -> None:
+def kv_set(conn: sqlite3.Connection, key: str, value: str, *, commit: bool = True) -> None:
     conn.execute("INSERT INTO kv (k, v) VALUES (?, ?)"
                  " ON CONFLICT(k) DO UPDATE SET v = excluded.v", (key, value))
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def kv_get(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
     row = conn.execute("SELECT v FROM kv WHERE k = ?", (key,)).fetchone()
     return row["v"] if row else default
+
+
+def usd_cad_rate(conn: sqlite3.Connection, fx: dict):
+    for value, source in ((kv_get(conn, "fx_usd_cad"), "recorded decision"), (fx.get("USD_CAD"), "config")):
+        try:
+            rate = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(rate) and rate > 0:
+            return rate, source
+    return None, None

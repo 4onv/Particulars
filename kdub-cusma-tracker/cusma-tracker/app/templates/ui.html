@@ -1,0 +1,48 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/vendor/tabler.svg#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro wordmark() -%}
+<span class="wordmark"><span>Part</span>iculars</span>
+{%- endmacro %}
+
+{% macro nav_link(href, symbol, label, active=false, count=none) -%}
+<a class="nav-link{% if active %} selected{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+  {{ icon(symbol) }}<span>{{ label }}</span>{% if count is not none %}<span class="nav-count">{{ count }}</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro navigation(path, open_flags) %}
+<nav aria-label="Workspace">
+  {{ nav_link('/', 'layout-dashboard', 'Overview', path == '/') }}
+  {{ nav_link('/#materials', 'stack-2', 'Material inputs', path.startswith('/input/')) }}
+  {{ nav_link('/worksheet', 'chart-bar', 'RVC worksheet', path == '/worksheet') }}
+  <div class="nav-divider"></div>
+  {{ nav_link('/flags', 'flag-3', 'Review flags', path == '/flags', open_flags) }}
+  {{ nav_link('/docs', 'folders', 'Documents', path == '/docs' or path.startswith('/doc/')) }}
+  {{ nav_link('/export', 'file-export', 'Export dossier', path == '/export') }}
+</nav>
+{% endmacro %}
+
+{% macro badge(value) -%}
+<span class="badge {{ value }}">{{ value|replace('_',' ')|capitalize }}</span>
+{%- endmacro %}
+
+{% macro pct(value) -%}
+{% if value is number %}{{ '%g'|format(value) }}%{% else %}—{% endif %}
+{%- endmacro %}
+
+{% macro quantity(value, unit='') -%}
+{% if value is number %}{{ value }}{% if unit %} {{ unit }}{% endif %}{% else %}—{% endif %}
+{%- endmacro %}
+
+{% macro classification_rows(suggestions) %}
+{% for h in suggestions %}
+<div class="compact-row"><div class="grow"><strong>{{ h.hs_code }}</strong><small>{{ h.description }}</small></div>
+  {{ badge(h.status) }}<div class="actions">
+    {% if h.status != 'confirmed' %}<form method="post" action="/hs/{{ h.id }}/confirm"><button>Confirm</button></form>{% endif %}
+    {% if h.status != 'rejected' %}<form method="post" action="/hs/{{ h.id }}/reject"><button class="warn">Reject</button></form>{% endif %}
+    {% if h.status != 'proposed' %}<form method="post" action="/hs/{{ h.id }}/repropose"><button class="ghost">Undo decision</button></form>{% endif %}
+  </div></div>
+{% else %}<p class="empty">No classification suggested.</p>{% endfor %}
+{% endmacro %}

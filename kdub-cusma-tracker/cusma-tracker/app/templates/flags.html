@@ -1,37 +1,29 @@
 {% extends "base.html" %}
+{% from 'ui.html' import icon, badge %}
 {% block content %}
-<h1>Flag board</h1>
-<div class="nav">
-  <a class="btn" href="/flags?status=open">Open</a>
-  <a class="btn" href="/flags?status=acknowledged">Acknowledged</a>
-  <a class="btn" href="/flags?status=resolved">Resolved</a>
-  <a class="btn" href="/flags?status=all">All</a>
-</div>
-<table>
-  <tr><th>Severity</th><th>Kind</th><th>Subject</th><th>Message &amp; evidence</th><th>Status</th><th>Actions</th></tr>
+<div class="page-heading"><div><h1>Review flags</h1><p>Inspect a finding and the source that triggered it.</p></div></div>
+<nav class="filter-tabs" aria-label="Flag status">
+  {% for key in ['open','acknowledged','resolved','all'] %}
+  <a href="/flags?status={{ key }}" {% if key == status_filter %}aria-current="page"{% endif %}>
+    {{ key|capitalize }} <span>{{ counts|sum(attribute='n') if key == 'all' else (counts|selectattr('status','equalto',key)|sum(attribute='n')) }}</span>
+  </a>{% endfor %}
+</nav>
+<section class="panel" aria-label="Findings">
+  <div class="index-head flag-cols" aria-hidden="true"><span>Finding / subject</span><span>Severity</span><span>Status</span><span></span></div>
   {% for f in flags %}
-  <tr>
-    <td><span class="badge {{ f.severity }}">{{ f.severity }}</span></td>
-    <td><b>{{ f.kind }}</b></td>
-    <td class="small">{{ f.subject_ref }}</td>
-    <td>{{ f.message }}
-      {% if f.evidence_doc_id %}<a class="small" href="/doc/{{ f.evidence_doc_id }}">[open source doc]</a>{% endif %}</td>
-    <td><span class="badge {{ 'verified' if f.status == 'resolved' else ('medium' if f.status == 'acknowledged' else 'high') }}">{{ f.status }}</span></td>
-    <td>
-      {% if f.status == 'open' %}
-      <form method="post" action="/flag/{{ f.id }}/acknowledge" class="inline"><button class="ghost" type="submit">Ack</button></form>
-      {% endif %}
-      {% if f.status != 'resolved' %}
-      <form method="post" action="/flag/{{ f.id }}/resolve" class="inline"><button type="submit">Resolve</button></form>
-      {% else %}
-      <form method="post" action="/flag/{{ f.id }}/reopen" class="inline"><button class="ghost" type="submit">Reopen</button></form>
-      {% endif %}
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="6" class="small">No flags under this filter.</td></tr>
-  {% endfor %}
-</table>
-<p class="small">Flags are derived, rebuildable facts about the evidence. Acknowledged/resolved
-states survive pipeline re-runs — this board is the review queue.</p>
+  <details class="index-row" id="flag-{{ f.id }}">
+    <summary class="flag-cols"><span class="record-name"><i class="row-icon">{{ icon('flag-3') }}</i>
+      <span><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small>{{ f.subject_ref|filename }}</small></span></span>
+      {{ badge(f.severity) }}{{ badge(f.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
+    <div class="row-body finding-body"><p>{{ f.message }}</p>
+      {% if f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}{% if f.evidence_claim_id %}?claim={{ f.evidence_claim_id }}#c{{ f.evidence_claim_id }}{% endif %}">{{ icon('file-description') }}{{ f.evidence_path|filename or 'Open source' }}</a>{% endif %}
+      <div class="actions">
+        {% if f.status == 'open' %}<form method="post" action="/flag/{{ f.id }}/acknowledge"><button class="ghost">Acknowledge</button></form>{% endif %}
+        {% if f.status != 'resolved' %}<form method="post" action="/flag/{{ f.id }}/resolve"><button>Mark resolved</button></form>
+        {% else %}<form method="post" action="/flag/{{ f.id }}/reopen"><button class="ghost">Reopen</button></form>{% endif %}
+      </div>
+    </div>
+  </details>
+  {% else %}<p class="empty">No flags under this filter.</p>{% endfor %}
+</section>
 {% endblock %}

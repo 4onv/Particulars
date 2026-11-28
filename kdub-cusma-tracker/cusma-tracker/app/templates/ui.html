@@ -7,7 +7,7 @@
 {%- endmacro %}
 
 {% macro nav_link(href, symbol, label, active=false, count=none) -%}
-<a class="nav-link{% if active %} selected{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+<a class="nav-link{% if active %} selected{% endif %}" href="{{ href }}"{% if href in ('/', '/#materials') %} data-section="{{ 'overview' if href == '/' else 'materials' }}"{% endif %}{% if active %} aria-current="page"{% endif %}>
   {{ icon(symbol) }}<span>{{ label }}</span>{% if count is not none %}<span class="nav-count">{{ count }}</span>{% endif %}
 </a>
 {%- endmacro %}
@@ -36,13 +36,26 @@
 {% if value is number %}{{ value }}{% if unit %} {{ unit }}{% endif %}{% else %}—{% endif %}
 {%- endmacro %}
 
-{% macro classification_rows(suggestions) %}
+{% macro review_actions(id, status, demo, approve_label='Approve') %}
+{% if not demo or demo.claim_id == id %}
+<div class="actions">
+  {% for action, target, label, style in [('approve','approved',approve_label,'primary'),('reject','rejected','Reject','warn'),('repropose','proposed','Undo decision','ghost')] %}
+    {% if status != target %}
+      {% if demo %}<a class="button {{ style }}" href="/_sample/{{ target }}/">{{ label }}</a>
+      {% else %}<form method="post" action="/claim/{{ id }}/{{ action }}"><button class="{{ style }}">{{ label }}</button></form>{% endif %}
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro classification_rows(suggestions, readonly=false) %}
 {% for h in suggestions %}
 <div class="compact-row"><div class="grow"><strong>{{ h.hs_code }}</strong><small>{{ h.description }}</small></div>
-  {{ badge(h.status) }}<div class="actions">
+  {{ badge(h.status) }}{% if not readonly %}<div class="actions">
     {% if h.status != 'confirmed' %}<form method="post" action="/hs/{{ h.id }}/confirm"><button>Confirm</button></form>{% endif %}
     {% if h.status != 'rejected' %}<form method="post" action="/hs/{{ h.id }}/reject"><button class="warn">Reject</button></form>{% endif %}
     {% if h.status != 'proposed' %}<form method="post" action="/hs/{{ h.id }}/repropose"><button class="ghost">Undo decision</button></form>{% endif %}
-  </div></div>
+  </div>{% endif %}</div>
 {% else %}<p class="empty">No classification suggested.</p>{% endfor %}
 {% endmacro %}

@@ -7,7 +7,8 @@
 
   let seen = false;
   try { seen = sessionStorage.getItem(seenKey) === "1"; } catch { /* Storage is optional. */ }
-  const autoPlay = location.pathname === "/" && !location.hash && !seen &&
+  const overview = root.dataset.view === "overview";
+  const autoPlay = overview && !location.hash && !seen &&
     !reducedMotion.matches && typeof HTMLDialogElement !== "undefined";
   if (autoPlay) root.classList.add("intro-pending");
 
@@ -25,13 +26,14 @@
 
     function play(manual) {
       if (!intro || !intro.showModal || intro.open) return;
+      buildPhoneCase(intro.querySelector(".phone-case"));
       playedManually = manual;
       try { sessionStorage.setItem(seenKey, "1"); } catch { /* Private browsing. */ }
       intro.showModal();
       root.classList.add("intro-active");
       intro.querySelector("[data-close-intro]").focus({preventScroll: true});
       // A timeout also releases the dialog if a stylesheet or animation fails to load.
-      fallback = window.setTimeout(finish, reducedMotion.matches ? 2800 : 6100);
+      fallback = window.setTimeout(finish, reducedMotion.matches ? 2800 : 7200);
     }
 
     if (intro) {
@@ -77,10 +79,10 @@
     function syncAnchor() {
       const target = document.getElementById(location.hash.slice(1));
       if (target?.matches("details.index-row")) target.open = true;
-      if (location.pathname === "/") {
-        const current = location.hash === "#materials" ? "/#materials" : "/";
-        for (const link of document.querySelectorAll('.nav-link[href="/"], .nav-link[href="/#materials"]')) {
-          const active = link.getAttribute("href") === current;
+      if (overview) {
+        const current = location.hash === "#materials" ? "materials" : "overview";
+        for (const link of document.querySelectorAll(".nav-link[data-section]")) {
+          const active = link.dataset.section === current;
           link.classList.toggle("selected", active);
           if (active) link.setAttribute("aria-current", "page");
           else link.removeAttribute("aria-current");
@@ -94,4 +96,37 @@
     syncAnchor();
     window.addEventListener("hashchange", syncAnchor);
   });
+
+  // Extrude the rounded outline between the two faces. Each tangent surface
+  // spans the full case depth, including when the handset is exactly edge-on.
+  function buildPhoneCase(shell) {
+    if (shell.childElementCount) return;
+    const width = 100;
+    const height = width * 903 / 440;
+    const radius = 14.6;
+    const corners = [
+      [width - radius, radius], [width - radius, height - radius],
+      [radius, height - radius], [radius, radius],
+    ];
+    const outline = [];
+    for (const [corner, [cx, cy]] of corners.entries()) {
+      for (let step = 0; step <= 8; step++) {
+        const angle = (corner - 1 + step / 8) * Math.PI / 2;
+        outline.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+      }
+    }
+    const facets = document.createDocumentFragment();
+    for (const [i, [x, y]] of outline.entries()) {
+      const [nx, ny] = outline[(i + 1) % outline.length];
+      const angle = Math.atan2(ny - y, nx - x);
+      const facet = document.createElement("i");
+      facet.style.left = ((nx + x) / 2) + "%";
+      facet.style.top = ((ny + y) / (2 * height) * 100) + "%";
+      facet.style.width = "calc(" + Math.hypot(nx - x, ny - y) + "% + .35px)";
+      facet.style.setProperty("--tangent", angle + "rad");
+      facet.style.setProperty("--reflection", (0.77 + 0.21 * Math.cos(angle - 0.65)).toFixed(3));
+      facets.append(facet);
+    }
+    shell.append(facets);
+  }
 })();

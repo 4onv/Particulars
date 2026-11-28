@@ -4,6 +4,11 @@ Particulars helps a small manufacturer answer a buyer’s question about where a
 comes from. A reviewer can open a bracket’s bill of materials, inspect the exact
 line on a supplier invoice, record an origin decision and export the updated evidence.
 
+[Open the public Particulars demo](https://4onv.github.io/Particulars/). Select
+**Review sample invoice** to inspect the fastener supplier’s origin statement.
+Approve or reject it to see the dashboard, worksheet and downloads reflect that choice.
+Anyone can explore the fictional vault independently.
+
 ![The Particulars opening sequence with the live product on a rotating phone](docs/particulars-intro.gif)
 
 ## Run the workspace

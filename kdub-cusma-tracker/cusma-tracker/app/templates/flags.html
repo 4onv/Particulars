@@ -17,11 +17,11 @@
       {{ badge(f.severity) }}{{ badge(f.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
     <div class="row-body finding-body"><p>{{ f.message }}</p>
       {% if f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}{% if f.evidence_claim_id %}?claim={{ f.evidence_claim_id }}#c{{ f.evidence_claim_id }}{% endif %}">{{ icon('file-description') }}{{ f.evidence_path|filename or 'Open source' }}</a>{% endif %}
-      <div class="actions">
+      {% if not public_demo %}<div class="actions">
         {% if f.status == 'open' %}<form method="post" action="/flag/{{ f.id }}/acknowledge"><button class="ghost">Acknowledge</button></form>{% endif %}
         {% if f.status != 'resolved' %}<form method="post" action="/flag/{{ f.id }}/resolve"><button>Mark resolved</button></form>
         {% else %}<form method="post" action="/flag/{{ f.id }}/reopen"><button class="ghost">Reopen</button></form>{% endif %}
-      </div>
+      </div>{% endif %}
     </div>
   </details>
   {% else %}<p class="empty">No flags under this filter.</p>{% endfor %}

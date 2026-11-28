@@ -28,6 +28,19 @@ and Escape open the dashboard immediately. **Replay intro** starts it again. The
 workspace adapts to a phone and respects the system's reduced-motion preference.
 The bracket image is an illustration. The evidence viewer shows the stored source text.
 
+### Public sample on GitHub Pages
+
+The [public workspace](https://4onv.github.io/Particulars/) opens with the studio reveal.
+**Review sample invoice** leads to the fastener origin statement. Each decision opens
+its corresponding dashboard and dossier. The public sample includes read-only views
+of the other materials, documents, flags and classifications. Run the local workspace
+for independent review of every claim and for exchange-rate entry.
+
+The Pages workflow builds the three sample outcomes through the real review endpoint,
+using a fresh database and the shipped fictional vault each time. To reproduce the
+static site locally, run `python -m app.pages PATH_TO_EMPTY_DIRECTORY` and serve
+that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
+
 ### Real event data — licensing warning
 
 The real K-Dub Hacks dataset (the Avonbrook data room) is provided for this event only

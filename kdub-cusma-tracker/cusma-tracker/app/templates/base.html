@@ -2,7 +2,7 @@
 {% set path = request.url.path %}
 {% set page_title = {'/':'Overview','/worksheet':'RVC worksheet','/flags':'Review flags','/docs':'Documents','/export':'Export dossier'}.get(path, 'Material review' if path.startswith('/input/') else 'Source document') %}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-view="{{ 'overview' if path == '/' else 'record' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,7 +31,7 @@
     <header class="topbar">
       <div class="breadcrumbs"><span>Workspace</span>{{ icon('chevron-right') }}<strong>{{ page_title }}</strong></div>
       <a class="mobile-brand" href="/">{{ wordmark() }}</a>
-      <div class="topbar-context"><span class="vault-tag"><i></i>{{ 'Sample vault' if sample_vault else 'Evidence vault' }}</span>
+      <div class="topbar-context"><span class="vault-tag"><i></i>{{ 'Public sample' if public_demo else ('Sample vault' if sample_vault else 'Evidence vault') }}</span>
         <span class="workspace-avatar" aria-label="Avonbrook Precision Works">AP</span></div>
       <details class="mobile-menu"><summary aria-label="Workspace navigation">{{ icon('menu-2') }}</summary>{{ navigation(path, open_flags) }}</details>
     </header>

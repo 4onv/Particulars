@@ -9,9 +9,9 @@
 <div class="notice">
   <div><strong>{{ 'Recorded exchange rate' if snapshot.fx.resolved else 'Exchange rate needed' }}</strong>
     <p>{% if snapshot.fx.resolved %}1 USD = {{ snapshot.fx.usd_cad }} CAD.{% else %}Estimates use a 1.00 USD/CAD preview until a reviewer records a rate.{% endif %}</p></div>
-  <form method="post" action="/worksheet/fx" class="fx">
+  {% if not public_demo %}<form method="post" action="/worksheet/fx" class="fx">
     <label for="fx">CAD per USD</label><input type="number" step="any" min="0.000001" name="rate" id="fx" value="{{ snapshot.fx.usd_cad if snapshot.fx.resolved else '' }}" placeholder="e.g. 1.37" required>
-    <button>Record rate</button></form>
+    <button>Record rate</button></form>{% endif %}
 </div>{% endif %}
 <div class="method-grid">
 {% for method, title in [('transaction_value','Transaction value'),('net_cost','Net cost')] %}{% set m=snapshot.rvc[method] %}
@@ -37,7 +37,7 @@
     <span>{% if s.rvc_floor_gain %}RVC +{{ s.rvc_floor_gain }} pts{% endif %}{% if s.rvc_floor_gain and s.ca_gain %} · {% endif %}{% if s.ca_gain %}CA +{{ s.ca_gain }} pts{% endif %}</span>{{ icon('chevron-right') }}</a>{% else %}<p class="empty">No gains identified from current records.</p>{% endfor %}
 </section>
 {% if product_hs %}<section class="panel"><div class="panel-header"><div><h2>Finished product classification</h2><p>Review the suggested HS code for {{ product_line }} against the current tariff schedule.</p></div></div>
-  {{ classification_rows(product_hs) }}</section>{% endif %}
+  {{ classification_rows(product_hs, public_demo) }}</section>{% endif %}
 {% if snapshot.unresolved %}<section class="panel"><h2>Unresolved questions</h2><ul>{% for u in snapshot.unresolved %}<li>{{ u }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="small">The thresholds are illustrative. A reviewer must verify the applicable rule before relying on these estimates.</p>
 {% endif %}

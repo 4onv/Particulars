@@ -1,49 +1,101 @@
-/* The dashboard is already rendered. Only the first visit to / plays the reveal. */
+/* The light gets a full beat of its own before the product enters. */
 html.intro-pending, html.intro-pending body { background: #000 }
 .intro-pending .shell { visibility: hidden }
 html.intro-active { overflow: hidden }
-.intro { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; overflow: hidden; margin: 0; padding: 0; border: 0; background: #000; color: #f7f4e8 }
-.intro::backdrop { background: #000 }
-.intro[open] { display: grid; place-items: center; animation: intro-finish .42s ease 5.25s both }
-.intro-light { position: absolute; inset: -10%; background: radial-gradient(ellipse at center, #e6c785 0%, #8f784c 12%, #453c2b 27%, #171611 49%, #070706 65%, #000 82%); animation: light-rise 1.8s cubic-bezier(.19,1,.22,1) .28s both }
-.intro-stage { position: relative; width: min(96%, 1450px); display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,31%) minmax(0,1fr); align-items: center; gap: clamp(15px,2vw,38px) }
-.intro-name, .intro-copy, .phone-stage { animation: scene-appear .9s ease .72s both }
-.intro-name { justify-self: end; line-height: 1 }.intro-name .wordmark { font-size: clamp(43px,6.7vw,110px); letter-spacing: -.078em }
-.intro-copy { justify-self: start; font-size: clamp(21px,2.3vw,38px); letter-spacing: -.045em; line-height: 1.15; font-weight: 500 }
-.phone-stage { perspective: 1100px; width: 100%; height: min(59vh,470px); display: grid; place-items: center }
-.phone-turn { height: 100%; aspect-ratio: 440/903; position: relative; transform-style: preserve-3d; animation: phone-rotation 3.45s cubic-bezier(.57,.04,.25,1) 1.4s both }
-.phone-front, .phone-back, .phone-edge { position: absolute; inset: 0; border-radius: 15% / 7.3% }
+.intro {
+  --case-depth: clamp(15px, 3.25vh, 26px);
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  overflow: hidden; margin: 0; padding: 0; border: 0; color: #fafafa; background: #000;
+}
+.intro::backdrop { background: transparent }
+.intro[open] { display: grid; place-items: center; animation: intro-finish .5s ease-in-out 6.05s both }
+.intro-light {
+  position: absolute; inset: -20%; pointer-events: none;
+  background: radial-gradient(ellipse 33% 45% at 50% 49%, #fff 0%, #e6e7e9 10%, #acaeb2 23%,
+    #64666a 40%, #333538 56%, #121315 75%, #040405 90%, #000 100%);
+  transform-origin: 50% 49%; animation: light-rise 1.22s cubic-bezier(.25,.64,.29,1) .22s both;
+}
+.intro-stage {
+  position: relative; width: min(94%, 1510px); display: grid; align-items: center;
+  grid-template-columns: minmax(0,1fr) minmax(210px,30%) minmax(0,1fr); gap: clamp(19px,3vw,52px);
+}
+.intro-name, .intro-copy { animation: scene-appear .62s ease-out 1.56s both }
+.intro-name { justify-self: end; line-height: 1 }
+.intro-name .wordmark { font-size: clamp(43px,6.35vw,104px); font-weight: 650; letter-spacing: -.057em }
+.intro-name .wordmark > span { color: #f8ce63 }
+.intro-copy {
+  justify-self: start; color: #fff; max-width: 18ch; font-size: clamp(22px,2.25vw,36px);
+  font-weight: 550; letter-spacing: -.023em; line-height: 1.18; text-wrap: balance;
+}
+.phone-stage {
+  perspective: 1250px; width: 100%; height: min(60vh,495px); display: grid; place-items: center;
+  animation: scene-appear .6s ease-out 1.48s both;
+}
+.phone-turn {
+  height: 100%; aspect-ratio: 440/903; position: relative; transform-style: preserve-3d;
+  animation: phone-rotation 3.18s cubic-bezier(.55,.04,.31,1) 2.43s both;
+}
+.phone-front, .phone-back, .phone-case { position: absolute; inset: 0; border-radius: 14.6% / 7.1% }
 .phone-front, .phone-back { backface-visibility: hidden; -webkit-backface-visibility: hidden }
-.phone-front { transform: translateZ(4px); background: #141512; overflow: hidden }
-.phone-back { transform: rotateY(180deg) translateZ(4px) }.phone-back img, .phone-bezel { position: absolute; inset: 0; width: 100%; height: 100% }
-.phone-edge { inset-inline: 1.5%; background: #9a8e70; box-shadow: inset 0 0 0 2px #c6b99b }
-.phone-edge::after { content: ""; position: absolute; top: 6%; bottom: 6%; left: 50%; width: 8px; background: #8a8274; transform: rotateY(90deg); transform-origin: center }
-.phone-screen { position: absolute; inset: 2.1% 4.6%; background: #f5f5ef; color: var(--ink); overflow: hidden; border-radius: 10% / 5%; display: flex; flex-direction: column; container-type: inline-size }
-.phone-brand { background: var(--black); color: white; padding: 14% 8% 7%; line-height: 1 }
-.phone-brand .wordmark { font-size: 10cqw }
-.phone-page { padding: 7%; font-size: 6cqw; line-height: 1.25 }
-.phone-context { display: block; color: var(--muted); font-size: 5cqw; margin-bottom: 2% }
-.phone-page > strong { display: block; font-size: 11cqw; font-weight: 600; letter-spacing: -.06em }
-.phone-product { margin: 7% 0; background: #23241e; color: #f5d477; height: 34cqw; border-radius: 4cqw; display: flex; align-items: center; padding: 6%; font-size: 8cqw; font-weight: 650; letter-spacing: -.045em }
-.phone-product img { width: 52%; height: auto; margin-left: auto }
-.phone-totals { display: flex; gap: 7%; margin-bottom: 8% }
-.phone-totals div { flex: 1; background: white; border: 1px solid var(--line); border-radius: 3cqw; padding: 5%; font-size: 5cqw }
-.phone-totals b { display: block; font-size: 10cqw; font-weight: 600 }
-.phone-label { font-size: 6.5cqw }.phone-row { display: flex; align-items: center; gap: 4%; padding: 3% 0; border-bottom: 1px solid var(--line); font-size: 5.4cqw }.phone-row b { margin-left: auto }.phone-row .swatch { width: 3cqw; height: 3cqw }
-.skip-intro { position: absolute; right: clamp(14px,3vw,50px); bottom: clamp(14px,4vh,60px); display: flex; align-items: center; gap: 10px; background: #171712; border: 1px solid #746b54; color: #f3e9cc; border-radius: 30px; padding: 9px 15px; font-size: 13px; animation: scene-appear .4s ease 1s both }
-@keyframes light-rise { from { opacity: 0; transform: scale(.015) } to { opacity: 1; transform: scale(1) } }
+.phone-front { transform: translateZ(calc(var(--case-depth) / 2)); background: #17181a; overflow: hidden }
+.phone-back { transform: rotateY(180deg) translateZ(calc(var(--case-depth) / 2)); overflow: hidden; background: #434549 }
+.phone-back img, .phone-bezel { position: absolute; inset: 0; width: 100%; height: 100% }
+.phone-back img { filter: grayscale(1) }
+.phone-case { transform-style: preserve-3d }
+.phone-case i, .case-key {
+  position: absolute; display: block;
+  background: linear-gradient(0deg, #caced3 0%, #50545a 8%, #888d94 15%, #b9bec4 38%, #989da4 67%, #dfe3e7 90%, #62666a 100%);
+}
+.phone-case i {
+  height: var(--case-depth); filter: brightness(var(--reflection));
+  transform: translate(-50%,-50%) rotateZ(var(--tangent)) rotateX(90deg);
+}
+.case-key { width: calc(var(--case-depth) * .47); border: 1px solid #63676c; border-radius: 3px; backface-visibility: hidden }
+.case-key-power { right: 0; top: 30%; height: 12%; transform: translateX(50%) rotateY(90deg) translateZ(1px) }
+.case-key-volume { left: 0; top: 22%; height: 18%; transform: translateX(-50%) rotateY(-90deg) translateZ(1px) }
+
+.phone-screen {
+  position: absolute; inset: 2.1% 4.6%; overflow: hidden; border-radius: 10% / 5%;
+  display: flex; flex-direction: column; container-type: inline-size; background: #f6f6f0; color: var(--ink);
+}
+.phone-brand { background: #181917; color: white; padding: 16% 8% 7%; line-height: 1 }
+.phone-brand .wordmark { font-size: 11cqw; letter-spacing: -.05em }
+.phone-page { padding: 8% 7%; font-size: 6cqw; line-height: 1.26 }
+.phone-page > strong { display: block; font-size: 11.8cqw; font-weight: 650; letter-spacing: -.045em }
+.phone-product { margin: 7% 0; background: #23241f; color: #ffdc7f; height: 36cqw; border-radius: 4cqw; display: flex; align-items: center; padding: 6%; font-size: 8cqw; font-weight: 650 }
+.phone-product span { white-space: nowrap; font-size: 7.6cqw; letter-spacing: -.025em }
+.phone-product img { width: 44%; min-width: 0; height: auto; margin-left: auto }
+.phone-totals { display: flex; gap: 6%; margin-bottom: 8% }
+.phone-totals div { flex: 1; background: #fff; border: 1px solid #d0d2c8; border-radius: 3cqw; padding: 5%; font-size: 5.5cqw; white-space: nowrap }
+.phone-totals b { display: block; font-size: 11cqw; font-weight: 650 }
+.phone-label { font-size: 7.1cqw }
+.phone-row { display: flex; align-items: center; gap: 4%; padding: 3.5% 0; border-bottom: 1px solid #d5d6ce; font-size: 5.9cqw }
+.phone-row b { margin-left: auto }.phone-row .swatch { width: 3cqw; height: 3cqw }
+.skip-intro {
+  position: absolute; right: clamp(16px,3vw,50px); bottom: clamp(16px,4vh,60px); display: flex;
+  align-items: center; gap: 10px; background: #151516; border: 1px solid #616164; color: #f6f6f7;
+  border-radius: 30px; min-height: 42px; padding: 9px 16px; font-size: 13px; animation: scene-appear .35s ease 1.65s both;
+}
+@keyframes light-rise { from { opacity: 0; transform: scale(.035) } to { opacity: 1; transform: scale(1) } }
 @keyframes scene-appear { from { opacity: 0 } to { opacity: 1 } }
-@keyframes phone-rotation { 0%,10% { transform: rotateZ(7deg) rotateX(-5deg) rotateY(-19deg) } 90%,100% { transform: rotateZ(7deg) rotateX(-5deg) rotateY(341deg) } }
+@keyframes phone-rotation {
+  from { transform: rotateZ(5deg) rotateX(-4deg) rotateY(-23deg) }
+  to { transform: rotateZ(5deg) rotateX(-4deg) rotateY(337deg) }
+}
 @keyframes intro-finish { from { opacity: 1 } to { opacity: 0 } }
-@media (max-width: 640px) {
-  .intro-stage { display: flex; flex-direction: column; gap: min(3vh,20px) }
-  .intro-name .wordmark { font-size: clamp(43px,10vw,64px) }
-  .intro-copy { text-align: center; font-size: clamp(17px,4.5vw,24px) }.intro-copy br { display: none }
-  .phone-stage { height: min(48vh,410px) }
+
+@media (max-width: 660px) {
+  .intro { --case-depth: clamp(14px,2.6vh,22px) }
+  .intro-light { inset: -40%; background: radial-gradient(ellipse 45% 23% at 50% 50%,#fff 0%,#d1d2d5 19%,#75777b 38%,#303236 61%,#101113 83%,#000 100%) }
+  .intro-stage { display: flex; flex-direction: column; gap: min(3.1vh,25px) }
+  .intro-name .wordmark { font-size: clamp(44px,11.5vw,65px) }
+  .intro-copy { max-width: 25ch; text-align: center; font-size: clamp(19px,4.7vw,25px) }
+  .intro-copy br { display: none }
+  .phone-stage { height: min(46vh,415px) }
   .skip-intro { bottom: max(12px,env(safe-area-inset-bottom)) }
 }
-@media (max-height: 440px) and (min-width: 641px) { .phone-stage { height: 72vh } }
+@media (max-height: 440px) and (min-width: 661px) { .phone-stage { height: 72vh } }
 @media (prefers-reduced-motion: reduce) {
   .intro[open], .intro-light, .intro-name, .intro-copy, .phone-stage, .phone-turn, .skip-intro { animation: none }
-  .phone-turn { transform: rotateZ(5deg) rotateY(-14deg) }
+  .phone-turn { transform: rotateZ(5deg) rotateY(-23deg) }
 }

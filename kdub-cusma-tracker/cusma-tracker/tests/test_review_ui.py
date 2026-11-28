@@ -24,6 +24,46 @@ def boltamer_claim(conn):
         " c.predicate='origin_country' AND d.path LIKE '%Boltamer%'").fetchone()
 
 
+def test_supplier_reply_requires_a_cited_decision_and_survives_rebuild(env, client):
+    conn, _ = env
+    component = "PC-ISOPAD-40A"
+    route = "/evidence-request/" + component
+    request = client.get(route).context["evidence_request"]
+    assert request["attachment"] == "A-1" and request["invoice"] == "PC-26-0091"
+    assert client.get("/evidence-request/HW-FST-KIT-M10").status_code == 404
+    def pad():
+        return next(i for i in client.get("/export/latest/json").json()["inputs"] if i["component"] == component)
+
+    first = {"title": "Initial reply", "text": "We are looking for the declaration."}
+    for _ in range(2):
+        assert client.post(route + "/receive", data=first).status_code == 303
+    received = client.get(route).context["evidence_request"]
+    assert received["stage"] == "received" and pad()["origin_status"] == "unknown"
+    assert len(pad()["supplier_responses"]) == 1
+    assert not conn.execute("SELECT 1 FROM flags WHERE kind='MISSING_DOCUMENT' AND evidence_claim_id=?",
+                            (request["source_claim_id"],)).fetchone()
+    quote = "Country of origin: Canada."
+    final = {"title": "Attachment A-1", "text": f"Invoice PC-26-0091\nPart {component}\n{quote}"}
+    assert client.post(route + "/receive", data=final).status_code == 409
+    old_id = received["response"]["doc_id"]
+    assert client.post(route + "/receive", data={**final, "previous_doc_id": old_id}).status_code == 303
+    new_id = client.get(route).context["evidence_request"]["response"]["doc_id"]
+    decision = {"doc_id": new_id, "country": "CA", "quote": quote}
+    assert client.post(route + "/verify", data={**decision, "doc_id": old_id}).status_code == 409
+    assert client.post(route + "/verify", data={**decision, "quote": "Origin is fictional."}).status_code == 422
+    for _ in range(2):
+        assert client.post(route + "/verify", data=decision).status_code == 303
+    assert client.post("/pipeline/rebuild").status_code == 303
+    row = pad()
+    assert (row["origin_status"], row["origin_country"]) == ("verified", "CA")
+    history = row["supplier_responses"]
+    assert [i["current"] for i in history] == [False, True]
+    assert history[-1]["quote"] == quote and history[-1]["text"] == final["text"]
+    assert history[-1]["reviewed_by"] == "web-ui" and history[-1]["invoice_quote"] == request["source_quote"]
+    assert client.post(f"/claim/{history[-1]['claim_id']}/reject").status_code == 303
+    assert pad()["origin_status"] == "unknown"
+
+
 def test_empty_workspace_and_document_routes(tmp_path):
     with TestClient(create_app(Config(db_path=tmp_path / "new.db"))) as http:
         assert "No material inputs yet" in http.get("/").text
@@ -161,4 +201,5 @@ def test_ingesting_an_unchanged_vault_keeps_document_ids(env):
     before = conn.execute("SELECT id, sha256, duplicate_of FROM docs ORDER BY id").fetchall()
     stats = ingest(conn, cfg.vault_paths)
     assert stats["docs"] == stats["duplicates"] == 0
+    assert stats["unchanged"] == len(before)
     assert conn.execute("SELECT id, sha256, duplicate_of FROM docs ORDER BY id").fetchall() == before

@@ -49,6 +49,16 @@ CREATE TABLE IF NOT EXISTS claims (
   reviewed_at TEXT,
   reviewed_by TEXT
 );
+CREATE TABLE IF NOT EXISTS supplier_responses (
+  doc_id INTEGER PRIMARY KEY REFERENCES docs(id),
+  product_line TEXT NOT NULL,
+  component TEXT NOT NULL,
+  source_claim_id INTEGER NOT NULL REFERENCES claims(id),
+  title TEXT NOT NULL,
+  claim_id INTEGER UNIQUE REFERENCES claims(id)
+);
+CREATE INDEX IF NOT EXISTS idx_response_request
+  ON supplier_responses(product_line, component, source_claim_id, doc_id);
 CREATE TABLE IF NOT EXISTS suppliers (
   id INTEGER PRIMARY KEY,
   vendor_code TEXT UNIQUE,

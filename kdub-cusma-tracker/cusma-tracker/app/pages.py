@@ -23,13 +23,24 @@ from lxml import html
 from .calc import run_calc
 from .config import Config, PROJECT_ROOT
 from .db import connect
+from .evidence import evidence_request
 from .extract import extract_all
 from .ingest import ingest
 from .reconcile import reconcile
 from .server import create_app
 
 
-def page_file(route: str, state: str) -> PurePosixPath:
+PAD_COMPONENT = "PC-ISOPAD-40A"
+REQUEST_PATH = f"/evidence-request/{PAD_COMPONENT}"
+SAMPLE_QUOTE = "The country of origin of rubber isolator pad PC-ISOPAD-40A is Canada (CA)."
+SAMPLE_DECLARATION = (
+    "Fictional supplier reply · Particulars public demo\n"
+    "Pacifica Components (Example) Ltd.\n"
+    "Attachment A-1 · Invoice PC-26-0091\n\n" + SAMPLE_QUOTE
+)
+
+
+def page_file(route: str, state: str, evidence_stage: str = "draft") -> PurePosixPath:
     parsed = urlsplit(route)
     path = PurePosixPath(parsed.path.lstrip("/"))
     if ".." in path.parts:
@@ -37,6 +48,8 @@ def page_file(route: str, state: str) -> PurePosixPath:
     if path.parts[:1] == ("static",):
         return path
     root = PurePosixPath(".") if state == "proposed" else PurePosixPath("review", state)
+    if evidence_stage != "draft":
+        root = root / "supplier" / evidence_stage
     if path.parts[:2] == ("export", "latest"):
         return root / "downloads" / ("particulars-dossier." + path.name)
     query = parse_qs(parsed.query)
@@ -47,7 +60,7 @@ def page_file(route: str, state: str) -> PurePosixPath:
     return root / path / "index.html"
 
 
-def render_site(client: TestClient, output: Path, state: str):
+def render_site(client: TestClient, output: Path, state: str, evidence_stage: str):
     remaining = deque(["/"])
     visited = set()
     while remaining:
@@ -57,7 +70,7 @@ def render_site(client: TestClient, output: Path, state: str):
         visited.add(route)
         response = client.get(route)
         response.raise_for_status()
-        current = page_file(route, state)
+        current = page_file(route, state, evidence_stage)
         destination = output / current
         destination.parent.mkdir(parents=True, exist_ok=True)
         if current.suffix != ".html":
@@ -73,10 +86,15 @@ def render_site(client: TestClient, output: Path, state: str):
             if not value.startswith("/") or value.startswith("//"):
                 continue
             target_route, fragment = urldefrag(value)
-            if target_route.startswith("/_sample/"):
-                target = page_file("/", target_route.split("/")[2])
+            if target_route.startswith("/_sample/evidence/"):
+                next_stage = target_route.split("/")[3]
+                if next_stage not in ("received", "verified"):
+                    raise ValueError(f"Unknown sample evidence stage: {next_stage}")
+                target = page_file(REQUEST_PATH, state, next_stage)
+            elif target_route.startswith("/_sample/"):
+                target = page_file("/", target_route.split("/")[2], evidence_stage)
             else:
-                target = page_file(target_route, state)
+                target = page_file(target_route, state, evidence_stage)
                 if target_route.startswith("/static/"):
                     if not (output / target).is_file():
                         raise FileNotFoundError(target)
@@ -89,6 +107,12 @@ def render_site(client: TestClient, output: Path, state: str):
             node.set(attr, relative + ("#" + fragment if fragment else ""))
         destination.write_bytes(html.tostring(document, encoding="utf-8", method="html", doctype="<!doctype html>"))
     return len(visited)
+
+
+def post_sample(client, route, data):
+    result = client.post(route, data=data)
+    if result.status_code != 303:
+        raise RuntimeError(f"Could not build sample transition {route}: HTTP {result.status_code}")
 
 
 def build(output: Path):
@@ -105,23 +129,38 @@ def build(output: Path):
             ingest(conn, cfg.vault_paths)
             extract_all(conn, cfg)
             reconcile(conn, cfg, rules)
-            baseline = run_calc(conn, cfg, rules)["rvc"]["transaction_value"]["floor"]
+            run_calc(conn, cfg, rules)
             material = conn.execute("SELECT evidence_json FROM inputs WHERE component_item=?",
                                     ("HW-FST-KIT-M10",)).fetchone()
             origin, = [e for e in json.loads(material["evidence_json"]) if e["type"] == "origin"
                        and not e.get("historical") and not e.get("pending_check")]
-        for state, action in (("proposed", None), ("approved", "approve"), ("rejected", "reject")):
-            sample = replace(cfg, db_path=Path(scratch) / (state + ".db"))
-            shutil.copyfile(cfg.db_path, sample.db_path)
-            demo = {"state": state, "claim_id": origin["claim_id"], "baseline": baseline,
-                    "invoice_url": f"/doc/{origin['doc_id']}?claim={origin['claim_id']}"}
-            with TestClient(create_app(sample, public_demo=demo), follow_redirects=False) as client:
-                if action:
-                    result = client.post(f"/claim/{origin['claim_id']}/{action}")
-                    if result.status_code != 303:
-                        raise RuntimeError(f"Could not generate the {state} review")
-                count = render_site(client, output, state)
-                print(f"{state}: {count} pages and downloads")
+        # Build each supplier stage once, then branch its fastener decisions.
+        # Both reviews retain their evidence, worksheet and exports in either order.
+        for stage in ("draft", "received", "verified"):
+            if stage != "draft":
+                with TestClient(create_app(cfg), follow_redirects=False) as client:
+                    if stage == "received":
+                        post_sample(client, REQUEST_PATH + "/receive", {
+                            "title": "Pacifica · Attachment A-1", "text": SAMPLE_DECLARATION})
+                    else:
+                        with closing(connect(cfg.db_path)) as conn:
+                            reply = evidence_request(conn, cfg.product_line, PAD_COMPONENT)["response"]
+                        post_sample(client, REQUEST_PATH + "/verify", {
+                            "doc_id": reply["doc_id"], "country": "CA", "quote": SAMPLE_QUOTE})
+            with closing(connect(cfg.db_path)) as conn:
+                snapshot = conn.execute("SELECT snapshot_json FROM rvc_runs ORDER BY id DESC LIMIT 1").fetchone()
+                baseline = json.loads(snapshot["snapshot_json"])["rvc"]["transaction_value"]["floor"]
+            for state, action in (("proposed", None), ("approved", "approve"), ("rejected", "reject")):
+                sample = replace(cfg, db_path=Path(scratch) / f"{state}-{stage}.db")
+                shutil.copyfile(cfg.db_path, sample.db_path)
+                demo = {"state": state, "claim_id": origin["claim_id"], "baseline": baseline,
+                        "invoice_url": f"/doc/{origin['doc_id']}?claim={origin['claim_id']}",
+                        "reply_country_name": "Canada", "reply_country": "CA", "reply_quote": SAMPLE_QUOTE}
+                with TestClient(create_app(sample, public_demo=demo), follow_redirects=False) as client:
+                    if action:
+                        post_sample(client, f"/claim/{origin['claim_id']}/{action}", {})
+                    count = render_site(client, output, state, stage)
+                    print(f"{state}/{stage}: {count} pages and downloads", flush=True)
 
 
 if __name__ == "__main__":

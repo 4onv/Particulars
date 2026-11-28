@@ -46,7 +46,7 @@ def _is_sensitive(name_lower: str) -> bool:
 
 
 def ingest(conn, vault_paths, actor: str = "cli") -> dict:
-    stats = {"docs": 0, "duplicates": 0, "sensitive": 0, "unavailable": 0, "failed": 0}
+    stats = {"docs": 0, "duplicates": 0, "sensitive": 0, "unchanged": 0, "unavailable": 0, "failed": 0}
     for vault in vault_paths:
         vault = Path(vault)
         if not vault.exists():
@@ -56,6 +56,7 @@ def ingest(conn, vault_paths, actor: str = "cli") -> dict:
             digest = _sha256_file(f)
             if conn.execute("SELECT 1 FROM docs WHERE abs_path = ? AND sha256 = ?",
                             (str(f), digest)).fetchone():
+                stats["unchanged"] += 1
                 continue
             name_lower = f.name.lower()
             new_hints = _hints(name_lower)

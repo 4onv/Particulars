@@ -16,6 +16,13 @@ evidence.
 
 ## Review a material
 
+Select **Request missing evidence** to follow up on the rubber isolator pads
+(`PC-ISOPAD-40A`). The request quotes the source invoice and names the missing
+Attachment A-1. Copy the draft into your email client. When the supplier replies,
+save the declaration text in the local workspace. The reviewer selects the country
+and cites an exact passage before the decision updates the material record,
+worksheet and dossier.
+
 Open the origin dashboard and search for `HW-FST-KIT-M10`. Expand the material, choose
 **Review evidence**, and follow the cited page to the supplier's origin statement.
 Approving the Boltamer invoice in the synthetic fixture moves the transaction-value
@@ -30,13 +37,14 @@ The bracket image is an illustration. The evidence viewer shows the stored sourc
 
 ### Public sample on GitHub Pages
 
-The [public workspace](https://4onv.github.io/Particulars/) opens with the studio reveal.
-**Review sample invoice** leads to the fastener origin statement. Each decision opens
-its corresponding dashboard and dossier. The public sample includes read-only views
-of the other materials, documents, flags and classifications. Run the local workspace
-for independent review of every claim and for exchange-rate entry.
+The [public workspace](https://4onv.github.io/Particulars/) includes two interactive
+cases. **Request missing evidence** opens Pacifica’s attachment request. **Load sample
+reply** introduces a fictional supplier declaration for the reviewer to verify.
+**Review sample invoice** opens Boltamer’s fastener origin statement. The dashboard
+and downloads reflect both decisions in either order. Run the local workspace
+to use your own declarations, review other claims and enter exchange rates.
 
-The Pages workflow builds the three sample outcomes through the real review endpoint,
+The Pages workflow builds the combinations of both cases through the app’s review endpoints,
 using a fresh database and the shipped fictional vault each time. To reproduce the
 static site locally, run `python -m app.pages PATH_TO_EMPTY_DIRECTORY` and serve
 that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
@@ -165,8 +173,8 @@ python -m pytest -q
 - Each database tracks one configured product line. The costing layout is tailored to
   the bracket fixture. Test source matching and costing against a private event vault
   before using its results.
-- The CLI's `--fresh` and `reset` options delete the selected database, including review
-  decisions. Use a separate database for disposable runs.
+- The CLI's `--fresh` and `reset` options save a timestamped SQLite backup beside the
+  selected database before clearing it. The CLI prints the backup path.
 
 ## What we'd build next
 
@@ -177,7 +185,7 @@ python -m pytest -q
    with evidence-cited answers and audience-aware disclosure (costs masked for buyers).
 3. **Freshness agents** — watch-folder ingestion of new invoices/certificates with
    drift alerts (certificates aging out, origin claims changing).
-4. **Supplier RFI drafting** — turn each `MISSING_DOCUMENT` flag into a ready-to-send
-   email in the supplier's language (French for the Québec mill).
+4. **Multilingual supplier requests** — extend the attachment request to the Québec
+   mill with a French draft linked to the missing certificate.
 5. **Verifiable-credentials signing** for dossier exports so buyers can validate
    provenance cryptographically.

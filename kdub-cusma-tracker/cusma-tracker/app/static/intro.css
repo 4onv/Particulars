@@ -1,52 +1,89 @@
-/* The light gets a full beat of its own before the product enters. */
+/* A strip of white light opens across the silver body before the copy enters. */
 html.intro-pending, html.intro-pending body { background: #000 }
 .intro-pending .shell { visibility: hidden }
 html.intro-active { overflow: hidden }
 .intro {
+  --settle: cubic-bezier(.16,.82,.23,1);
+  --handoff: 510ms;
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-  overflow: hidden; margin: 0; padding: 0; border: 0; color: #fafafa; background: #000;
+  overflow: hidden; margin: 0; padding: 0; border: 0; color: #fafafa; background: transparent;
 }
 .intro::backdrop { background: transparent }
-.intro[open] { display: grid; place-items: center }
-.intro.is-leaving { animation: intro-finish .45s ease-in-out both }
+.intro[open] { display: grid; place-items: center; isolation: isolate }
+.intro::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #000 }
 .intro-light {
-  position: absolute; inset: -20%; pointer-events: none;
-  background: radial-gradient(ellipse 33% 45% at 50% 49%, #fff 0%, #e6e7e9 10%, #acaeb2 23%,
-    #64666a 40%, #333538 56%, #121315 75%, #040405 90%, #000 100%);
-  transform-origin: 50% 49%; animation: light-rise 1.22s cubic-bezier(.25,.64,.29,1) .22s both;
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 28% 56% at 50% 47%, #e2e6eb 0%, #9b9fa6 20%, #54585e 46%, #25282c 68%, transparent 100%);
+  animation: studio-light 1.46s cubic-bezier(.15,.65,.22,1) .19s both;
+}
+.intro-light::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 23% 1.1% at 50% 48%, #fff 5%, #f4f7fa 20%, #c0c7cf9c 40%, transparent 100%);
+  animation: light-seam 1.3s ease-in-out .16s both;
+}
+.intro-light::after {
+  content: ""; position: absolute; inset: 0;
+  background: conic-gradient(from 152deg at 54% -12%, transparent, #f5f7fa0c 15deg, #f5f7fa06 26deg, transparent 45deg);
+  mask-image: linear-gradient(transparent, #000 30%, #000 66%, transparent);
+  animation: grazing-light 2.4s var(--settle) .7s both;
 }
 .intro-stage {
   position: relative; width: min(94%, 1510px); display: grid; align-items: center;
   grid-template-columns: minmax(0,1fr) minmax(210px,30%) minmax(0,1fr); gap: clamp(19px,3vw,52px);
 }
-.intro-name, .intro-copy { animation: scene-appear .62s ease-out 1.56s both }
-.intro-name { justify-self: end; line-height: 1 }
+.intro-name { justify-self: end; line-height: 1; animation: wordmark-in .76s var(--settle) 1.24s both }
 .intro-name:focus { outline: none }
 .intro-name .wordmark {
-  font-size: clamp(42px,6.22vw,102px); font-weight: 600; line-height: 1.04; letter-spacing: -.043em;
+  display: block; transform-origin: top left; font-size: clamp(42px,6.22vw,102px);
+  font-weight: 600; line-height: 1.04; letter-spacing: -.043em;
 }
 .intro-name .wordmark > span { color: #f8ce63 }
 .intro-copy {
   justify-self: start; color: #fff; max-width: 18ch; font-size: clamp(22px,2.25vw,36px);
   font-weight: 500; letter-spacing: -.029em; line-height: 1.16; text-wrap: balance;
+  animation: copy-in .68s var(--settle) 1.39s both;
 }
 .phone-stage {
-  position: relative; width: 100%; height: min(60vh,495px); display: grid; place-items: center;
-  animation: scene-appear .6s ease-out 1.48s both;
+  position: relative; width: 100%; height: min(64vh,540px); display: grid; place-items: center;
+  animation: handset-in .92s var(--settle) .99s both;
+}
+.phone-stage::before {
+  content: ""; position: absolute; inset: auto 19% 0; height: 3.4%; border-radius: 50%;
+  background: radial-gradient(ellipse closest-side,#090a0b9e, #33363b4a 45%, transparent);
 }
 .phone-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 .skip-intro {
   position: absolute; right: clamp(16px,3vw,50px); bottom: clamp(16px,4vh,60px); display: flex;
   align-items: center; gap: 10px; background: #151516; border: 1px solid #616164; color: #f6f6f7;
-  border-radius: 30px; min-height: 42px; padding: 9px 16px; font-size: 13px; animation: scene-appear .35s ease 1.65s both;
+  border-radius: 30px; min-height: 42px; padding: 9px 16px; font-size: 13px; animation: control-in .3s ease 1.55s both;
 }
-@keyframes light-rise { from { opacity: 0; transform: scale(.035) } to { opacity: 1; transform: scale(1) } }
-@keyframes scene-appear { from { opacity: 0 } to { opacity: 1 } }
+.skip-intro:focus-visible { animation: none }
+.intro.is-leaving::before { animation: backdrop-out var(--handoff) ease-in-out both }
+.intro.is-leaving .intro-light { animation: studio-out .30s ease-in-out both }
+.intro.is-leaving .phone-stage { animation: handset-out .29s ease-in-out both }
+.intro.is-leaving .intro-copy, .intro.is-leaving .skip-intro { animation: studio-out .24s ease-in both }
+.intro.is-leaving .intro-name { animation: none }
+.intro.is-leaving .intro-name:not(.moving-brand) { animation: studio-out .35s ease both }
+.brand-in-flight :is(.brand,.mobile-brand) .wordmark { visibility: hidden }
 
-@keyframes intro-finish { from { opacity: 1 } to { opacity: 0 } }
+@keyframes studio-light {
+  0% { opacity: 0; transform: scale(.09,.007) }
+  22% { opacity: .9; transform: scale(.44,.024) }
+  63% { opacity: 1; transform: scale(.9,.82) }
+  100% { opacity: 1; transform: scale(1) }
+}
+@keyframes light-seam { 0%,100% { opacity: 0 } 25%,50% { opacity: 1 } }
+@keyframes grazing-light { from { opacity: 0; transform: translateX(6%) } to { opacity: 1; transform: translateX(0) } }
+@keyframes wordmark-in { from { opacity: 0; transform: translateX(14px) } to { opacity: 1; transform: none } }
+@keyframes copy-in { from { opacity: 0; transform: translateX(-10px) } to { opacity: 1; transform: none } }
+@keyframes handset-in { from { opacity: 0; transform: translateY(13px) scale(.948) } to { opacity: 1; transform: none } }
+@keyframes control-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes studio-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes backdrop-out { 0%,16% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes handset-out { to { opacity: 0; transform: translateY(-8px) scale(1.025) } }
 
 @media (max-width: 660px) {
-  .intro-light { inset: -40%; background: radial-gradient(ellipse 45% 23% at 50% 50%,#fff 0%,#d1d2d5 19%,#75777b 38%,#303236 61%,#101113 83%,#000 100%) }
+  .intro-light { background: radial-gradient(ellipse 52% 31% at 50% 48%,#d2d7dc 0%,#9a9ea4 24%,#53575d 48%,#26292d 70%,transparent 100%) }
   .intro-stage { display: flex; flex-direction: column; gap: min(3.1vh,25px) }
   .intro-name .wordmark { font-size: clamp(44px,11.5vw,65px) }
   .intro-copy { max-width: 25ch; text-align: center; font-size: clamp(19px,4.7vw,25px) }
@@ -56,5 +93,5 @@ html.intro-active { overflow: hidden }
 }
 @media (max-height: 440px) and (min-width: 661px) { .phone-stage { height: 72vh } }
 @media (prefers-reduced-motion: reduce) {
-  .intro[open], .intro-light, .intro-name, .intro-copy, .phone-stage, .skip-intro { animation: none }
+  .intro, .intro *, .intro::before, .intro-light::before, .intro-light::after { animation: none !important }
 }

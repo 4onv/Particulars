@@ -9,7 +9,7 @@ import io
 import json
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote as url_quote, urlsplit
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -21,6 +21,7 @@ from .config import PROJECT_ROOT, load_config
 from .db import audit, connect, kv_get, kv_set, now, usd_cad_rate
 from .calc import run_calc
 from .export import build_dossier, write_dossier_csv
+from .evidence import RequestError, evidence_request, receive_response, verify_response
 from .reconcile import reconcile
 
 BASE = Path(__file__).resolve().parent
@@ -55,11 +56,13 @@ def create_app(cfg=None, *, public_demo=None):
                 review[r["status"]] = r["n"]
         open_flags = c.execute(
             "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
+        supplier_request = evidence_request(c, cfg.product_line)
         c.close()
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
                 "sample_vault": bool(cfg.vault_paths) and all(
                     Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths),
-                "product_line": cfg.product_line, "review": review, "open_flags": open_flags}
+                "product_line": cfg.product_line, "review": review, "open_flags": open_flags,
+                "evidence_request": supplier_request}
 
     # ----------------------------- overview -----------------------------
     @app.get("/")
@@ -117,6 +120,51 @@ def create_app(cfg=None, *, public_demo=None):
         c.close()
         ctx.update({"input": dict(row), "evidence": evidence, "flags": flags, "hs": hs})
         return templates.TemplateResponse(request, "input_detail.html", ctx)
+
+    # ----------------------------- supplier evidence request -----------------------------
+    def get_request(c, component):
+        details = evidence_request(c, cfg.product_line, component)
+        if details is None:
+            raise HTTPException(404, "No attributable invoice attachment request for this material")
+        return details
+
+    def request_view(request, component, submitted=None, error=None):
+        ctx = base_ctx(request)
+        with closing(conn()) as c:
+            ctx["evidence_request"] = get_request(c, component)
+        ctx.update(error=str(error) if error else None, submitted=submitted or {})
+        return templates.TemplateResponse(request, "evidence_request.html", ctx,
+                                          status_code=error.status if error else 200)
+
+    @app.get("/evidence-request/{component}")
+    def supplier_request_page(request: Request, component: str):
+        return request_view(request, component)
+
+    def write_request(request, component, source_claim_id, submitted, update):
+        try:
+            with closing(conn()) as c, c:
+                c.execute("BEGIN IMMEDIATE")
+                details = get_request(c, component)
+                if source_claim_id and str(details["source_claim_id"]) != source_claim_id:
+                    raise RequestError("The invoice reference changed. Review the current request.", 409)
+                if update(c, details):
+                    reconcile(c, cfg, rules, actor="web-ui", commit=False)
+                    run_calc(c, cfg, rules, actor="web-ui", commit=False)
+        except RequestError as exc:
+            return request_view(request, component, submitted, exc)
+        return RedirectResponse("/evidence-request/" + url_quote(component, safe=""), 303)
+
+    @app.post("/evidence-request/{component}/receive")
+    def supplier_receive(request: Request, component: str, title: str = Form(""), text: str = Form(""),
+                         previous_doc_id: int | None = Form(None), source_claim_id: str = Form("")):
+        return write_request(request, component, source_claim_id, {"title": title, "text": text},
+                             lambda c, d: receive_response(c, cfg.product_line, d, title, text, previous_doc_id))
+
+    @app.post("/evidence-request/{component}/verify")
+    def supplier_verify(request: Request, component: str, country: str = Form(""), quote: str = Form(""),
+                        doc_id: int | None = Form(None), source_claim_id: str = Form("")):
+        return write_request(request, component, source_claim_id, {"country": country, "quote": quote},
+                             lambda c, d: verify_response(c, d, doc_id, country, quote))
 
     # ----------------------------- review actions -----------------------------
     @app.post("/claim/{claim_id}/{action}")

@@ -14,7 +14,8 @@ import re
 from datetime import date, datetime, timedelta
 
 from .db import audit, kv_get, kv_set, now, usd_cad_rate
-from .llm import name_similarity, normalize_country
+from .countries import normalize_country
+from .llm import name_similarity
 
 def _q(s) -> str:
     return (s or "").strip()
@@ -276,7 +277,7 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
 
             for c in preds.get("origin_country", []):
                 evidence.append({
-                    "type": "origin", "country": _q(c["value"]).upper() or None,
+                    "type": "origin", "country": normalize_country(c["value"]),
                     "raw": _q(c["value"]), "doc_id": did, "path": path,
                     "page": c["page"], "quote": c["quote"], "claim_id": c["id"],
                     "claims_status": c["status"], "language": c["language"],
@@ -311,7 +312,7 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                 (comp,)):
             if c["predicate"] == "draft_origin_country":
                 evidence.append({
-                    "type": "draft", "country": normalize_country(c["value"]),
+                    "type": "draft", "country": normalize_country(_q(c["value"]).rstrip(" ?")),
                     "raw": _q(c["value"]),
                     "doc_id": c["doc_id"], "path": "", "page": c["page"],
                     "quote": c["quote"], "claim_id": c["id"],
@@ -326,6 +327,25 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                     "claims_status": c["status"], "language": c["language"],
                     "confidence": c["confidence"],
                 })
+
+        current_refs = {e["claim_id"] for e in evidence if e["type"] == "attachment_ref"
+                        and e["claims_status"] != "rejected" and e["doc_id"] not in stale_docs}
+        seen_refs = set()
+        for reply in conn.execute(
+                "SELECT r.*, d.path, c.value, c.quote, c.status FROM supplier_responses r"
+                " JOIN docs d ON d.id=r.doc_id LEFT JOIN claims c ON c.id=r.claim_id"
+                " WHERE r.product_line=? AND r.component=? ORDER BY r.doc_id DESC",
+                (data["product_line"], comp)):
+            ref_id = reply["source_claim_id"]
+            evidence.append({
+                "type": "origin" if reply["claim_id"] else "supplier_reply",
+                "raw": reply["title"], "path": reply["path"], "doc_id": reply["doc_id"], "page": 1,
+                "quote": reply["quote"] or "", "country": reply["value"], "claim_id": reply["claim_id"],
+                "claims_status": reply["status"], "confidence": "human-reviewed" if reply["status"] == "approved" else "unverified",
+                "language": "und", "source_claim_id": ref_id, "historical": ref_id in seen_refs or ref_id not in current_refs,
+                "awaiting_review": reply["status"] != "approved",
+            })
+            seen_refs.add(ref_id)
 
         if data.get("vendor_code"):
             sup = suppliers.get(data["vendor_code"], {})
@@ -352,7 +372,7 @@ def usable_origin_evidence(evidence):
     """Keep declined and historical citations visible without counting them as proof."""
     return [e for e in evidence if e["type"] in ("origin", "mill") and e.get("country")
             and e.get("claims_status") != "rejected" and not e.get("historical")
-            and not e.get("pending_check")]
+            and not e.get("pending_check") and not e.get("awaiting_review")]
 
 
 def _resolve_inputs(conn, inputs, add_flag, regional):
@@ -388,9 +408,13 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
                      doc_evidence[0]["doc_id"], doc_evidence[0]["claim_id"])
         elif len(codes) == 0:
             sev = "high" if uncertain else "medium"
-            why = (" invoice refers to an attachment that is not in the vault and staff "
-                   "email states origin is unknown" if uncertain
-                   else " no origin document found; only vendor domicile/draft data")
+            if any(e.get("source_claim_id") and not e.get("historical") for e in data["evidence"]):
+                why = " a supplier reply is on file but has no verified origin citation"
+            elif uncertain:
+                why = (" invoice refers to an attachment that is not in the vault and staff "
+                       "email states origin is unknown")
+            else:
+                why = " no origin document found; only vendor domicile/draft data"
             add_flag("UNKNOWN_ORIGIN", sev, "input", comp,
                      f"Origin of {comp} is unknown -{why}. Excluded from confident claims.",
                      doc_evidence[0]["doc_id"] if doc_evidence else None,
@@ -497,19 +521,17 @@ def _check_attachment_refs(conn, inputs, add_flag):
     # Only an invoice deferring its origin declaration to an attachment counts as
     # an unfulfilled reference. Mentions elsewhere (e.g. an internal email
     # discussing the missing attachment) are hearsay, not the attachment itself.
-    refs = {}
+    received = {e["source_claim_id"] for item in inputs.values() for e in item["evidence"]
+                if e.get("source_claim_id") and not e.get("historical")}
     for c in conn.execute(
             "SELECT * FROM active_claims WHERE predicate = 'origin_attachment_ref'"):
-        refs.setdefault(_q(c["value"]).upper(), []).append(c)
-    all_doc_ids = {r["id"] for r in conn.execute("SELECT id FROM docs")}
-    for ref, claims in refs.items():
-        if len({c["doc_id"] for c in claims}) > 1:
+        if c["id"] in received:
             continue
-        c = claims[0]
+        ref = _q(c["value"]).upper()
         doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c["doc_id"],)).fetchone()
         add_flag("MISSING_DOCUMENT", "medium", "input", c["subject_ref"] if c["subject_type"] == "input" else (doc["path"] if doc else "?"),
                  f"Attachment '{ref}' is referenced by {doc['path'] if doc else '?'} "
-                 f"but does not exist anywhere in the vault.")
+                 f"but does not exist anywhere in the vault.", c["doc_id"], c["id"])
 
 
 def _check_marketing(conn, doc2sup, inputs, add_flag, ):

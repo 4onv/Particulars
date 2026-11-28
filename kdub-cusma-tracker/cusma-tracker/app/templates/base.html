@@ -1,6 +1,6 @@
 {% from 'ui.html' import icon, wordmark, navigation %}
 {% set path = request.url.path %}
-{% set page_title = {'/':'Overview','/worksheet':'RVC worksheet','/flags':'Review flags','/docs':'Documents','/export':'Export dossier'}.get(path, 'Material review' if path.startswith('/input/') else 'Source document') %}
+{% set page_title = {'/':'Overview','/worksheet':'RVC worksheet','/flags':'Review flags','/docs':'Documents','/export':'Export dossier'}.get(path, 'Evidence request' if path.startswith('/evidence-request/') else 'Material review' if path.startswith('/input/') else 'Source document') %}
 <!doctype html>
 <html lang="en" data-view="{{ 'overview' if path == '/' else 'record' }}">
 <head>
@@ -10,6 +10,7 @@
   <title>{{ page_title }} · Particulars</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
+  {% block extra_head %}{% endblock %}
   {% if path == '/' %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
   <script src="/static/workspace.js"></script>
 </head>

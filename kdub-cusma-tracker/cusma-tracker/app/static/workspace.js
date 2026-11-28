@@ -17,6 +17,7 @@
     const intro = document.getElementById("intro");
     if (intro && autoPlay) {
       const stage = intro.querySelector(".phone-stage");
+      const introName = intro.querySelector(".intro-name");
       const preview = stage.querySelector("[data-phone-preview]").content.firstElementChild;
       const animation = stage.querySelector("[data-phone-turn]").content.firstElementChild;
       const skip = intro.querySelector("[data-close-intro]");
@@ -34,7 +35,28 @@
         if (!intro.open || closing) return;
         closing = true;
         intro.classList.add("is-leaving");
-        timer = window.setTimeout(finish, 450);
+        root.classList.add("workspace-arriving");
+        // Let the opening wordmark become the brand at the actual navigation position.
+        const title = introName.querySelector(".wordmark");
+        const target = Array.from(document.querySelectorAll(".brand .wordmark, .mobile-brand .wordmark"))
+          .find(wordmark => wordmark.getBoundingClientRect().width);
+        const duration = parseFloat(getComputedStyle(intro).getPropertyValue("--handoff")) || 510;
+        if (target && title.animate && !reducedMotion.matches) {
+          const from = title.getBoundingClientRect();
+          const to = target.getBoundingClientRect();
+          const targetStyle = getComputedStyle(target);
+          introName.classList.add("moving-brand");
+          root.classList.add("brand-in-flight");
+          title.animate([
+            { transform: "none", color: getComputedStyle(title).color },
+            { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width}, ${to.height / from.height})`, color: targetStyle.color }
+          ], { duration, easing: "cubic-bezier(.55,.05,.16,1)", fill: "forwards" });
+          title.firstElementChild.animate([
+            { color: getComputedStyle(title.firstElementChild).color },
+            { color: getComputedStyle(target.firstElementChild).color }
+          ], { duration, fill: "forwards" });
+        }
+        timer = window.setTimeout(finish, duration);
       }
 
       function scheduleExit(delay) {
@@ -47,7 +69,7 @@
         clearTimeout(timer);
         request.abort();
         if (objectURL) URL.revokeObjectURL(objectURL);
-        root.classList.remove("intro-pending", "intro-active");
+        root.classList.remove("intro-pending", "intro-active", "brand-in-flight");
         document.getElementById("main")?.focus({preventScroll: true});
       });
       reducedMotion.addEventListener("change", event => { if (event.matches) finish(); });
@@ -64,8 +86,7 @@
           if (!response.ok) throw new Error("The phone animation could not load.");
           const film = await response.blob();
           // Start the turn after the light, wordmark and still have appeared.
-          const title = intro.querySelector(".intro-name");
-          await Promise.all(title.getAnimations().map(effect => effect.finished));
+          await Promise.all(introName.getAnimations().map(effect => effect.finished));
           if (!intro.open || closing) return;
           objectURL = URL.createObjectURL(film);
           const phone = new Image();
@@ -73,7 +94,7 @@
           phone.onload = () => {
             if (!intro.open || closing) return;
             poster.replaceWith(phone);
-            scheduleExit(4000);
+            scheduleExit(3850);
           };
           phone.src = objectURL;
         } catch {

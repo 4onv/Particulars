@@ -1,0 +1,8 @@
+{% from 'ui.html' import icon %}
+{% macro request_link(item, primary=false) -%}
+{% if item %}
+<a class="button{% if primary %} primary{% endif %}" href="/evidence-request/{{ item.component }}">
+  {{ icon('file-certificate') }} {{ {'draft':'Request missing evidence','received':'Review supplier response','verified':'View verified declaration'}[item.stage] }}
+</a>
+{% endif %}
+{%- endmacro %}

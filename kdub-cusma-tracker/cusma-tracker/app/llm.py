@@ -19,51 +19,14 @@ import io
 import csv
 import json
 import re
-import unicodedata
 import urllib.request
 import urllib.error
 
+from .countries import country_from_location, normalize_country, strip_accents
 from .db import now
 
 
 # ---------------------------------------------------------------- normalizers
-
-def strip_accents(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-
-
-COUNTRY_CODES = {"CA", "US", "MX", "CN", "TW", "DE", "FR", "GB", "IT", "JP", "KR",
-                 "IN", "BR", "VN", "TH", "PH"}
-
-
-def normalize_country(raw: str) -> str | None:
-    if not raw:
-        return None
-    key = re.sub(r"[^a-z]", "", strip_accents(raw).lower())
-    if key.upper() in COUNTRY_CODES:
-        return key.upper()
-    aliases = {
-        "canada": "CA", "cdn": "CA", "cana": "CA", "canadaca": "CA",
-        "usa": "US", "us": "US", "unitedstates": "US", "etatsunis": "US", "uusa": "US",
-        "mexico": "MX", "mexique": "MX",
-        "china": "CN", "chine": "CN",
-        "taiwan": "TW",
-        "germany": "DE", "allemagne": "DE", "deutschland": "DE",
-        "france": "FR",
-    }
-    return aliases.get(key)
-
-
-def country_from_location(raw: str) -> str | None:
-    t = strip_accents(raw).lower()
-    if any(w in t for w in ("indiana", "usa", "u.s.", "united states", "ohio", "michigan")):
-        return "US"
-    if any(w in t for w in ("québec", "quebec", "canada", "ontario", "shawinigan", "hamilton")):
-        return "CA"
-    if "mexico" in t or "saltillo" in t:
-        return "MX"
-    return None
-
 
 def normalize_name(name: str) -> str:
     s = strip_accents(name or "").lower()

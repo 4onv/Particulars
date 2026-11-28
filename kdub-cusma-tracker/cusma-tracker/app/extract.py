@@ -38,7 +38,7 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
             # flag ownership lives in reconcile (_check_noise) so it survives rebuilds
             stats["skipped_sensitive"] += 1
             continue
-        if doc["kind"] in ("manifest", "readme"):
+        if doc["kind"] in ("manifest", "readme", "supplier_response"):
             stats["skipped_other"] += 1
             continue
         if meta.get("skipped"):

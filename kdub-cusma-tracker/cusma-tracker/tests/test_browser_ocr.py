@@ -27,7 +27,7 @@ def test_scan_review_preserves_pages_and_excludes_private_files(tmp_path, monkey
         {"id": doc_id, "page": 2, "state": "read", "text": "Country of origin: Canada"},
         {"id": private_id, "page": 1, "state": "read", "text": "Must not enter the index"},
     ])
-    assert result == {"total": 2, "read": 1, "blank": 0, "failed": 0, "skipped": 1}
+    assert result == {"total": 2, "read": 1, "blank": 0, "failed": 0, "timed_out": 0, "skipped": 1}
     with closing(connect(db)) as conn:
         meta = json.loads(conn.execute("SELECT meta_json FROM docs WHERE id=?", (doc_id,)).fetchone()[0])
         assert meta["pages"] == ["Selectable original", "[Local OCR transcription]\nCountry of origin: Canada"]

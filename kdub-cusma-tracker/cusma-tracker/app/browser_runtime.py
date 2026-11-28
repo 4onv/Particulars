@@ -14,6 +14,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 APP = Path(__file__).resolve().parent
 LOCK = APP / "browser_runtime.lock.json"
+MODULES = (
+    "__init__", "archive", "bom_tables", "browser_analysis", "browser_routes", "calc", "config",
+    "countries", "country_report", "db", "evidence", "evidence_assistant", "export", "extract",
+    "ingest", "llm", "readers", "readings", "reconcile", "server", "static_render", "supplier_tables",
+)
 
 
 def digest(path):
@@ -58,7 +63,7 @@ def build_runtime(output: Path):
 
     # An explicit source inventory keeps vaults, databases, local settings and secrets
     # outside the release regardless of the working directory used by the builder.
-    sources = [app for app in APP.glob("*.py") if app.name != "browser_runtime.py"]
+    sources = [APP / f"{module}.py" for module in MODULES]
     sources += list((APP / "templates").glob("*.html"))
     sources += [APP / "country_names.json", APP / "sample_readings.json"]
     site = APP.parent.parent

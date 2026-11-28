@@ -87,7 +87,7 @@
     });
     const store = tx.objectStore("files");
     store.delete(IDBKeyRange.bound([slot], [slot, []]));
-    for (const [path, content] of Object.entries(files)) store.put(content, [slot, path]);
+    for (const [path, content] of Object.entries(files)) store.put(content, [slot, decodeURIComponent(path)]);
     const metadata = tx.objectStore("meta");
     if (meta) metadata.put(meta, slot);
     else metadata.delete(slot);
@@ -132,7 +132,13 @@
   }
 
   function validPath(path) {
-    if (!path || path.length > 1200 || /[\\:%?#\x00-\x1f]/.test(path) || path.split("/").some(s => !s || s === "." || s === "..")) return false;
+    if (!path || path.length > 1200) return false;
+    try {
+      for (const segment of path.split("/")) {
+        const value = decodeURIComponent(segment);
+        if (!value || value === "." || value === ".." || /[\\/:?#\x00-\x1f]/.test(value)) return false;
+      }
+    } catch { return false; }
     return path === "index.html" || path.endsWith("/index.html") || /^downloads\/particulars-dossier\.(csv|json)$/.test(path);
   }
 
@@ -204,7 +210,7 @@
         ![pack.documents, pack.materials].every(n => Number.isSafeInteger(n) && n >= 0) ||
         !pack.files || typeof pack.files !== "object" || Array.isArray(pack.files) || !Object.hasOwn(pack.files, "index.html")) throw new Error("format");
     const keys = Object.keys(pack.files);
-    if (keys.length > 15000 || !keys.every(validPath)) throw new Error("format");
+    if (keys.length > 15000 || !keys.every(validPath) || new Set(keys.map(decodeURIComponent)).size !== keys.length) throw new Error("format");
     const existing = library.find(meta => meta.workspace === pack.workspace && meta.product === pack.product);
     const slot = existing?.slot || crypto.randomUUID();
     activeReader = new URL(slot + "/", reader);
@@ -316,6 +322,7 @@
     announce("Reading the file on this device…", "Lecture du fichier sur cet appareil…");
     try {
       if (!window.DOMPurify?.isSupported || !window.indexedDB || !navigator.serviceWorker) throw new Error("worker");
+      if (file.size > 256 * MB) throw new Error("size");
       let pack = /\.zip$/i.test(file.name) ? await analyze(file) : await unpack(file);
       if (pack instanceof Blob) pack = await unpack(pack);
       await install(pack);

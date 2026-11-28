@@ -107,14 +107,17 @@ def main(argv=None):
     p.add_argument("command", help="ingest|extract|reconcile|calc|pipeline|demo|export|serve|reset")
     args = p.parse_args(argv)
 
+    if args.config and not Path(args.config).is_file():
+        p.error(f"Workspace configuration file does not exist: {args.config}")
     cfg = load_config(args.config)
     if args.db:
         cfg.db_path = Path(args.db)
     if args.vault:
         cfg.vault_paths = [Path(v) for v in args.vault]
-    rules = json.loads((Path(args.config).parent / "rules.json").read_text(encoding="utf-8")) \
-        if args.config else json.loads(
-            (Path(__file__).resolve().parent.parent / "rules.json").read_text(encoding="utf-8"))
+    rules_dir = Path(args.config).parent if args.config else Path(__file__).resolve().parent.parent
+    rules_path = rules_dir / "rules.json"
+    # New workspaces can review sources before supplying product-specific trade rules.
+    rules = json.loads(rules_path.read_text(encoding="utf-8")) if rules_path.is_file() else {}
 
     print(f"{APP_NAME} - {DISCLAIMER}")
 

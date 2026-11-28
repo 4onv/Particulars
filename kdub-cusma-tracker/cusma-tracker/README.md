@@ -52,9 +52,9 @@ that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
 ### Real event data — licensing warning
 
 The real K-Dub Hacks dataset (the Avonbrook data room) is provided for this event only
-and **must never be committed to this or any public repository**. This repo ships only
-`mock_vault_FAKE_DATA/` — a synthetic, clearly-labeled fictitious fixture — plus its
-answer key. If you point the app at the real data room locally, keep it out of git.
+and **must never be committed to this or any public repository**. This repo ships
+fictional Bramhaven and Rivage fixtures for the public demo. Keep the organizer’s
+data room and its derived records in the private workspace.
 
 ### Read supplier evidence in English or French
 
@@ -66,6 +66,10 @@ The missing-evidence workflow also copies the supplier request in the selected l
 The public fixture includes authored translations of its supplier documents and
 buyer correspondence. The private app reads optional machine translations from
 `tracker.readings.json` beside `tracker.db`. Treat this file as private vault data.
+For reviewed material or product names, a private workspace can also keep
+`tracker.labels.json` beside the database. Map the exact source wording to an object
+such as `{"fr": "Plaque de montage"}`. The dashboard, material picker, worksheet
+and material record use these display labels. Exports retain the source wording.
 To generate it after importing new documents, install the optional translation tools
 in a separate Python environment and run the generator from this directory:
 
@@ -89,6 +93,52 @@ pages use their originals until the next run. The server and Pages build do not
 require translation packages or models.
 
 ## Quick start
+
+### Bring another company’s files
+
+Give each company its own folder containing a `config.json`, database and source
+folder. Relative paths resolve from that configuration file. The importer walks
+the source folder recursively. For example, the shipped Rivage configuration uses
+this local field name for the material identifier.
+
+```json
+{
+  "workspace_name": "Rivage Cycle Works",
+  "product_line": "RC-P18",
+  "vault_paths": ["vault"],
+  "db_path": "tracker.db",
+  "bom_columns": {"component_item": "Repère atelier"}
+}
+```
+
+From the tracker directory, try the second workspace with its bundled fictional files.
+
+```sh
+python -m app --config ../fixtures/rivage/config.json pipeline
+python -m app --config ../fixtures/rivage/config.json serve
+```
+
+Open **Documents → Column mapping** for a bill of materials to inspect its source
+headings and recognized rows. Supported English and French headers map to assembly,
+component and quantity, plus fields such as currency and unit cost. If two columns
+could represent the same field, inspect the finding, put the intended heading in
+`bom_columns`, and rerun `pipeline`. Supplier statements retain a document, page
+and quotation. A supplier address or BOM entry alone cannot verify origin.
+
+An optional pricing CSV can specify `product_line,selling_price_cad,net_cost_cad`
+for each assembly. The worksheet uses the selected product’s row. A workspace
+can add its own `rules.json` when it has product-specific rules to review.
+
+The in-browser evidence assistant classifies English and French questions about a
+selected material and answers from its imported records. New document types or
+unrecognized table structures may need a mapping or an adapter. The public site
+contains two static demonstration workspaces. Each company's own import runs locally.
+To publish another **fictional** example, put its configuration and `vault/` under
+`fixtures/<key>/` and add its key and display name to `fixtures/public-workspaces.json`.
+The Pages build makes a separate database and URL for each listed example. A company
+running a private import does not need a registry entry.
+
+### Run the Bramhaven example
 
 ```bash
 cd kdub-cusma-tracker/cusma-tracker
@@ -159,10 +209,11 @@ rebuilds), document browser, and dossier export.
 
 ## Data
 
-- `mock_vault_FAKE_DATA/` (one level up) is a **fictitious** test fixture vault with 14
-  planted issues (see `MOCK_VAULT_FAKE_DATA_ANSWER_KEY.md`): the app must discover them
-  cold, and the pytest suite verifies it does. Never mix mock data into real analysis and
-  never demo with mock data.
+- `mock_vault_FAKE_DATA/` (one level up) is Bramhaven’s fictional vault with 14
+  planted issues. The pytest suite checks recovery against the answer key.
+- `fixtures/rivage/` (one level up) contains a separately configured fictional
+  company, five source files and bilingual reading copies. Each public workspace
+  builds from its own database.
 - **Private provider workspace.** Extract the archive outside the repository. Keep a
   private `config.json`, `rules.json`, and database together there. Set `vault_paths`
   to the extracted folder and `product_line` to the assembly code in the current

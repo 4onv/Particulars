@@ -1,0 +1,6 @@
+{
+  "regional_countries": ["CA", "US", "MX"],
+  "product_lines": {
+    "RC-P18": {"description": "18 L commuter pannier"}
+  }
+}

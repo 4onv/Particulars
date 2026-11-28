@@ -212,6 +212,17 @@ class MockLLM:
         hs = set(header)
         out: list[dict] = []
 
+        if "product_line" in hs and hs & {"selling_price_cad", "net_cost_cad"}:
+            for cells, quote in zip(rows, quotes):
+                record = dict(zip(header, cells))
+                product = record.get("product_line", "").strip()
+                for field in ("selling_price_cad", "net_cost_cad"):
+                    amount = record.get(field, "").strip()
+                    if product and re.fullmatch(r"\d+(?:\.\d+)?", amount):
+                        out.append(_claim(doc["id"], 1, quote, "product_cost", product, field,
+                                          amount, "number", confidence="high", note="CAD per unit"))
+            return out
+
         if {"vendor_code", "vendor_name"} <= hs and "invoice_no" not in hs:
             for row, q in zip(rows, quotes):
                 rec = dict(zip(header, row))

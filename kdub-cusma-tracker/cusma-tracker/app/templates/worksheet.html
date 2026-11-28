@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, pct, quantity, classification_rows %}
+{% from 'reading.html' import label_attrs with context %}
 {% block content %}
 <div class="page-heading"><div><h1>RVC worksheet</h1><p>Regional value content and Canadian material content for {{ product_line }}.</p></div><a class="button secondary" href="/export">{{ icon('file-export') }} Export dossier</a></div>
 {% if not snapshot.inputs %}<div class="panel"><h2>No bill of materials yet</h2><p class="empty">Run the evidence pipeline for this product line to calculate its content ranges.</p></div>
@@ -44,7 +45,7 @@
     <span>{% if s.rvc_floor_gain %}RVC +{{ s.rvc_floor_gain }} pts{% endif %}{% if s.rvc_floor_gain and s.ca_gain %} · {% endif %}{% if s.ca_gain %}CA +{{ s.ca_gain }} pts{% endif %}</span>{{ icon('chevron-right') }}</a>{% else %}<p class="empty">No gains identified from current records.</p>{% endfor %}
 </section>
 {% if product_hs %}<section class="panel"><div class="panel-header"><div><h2>Finished product classification</h2><p>Review the suggested HS code for {{ product_line }} against the current tariff schedule.</p></div></div>
-  {{ classification_rows(product_hs, public_demo) }}</section>{% endif %}
+  {{ classification_rows(product_hs, public_demo, label_attrs) }}</section>{% endif %}
 {% if snapshot.unresolved %}<section class="panel"><h2>Unresolved questions</h2><ul>{% for u in snapshot.unresolved %}<li>{{ u }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="small">The thresholds are illustrative. A reviewer must verify the applicable rule before relying on these estimates.</p>
 {% endif %}

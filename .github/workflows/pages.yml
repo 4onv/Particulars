@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: kdub-cusma-tracker/cusma-tracker/requirements.txt
       - run: python -m pip install -r requirements.txt
       - run: python -m pytest -q
+      - run: node --test tests/evidence_assistant.test.cjs
       - run: python -m app.pages "$RUNNER_TEMP/particulars-pages"
       - uses: actions/upload-pages-artifact@v5
         with:

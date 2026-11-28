@@ -58,7 +58,8 @@ h3 { font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -.02e
 .company-monogram, .workspace-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px }
 .company-monogram { background: #30312b; color: #d7d7ca }.company-monogram .icon { width: 21px; height: 21px }
 .workarea { min-width: 0; display: flex; flex-direction: column }
-.topbar { min-height: 60px; padding: 10px clamp(16px, 2.8vw, 46px); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fcfcf8; border-bottom: 1px solid var(--line) }
+:root { scroll-padding-top: var(--workspace-header-height, 68px) }
+.topbar { position: sticky; top: 0; z-index: 10; min-height: 60px; padding: 10px clamp(16px, 2.8vw, 46px); display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fcfcf8; border-bottom: 1px solid var(--line) }
 .breadcrumbs, .topbar-context { display: flex; align-items: center; gap: 12px }
 .breadcrumbs { font-size: 13px; color: var(--muted); gap: 9px }.breadcrumbs strong { font-weight: 550; color: var(--ink) }.breadcrumbs .icon { width: 13px; height: 13px }
 .vault-tag { display: inline-flex; gap: 7px; align-items: center; font-size: 12px; color: #53564d }
@@ -201,6 +202,23 @@ footer a { text-decoration: underline; text-underline-offset: 2px }
 .export-totals { margin: 14px 0; gap: 18px 45px }.export-totals dd { font-size: clamp(24px,3vw,40px); font-weight: 550; letter-spacing: -.045em }
 .downloads h2 { margin-top: 15px }.downloads p { margin: 7px 0 17px; color: var(--muted); font-size: 14px }
 .table-scroll { overflow: auto; margin-top: 14px; max-width: 100% }
+.import-mapping > summary { display: flex; align-items: center; gap: 12px; list-style: none }
+.import-mapping > summary::-webkit-details-marker { display: none }
+.mapping-heading { flex: 1; min-width: 0 }
+.mapping-heading strong, .mapping-heading small { display: block }
+.mapping-heading strong { font-size: 18px; font-weight: 600; letter-spacing: -.02em }
+.mapping-heading small, .mapping-rows, .mapping-unused { color: var(--muted) }
+.import-mapping[open] > summary .disclose { transform: rotate(180deg) }
+.mapping-sheet { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 15px }
+.mapping-location { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px }
+.mapping-location h3 { font-size: 15px }
+.mapping-location .text-link { font-size: 12px }
+.mapping-columns { width: 100%; min-width: 0; table-layout: fixed; margin: 12px 0 6px }
+.mapping-columns :is(td,th) { padding: 7px 10px; white-space: normal; overflow-wrap: anywhere }
+.mapping-columns td:first-child { font-family: var(--mono); font-size: 12px }
+.mapping-rows { font-size: 12px }
+.mapping-derived { margin: 8px 0; padding-inline-start: 18px; font-size: 13px }
+.mapping-issues { margin: 12px 0 0; padding: 8px 12px 8px 30px; background: var(--tint); border-inline-start: 3px solid var(--brass); font-size: 13px }
 table { width: 100%; border-collapse: collapse; font-size: 13px }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line) }th { background: #f2f3eb; font-size: 12px; font-weight: 600 }
 td a { color: #6c500b; text-decoration: underline; text-underline-offset: 2px }

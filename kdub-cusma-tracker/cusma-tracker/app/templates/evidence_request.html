@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon %}
-{% from 'reading.html' import guide with context %}
+{% from 'reading.html' import guide, label_attrs with context %}
 {% set item = evidence_request %}
 {% set reply = item.response %}
 {% set url = '/evidence-request/' ~ item.component %}
@@ -20,7 +20,7 @@
 <a class="back-link" href="/input/{{ item.component }}">{{ icon('arrow-left') }} Material record</a>
 <div class="page-heading"><div>
   <h1>{{ {'draft':'Request missing evidence','received':'Review supplier response','verified':'Verified supplier evidence'}[item.stage] }}</h1>
-  <p><span data-verbatim>{{ item.supplier }}</span> · <span data-source-label>{{ item.description }}</span></p>
+  <p><span data-verbatim>{{ item.supplier }}</span> · <span {{ label_attrs(item.description) }}>{{ item.description }}</span></p>
 </div></div>
 
 {% if error %}<p class="notice request-error" role="alert">{{ error }}</p>{% endif %}
@@ -45,9 +45,10 @@
       <div class="actions"><button type="button" class="js-only" data-copy-request>Copy request</button><span class="small" role="status" data-copy-status></span></div>
     </section>
     <section class="panel request-response"><h2>Supplier response</h2>
-      {% if public_demo %}
+      {% if public_demo and public_demo.reply_quote %}
       <p>Use a fictional reply from Pacifica to review Attachment {{ item.attachment }}.</p>
       <a class="button" href="/_sample/evidence/received/">Load sample reply {{ icon('arrow-right') }}</a>
+      {% elif public_demo %}<p>The referenced declaration has not been received.</p>
       {% else %}
       <p>Save the original declaration text so a reviewer can cite it.</p>
       {{ receive_form() }}
@@ -65,12 +66,13 @@
       </details>{% endif %}
     </section>
     <section class="panel request-confirm"><h2>Verify the origin</h2>
-      {% if public_demo %}
+      {% if public_demo and public_demo.reply_quote %}
       <p>Check the part number and the origin statement in the fictional declaration above.</p>
       <dl class="request-meta"><div><dt>Country to record</dt><dd>{{ public_demo.reply_country_name }} ({{ public_demo.reply_country }})</dd></div></dl>
       <blockquote class="evi">{{ public_demo.reply_quote }}</blockquote>
       {{ guide(example_quote_reading) }}
       <a class="button primary" href="/_sample/evidence/verified/">Verify origin and update dossier {{ icon('arrow-right') }}</a>
+      {% elif public_demo %}<p>The supplier declaration is awaiting review.</p>
       {% else %}
       <p>Enter the country identified for this material and quote the exact words that support it.</p>
       <form method="post" action="{{ url }}/verify" class="request-form">

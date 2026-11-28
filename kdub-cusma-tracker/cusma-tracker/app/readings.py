@@ -22,15 +22,34 @@ def _read(path, stamp):
 
 def catalog(db_path, *, sample=False):
     path = SAMPLE_READINGS if sample else Path(db_path).with_suffix(".readings.json")
+    return _catalog_at(path)
+
+
+def _catalog_at(path):
     try:
         return _read(path, path.stat().st_mtime_ns)
     except OSError:
         return {}
 
 
-def reading(catalog, text):
-    entry = catalog.get(fingerprint(text)) if text else None
+def _translations(entry):
     if not isinstance(entry, dict):
         return {}
     return {lang: value for lang, value in entry.items()
             if lang in ("en", "fr") and isinstance(value, str) and value.strip()}
+
+
+def reading(catalog, text):
+    return _translations(catalog.get(fingerprint(text))) if text else {}
+
+
+def label_reader(db_path, *, sample):
+    # Public labels ship in the bilingual interface; private labels stay beside the vault.
+    reviewed = {} if sample else _catalog_at(Path(db_path).with_suffix(".labels.json"))
+    generated = {} if sample else catalog(db_path)
+
+    def lookup(text):
+        overrides = _translations(reviewed.get(text))
+        return (reading(generated, text) if generated else {}) | overrides
+
+    return lookup

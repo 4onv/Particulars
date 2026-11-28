@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, language_name, review_actions %}
 {% from 'reading.html' import guide with context %}
+{% from 'import_mapping.html' import mapping_panel %}
 {% block content %}
 <a class="back-link" href="/docs">{{ icon('arrow-left') }} Document vault</a>
 <div class="page-heading" data-verbatim><div><h1 class="doc-title">{{ doc.path|filename }}</h1><p>{{ doc.path }}</p></div></div>
@@ -8,7 +9,8 @@
 <div><dt>Ingested</dt><dd>{{ doc.ingested_at }}</dd></div><div><dt>SHA-256</dt><dd class="document-hash">{{ doc.sha256[:16] }}…</dd></div></dl></section>
 {% if sensitive %}<section class="notice"><strong>Quarantined file</strong><p>Only the metadata is available. Its contents are withheld from the evidence store.</p></section>
 {% else %}
-{% set sample_claim = public_demo and focus_claim and public_demo.claim_id == focus_claim.id %}
+{{ mapping_panel(import_tables) }}
+{% set sample_claim = public_demo and public_demo.invoice_url and focus_claim and public_demo.claim_id == focus_claim.id %}
 {% if sample_claim %}
 <section class="panel sample-review"><h2>Review the fastener origin</h2>
   <p>The supplier lists this country of origin for the M10 fastener kit.</p>
@@ -18,7 +20,7 @@
   {{ review_actions(focus_claim.id, focus_claim.status, public_demo, 'Approve origin') }}
 </section>
 {% elif focus_claim %}<div class="notice"><strong>Claim #{{ focus_claim.id }}</strong><p><span>{{ focus_claim.predicate|replace('_',' ')|capitalize }}</span> · <span data-verbatim>{{ focus_claim.value }}</span> · <span>{{ focus_claim.status|capitalize }}</span></p></div>{% endif %}
-{% for p in pages %}<section class="panel source-page"><h2>Page {{ loop.index }}</h2>
+{% for p in pages %}<section class="panel source-page" id="source-page-{{ loop.index }}"><h2>Page {{ loop.index }}</h2>
   {{ guide(p.reading, page=true) }}
   {% if not p.reading and doc.kind in ('csv','xlsx','manifest') %}
   <p class="reading-label" data-fr="Les données du tableau sont affichées telles qu’elles ont été consignées.">Table entries are shown as recorded.</p>

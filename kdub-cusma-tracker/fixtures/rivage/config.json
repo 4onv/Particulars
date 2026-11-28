@@ -1,0 +1,8 @@
+{
+  "workspace_name": "Rivage Cycle Works",
+  "product_line": "RC-P18",
+  "vault_paths": ["vault"],
+  "db_path": "tracker.db",
+  "bom_columns": {"component_item": "Repère atelier"},
+  "llm": {"provider": "mock"}
+}

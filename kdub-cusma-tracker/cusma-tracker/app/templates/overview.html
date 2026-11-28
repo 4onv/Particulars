@@ -1,23 +1,25 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, pct, quantity %}
 {% from 'request_link.html' import request_link %}
-{% block opening %}{% if public_demo or sample_vault %}{% include 'intro.html' %}{% endif %}{% endblock %}
+{% from 'reading.html' import label_attrs with context %}
+{% from 'evidence_assistant.html' import picker with context %}
+{% block opening %}{% if sample_vault %}{% include 'intro.html' %}{% endif %}{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
     {{ request_link(evidence_request, true) }}
-    {% if public_demo %}<a class="button" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
+    {% if public_demo and public_demo.invoice_url %}<a class="button" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
     {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
   </div>
 </div>
 
-{% if public_demo and public_demo.state == 'proposed' %}
+{% if public_demo and public_demo.invoice_url and public_demo.state == 'proposed' %}
 <div class="notice" data-resume-review hidden><strong>Saved fastener review</strong>
   {% for state, label in [('approved','Resume approved review'), ('rejected','Resume rejected review'), ('confirmation','Resume supplier confirmation')] %}
   <a class="button" data-resume-state="{{ state }}" href="/_sample/{{ state }}/" hidden>{{ label }}</a>{% endfor %}
 </div>
-{% elif public_demo %}
+{% elif public_demo and public_demo.invoice_url %}
 <div class="notice sample-result"><div><strong>{{ 'Fastener origin needs supplier confirmation' if public_demo.state == 'confirmation' else 'Fastener origin ' ~ public_demo.state }}</strong>
   <p>The conservative estimate {% if snapshot.rvc.transaction_value.floor == public_demo.baseline %}stays at {{ pct(public_demo.baseline) }}{% else %}moved from {{ pct(public_demo.baseline) }} to {{ pct(snapshot.rvc.transaction_value.floor) }}{% endif %}. The dossier includes your decision.</p></div>
   <a class="button" data-review-target="proposed" href="/_sample/proposed/">Undo decision</a></div>
@@ -25,7 +27,7 @@
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">
     <div class="assembly-text"><span class="assembly-label">Product line</span><strong data-verbatim>{{ product_line }}</strong>
-    <span{% if product_name %} data-source-label{% endif %}>{{ product_name or 'Material review' }}</span></div>
+    <span{% if product_name %} {{ label_attrs(product_name) }}{% endif %}>{{ product_name or 'Material review' }}</span></div>
     {% if sample_vault %}<img src="/static/images/bracket-study.webp" width="220" height="165" alt="" title="Illustrative bracket">{% endif %}
     <span class="assembly-link">{{ icon('layers-subtract') }} Bill of materials {{ icon('arrow-right') }}</span>
   </a>
@@ -42,6 +44,7 @@
   {% endfor %}
 </div>
 
+{{ picker(inputs, request) }}
 <div class="chart-grid">
   <section class="panel rvc-card" aria-labelledby="rvc-title">
     <div class="panel-header"><div><h2 id="rvc-title">Regional value content</h2><p>Estimated share under three evidence scenarios.</p></div>
@@ -101,7 +104,7 @@
   <details class="index-row material-row" data-status="{{ i.status }}">
     {% set material_icon = {'RM':'stack-2','HW':'nut','SV':'paint','PC':'square-rounded','CN':'circuit-inductor'}.get(i.component_item.split('-')[0], 'box') %}
     <summary class="material-cols"><span class="record-name"><i class="row-icon">{{ icon(material_icon) }}</i>
-      <span><strong data-source-label>{{ i.description or i.component_item }}</strong><small data-verbatim>{{ i.component_item }}</small></span></span>
+      <span><strong {{ label_attrs(i.description) }}>{{ i.description or i.component_item }}</strong><small data-verbatim>{{ i.component_item }}</small></span></span>
       <span class="supplier-cell"{% if i.supplier_name or i.vendor_code %} data-verbatim{% endif %}>{{ i.supplier_name or i.vendor_code or 'Unassigned' }}</span>
       <span class="origin-cell" data-verbatim>{{ i.origin_country or '—' }}</span>{{ badge(i.status) }}<span class="disclose">{{ icon('chevron-down') }}</span>
     </summary>
@@ -127,7 +130,7 @@
   </section>
   <section class="panel"><div class="panel-header"><div><h2>Buyer requests</h2><p>Requests extracted from the source documents.</p></div></div>
     {% for d in demands %}<a class="compact-row" href="/doc/{{ d.doc_id }}?claim={{ d.id }}#c{{ d.id }}">
-      <span class="row-icon">{{ icon('file-invoice') }}</span><span class="grow"><strong data-source-label>{{ d.value }}</strong><small data-verbatim>{{ d.dpath|filename }}</small></span>{{ icon('arrow-up-right') }}</a>
+      <span class="row-icon">{{ icon('file-invoice') }}</span><span class="grow"><strong {{ label_attrs(d.value) }}>{{ d.value }}</strong><small data-verbatim>{{ d.dpath|filename }}</small></span>{{ icon('arrow-up-right') }}</a>
     {% else %}<p class="empty">No buyer requests found in the vault.</p>{% endfor %}
   </section>
 </div>

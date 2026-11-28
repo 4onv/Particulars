@@ -7,9 +7,24 @@ review decision and a regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
+Use the company menu to switch from Bramhaven’s bracket to
+[Rivage Cycle Works’ 18 L pannier](https://4onv.github.io/Particulars/workspaces/rivage/).
+Rivage keeps a French production table under a launch lot and stores supplier letters
+in a separate archive. Open **Documents**, find `tableau-operations.csv`, and select
+**Column mapping** to see how its headings become material records. In Rivage’s
+workspace, ask about the shell or the woven strap. One has a supplier declaration
+and the other still needs one.
+
 Use the language menu in the upper right to choose **English** or **Français**.
-The moon beside it switches between light and dark mode. Particulars starts with your
-browser preferences and remembers your choices across pages and visits.
+The theme button beside it switches between light and dark mode. Both controls stay
+within reach as you scroll. Particulars remembers your choices across pages and visits.
+
+From the dashboard, open **AI evidence assistant** and choose the rubber isolator pad.
+Ask **“What paperwork are we waiting for?”** The assistant identifies Attachment A-1
+and links to the invoice passage that mentions it. Try the steel sheet to compare two
+conflicting origin statements. Questions can be in English or French. The assistant
+classifies them on your device and builds its answer from the selected material’s
+current record. Open a citation to inspect the original before making a decision.
 
 On iPhone or Android, the Expo Go demo opens the same workspace and lets you share a reviewed
 dossier through the phone’s share sheet. [Run the mobile demo](mobile/README.md).

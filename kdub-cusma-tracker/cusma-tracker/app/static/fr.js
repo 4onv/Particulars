@@ -1,6 +1,30 @@
 // Canadian French for application-generated text. Captured document excerpts stay verbatim.
 (() => {
   const exact = {
+    "Switch workspace": "Changer d’espace",
+    "Company workspace": "Espace d’entreprise",
+    "Private workspace": "Espace privé",
+    "Public demo workspaces": "Espaces de démonstration publics",
+    "Current": "Actuel",
+    "The referenced declaration has not been received.": "La déclaration mentionnée n’a pas encore été reçue.",
+    "The supplier declaration is awaiting review.": "La déclaration du fournisseur est en attente de vérification.",
+    "Save the public demo workspaces and their evidence on this device.": "Enregistrez les espaces de démonstration publics et leurs justificatifs sur cet appareil.",
+    "AI evidence assistant": "Assistant IA de vérification",
+    "Ask where a material comes from or which document you still need.": "Vérifiez d’où vient une matière ou quel document il vous manque.",
+    "Choose a material": "Choisir une matière",
+    "Choose a material for the evidence assistant": "Choisir une matière pour l’assistant IA",
+    "Ask about this material’s origin, missing evidence or next review step.": "Posez une question sur l’origine de cette matière, les justificatifs manquants ou la prochaine étape.",
+    "Your question about this material": "Votre question sur cette matière",
+    "Ask a question about this material…": "Posez une question sur cette matière…",
+    "Suggested questions": "Questions suggérées",
+    "Where does this material come from?": "D’où vient cette matière ?",
+    "What evidence is missing?": "Quel justificatif manque-t-il ?",
+    "What should I check next?": "Que dois-je vérifier ensuite ?",
+    "Cited sources": "Sources citées",
+    "Ask": "Demander",
+    "Ask this question": "Poser cette question",
+    "Enter a question or choose one below.": "Saisissez une question ou choisissez-en une ci-dessous.",
+    "The assistant could not read this record. Open the evidence chain below.": "L’assistant n’a pas pu lire ce dossier. Consultez les justificatifs ci-dessous.",
     "French": "français",
     "English": "anglais",
     "English and French": "anglais et français",
@@ -398,6 +422,7 @@
     "RVC_NC = (NC - VNM) / NC x 100": "TVR = (CN − VMN) / CN × 100",
   };
   const patterns = [
+    [/^(-?\d+(?:\.\d+)?)%$/, (_, value) => value.replace(".", ",") + " %"],
     [/^Material origins and evidence for (.+)\.$/, "Origine des matières et justificatifs pour $1."],
     [/^Regional value content and Canadian material content for (.+)\.$/, "Teneur en valeur régionale et teneur en matières canadiennes pour $1."],
     [/^Download the current evidence and review decisions for (.+)\.$/, "Téléchargez les justificatifs et les décisions de vérification pour $1."],

@@ -6,8 +6,9 @@
   const root = document.documentElement;
   const native = window.ReactNativeWebView;
   const offlineAvailable = Boolean(root.dataset.sampleState && !native && "serviceWorker" in navigator);
-  async function offlineWorker() {
-    const registration = await navigator.serviceWorker.register(new URL("service-worker.js", base));
+  async function offlineWorker(checkForUpdate = false) {
+    const registration = await navigator.serviceWorker.register(new URL("service-worker.js", base), {updateViaCache: "none"});
+    if (checkForUpdate && registration.active && navigator.onLine) registration.update().catch(() => {});
     if (registration.active) return registration.active;
     const worker = registration.installing || registration.waiting;
     if (!worker) throw new Error("Offline installation unavailable");
@@ -57,7 +58,7 @@
       resume.hidden = !found;
     }
   }
-  if (offlineAvailable) offlineWorker().catch(() => {});
+  if (offlineAvailable) offlineWorker(true).catch(() => {});
   refresh();
   window.addEventListener("particulars:navigate", refresh);
 

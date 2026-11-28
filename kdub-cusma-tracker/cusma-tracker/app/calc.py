@@ -21,15 +21,32 @@ the word 'qualified' is never used.
 from __future__ import annotations
 
 import json
+import re
 
 from .db import audit, now, usd_cad_rate
 from .reconcile import nonnegative_number, usable_origin_evidence
 
 
-def _cost_rows(conn):
+def _cost_rows(conn, product):
+    products = {r[0].strip().upper() for r in conn.execute(
+        "SELECT value FROM active_claims WHERE subject_type='bom_line' AND predicate='parent_item'"
+        " UNION SELECT subject_ref FROM active_claims WHERE subject_type='product_cost'") if r[0]}
+    allowed_docs = None
+    if len(products | {product.upper()}) > 1:
+        # Legacy sheets name the assembly in the document rather than on every row.
+        # In a multi-assembly vault only a unique product reference scopes the whole sheet.
+        tokens = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(p) for p in products) + r")(?![\w-])")
+        allowed_docs = set()
+        for doc in conn.execute("SELECT id, meta_json FROM docs WHERE id IN "
+                                "(SELECT doc_id FROM active_claims WHERE subject_type='costsheet')"):
+            content = "\n".join(json.loads(doc["meta_json"] or "{}").get("pages", []))
+            if set(tokens.findall(content.upper())) == {product.upper()}:
+                allowed_docs.add(doc["id"])
     rows = {}
     for c in conn.execute(
             "SELECT * FROM active_claims WHERE subject_type = 'costsheet' ORDER BY id"):
+        if allowed_docs is not None and c["doc_id"] not in allowed_docs:
+            continue
         slot = rows.setdefault(c["subject_ref"], {})
         if c["predicate"] in ("amount", "currency", "note"):
             slot[c["predicate"]] = c["value"]
@@ -109,22 +126,27 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
             "evidence_count": len(d["evidence"]),
         })
 
-    cost = _cost_rows(conn)
+    cost = _cost_rows(conn, pl)
     def cost_amount(name):
         row = cost.get(name, {})
         return cad_value(row.get("amount"), row.get("currency"))
 
-    tv = cost_amount("selling_price_per_unit")
-    price_rows = conn.execute(
-        "SELECT c.value,c.id AS claim_id,c.doc_id,c.page,c.quote,d.path AS document"
-        " FROM active_claims c JOIN docs d ON d.id=c.doc_id WHERE c.subject_type='product_cost'"
-        " AND c.subject_ref=? AND c.predicate='selling_price_cad'", (pl,)).fetchall()
-    selling_prices = {nonnegative_number(c["value"]) for c in price_rows}
-    if selling_prices:
-        tv = selling_prices.pop() if len(selling_prices) == 1 else None
-    nc_rows = [cost_amount(name) for name in ("direct_labour", "manufacturing_overhead",
-               "inbound_freight", "direct_materials_cad_lines", "fastener_kit")]
-    nc_total = sum(nc_rows) if None not in nc_rows else None
+    def product_basis(field, fallback):
+        rows = conn.execute(
+            "SELECT c.value,c.id AS claim_id,c.doc_id,c.page,c.quote,d.path AS document"
+            " FROM active_claims c JOIN docs d ON d.id=c.doc_id WHERE c.subject_type='product_cost'"
+            " AND upper(trim(c.subject_ref))=upper(?) AND c.predicate=?", (pl, field)).fetchall()
+        values = {nonnegative_number(c["value"]) for c in rows}
+        if not rows:
+            return fallback, []
+        return (values.pop() if len(values) == 1 else None), [dict(row) for row in rows]
+
+    tv, price_rows = product_basis("selling_price_cad", cost_amount("selling_price_per_unit"))
+    legacy_fields = ("direct_labour", "manufacturing_overhead", "inbound_freight",
+                     "direct_materials_cad_lines", "fastener_kit")
+    nc_rows = [cost_amount(name) for name in pl_rules.get("net_cost_items", legacy_fields)]
+    unscoped_net = sum(nc_rows) if nc_rows and None not in nc_rows else None
+    nc_total, net_cost_sources = product_basis("net_cost_cad", unscoped_net)
     priced = [c for c in comps if c["value_cad"] is not None]
     complete_costs = bool(comps) and len(priced) == len(comps)
     total_materials_cad = round(sum(c["value_cad"] for c in priced), 2) if complete_costs else None
@@ -140,11 +162,12 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         "transaction_value": {
             "tv": tv, "threshold": thresholds.get("transaction_value"),
             "formula": "RVC_TV = (TV - VNM) / TV x 100",
-            "price_sources": [dict(r) for r in price_rows],
+            "price_sources": price_rows,
             "floor": _rvc(tv, vnm_floor), "mid": _rvc(tv, vnm_mid),
             "ceiling": _rvc(tv, vnm_ceiling)},
         "net_cost": {
             "nc": round(nc_total, 2) if nc_total is not None else None, "threshold": thresholds.get("net_cost"),
+            "net_cost_sources": net_cost_sources,
             "formula": "RVC_NC = (NC - VNM) / NC x 100",
             "floor": _rvc(nc_total, vnm_floor), "mid": _rvc(nc_total, vnm_mid),
             "ceiling": _rvc(nc_total, vnm_ceiling)},

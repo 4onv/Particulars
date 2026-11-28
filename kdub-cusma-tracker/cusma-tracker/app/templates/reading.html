@@ -1,8 +1,11 @@
 {% macro guide(translations, page=false) -%}
 {% for language, text in (translations or {}).items() %}
 <div class="source-reading" data-reading-lang="{{ language }}" lang="{{ language }}" data-verbatim>
-  <p class="reading-label">{% if sample_vault %}{{ 'Traduction' if language == 'fr' else 'Translation' }}{% else %}{{ 'Traduction automatique' if language == 'fr' else 'Machine translation' }}{% endif %}</p>
+  <p class="reading-label">{% if public_demo or sample_vault %}{{ 'Traduction' if language == 'fr' else 'Translation' }}{% else %}{{ 'Traduction automatique' if language == 'fr' else 'Machine translation' }}{% endif %}</p>
   {% if page %}<pre class="reading-copy">{{ text }}</pre>{% else %}<p class="reading-copy">{{ text }}</p>{% endif %}
 </div>
 {% endfor %}
+{%- endmacro %}
+{% macro label_attrs(text) -%}
+data-source-label{% for language, label in label_reading(text).items() %} data-{{ language }}="{{ label }}"{% endfor %}
 {%- endmacro %}

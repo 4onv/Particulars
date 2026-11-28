@@ -20,10 +20,12 @@ from . import APP_NAME, DISCLAIMER
 from .config import PROJECT_ROOT, load_config
 from .db import audit, connect, kv_get, kv_set, now, usd_cad_rate
 from .calc import run_calc
+from .bom_tables import inspect_bom_tables
 from .export import build_dossier, write_dossier_csv
 from .evidence import RequestError, evidence_request, receive_response, verify_response
+from .evidence_assistant import assistant_context
 from .reconcile import reconcile
-from .readings import catalog, reading
+from .readings import catalog, label_reader, reading
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -47,16 +49,22 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
     app = FastAPI(title=APP_NAME, docs_url="/api/docs")
     app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
+    fixture = (PROJECT_ROOT.parent / "mock_vault_FAKE_DATA").resolve()
+    sample = bool(cfg.vault_paths) and all(Path(p).resolve() == fixture for p in cfg.vault_paths)
+    workspaces = public_demo.get("workspaces", []) if public_demo else []
+    workspace_key = public_demo.get("workspace_key") if public_demo else None
+    selected = next((w for w in workspaces if w["key"] == workspace_key), {})
+    workspace_name = selected.get("name") or cfg.workspace_name or ("Bramhaven Precision" if sample else "")
+
     def conn():
         return connect(cfg.db_path)
 
     def base_ctx(request, c):
-        sample = bool(cfg.vault_paths) and all(
-            Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths)
         open_flags = c.execute(
             "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
-                "sample_vault": sample,
+                "workspace_name": workspace_name, "workspace_key": workspace_key, "workspaces": workspaces,
+                "sample_vault": sample, "label_reading": label_reader(cfg.db_path, sample=sample),
                 "product_line": cfg.product_line, "open_flags": open_flags}
 
     # ----------------------------- overview -----------------------------
@@ -127,6 +135,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
                         and source.get("claims_status") != "rejected" and source.get("quote")):
                     comparison.setdefault(source["country"], source)
         ctx.update({"input": dict(row), "evidence": evidence, "flags": flags, "hs": hs,
+                    "assistant_context": assistant_context(row, evidence, ctx.get("evidence_request")),
                     "conflicting_sources": list(comparison.values())})
         return templates.TemplateResponse(request, "input_detail.html", ctx)
 
@@ -290,12 +299,25 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
         ctx = base_ctx(request, c)
         rows = c.execute(
             "SELECT d.id, d.path, d.kind, d.language, d.sha256, d.duplicate_of, original.path AS dup_path,"
+            " CASE WHEN d.kind IN ('csv', 'xlsx') AND d.duplicate_of IS NULL"
+            " AND COALESCE(json_extract(NULLIF(d.meta_json,''), '$.sensitive'), 0) = 0"
+            " THEN json_extract(NULLIF(d.meta_json,''), '$.pages') END AS table_pages,"
             " json_extract(NULLIF(d.meta_json, ''), '$.sensitive') AS sensitive, COALESCE(n.total, 0) AS nclaims"
             " FROM docs d LEFT JOIN docs original ON original.id=d.duplicate_of"
             " LEFT JOIN (SELECT doc_id, COUNT(*) AS total FROM claims GROUP BY doc_id) n ON n.doc_id=d.id"
             " ORDER BY d.id").fetchall()
         c.close()
-        ctx.update({"docs": rows})
+        documents = []
+        example = None
+        for row in rows:
+            doc = dict(row)
+            table_pages = doc.pop("table_pages")
+            tables = inspect_bom_tables(doc, json.loads(table_pages), cfg.bom_columns) if table_pages else []
+            doc["has_mapping"] = bool(tables)
+            if example is None and any(table["row_count"] for table in tables):
+                example = doc["id"]
+            documents.append(doc)
+        ctx.update({"docs": documents, "mapping_example": example})
         return templates.TemplateResponse(request, "docs.html", ctx)
 
     @app.get("/doc/{doc_id}")
@@ -332,6 +354,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
             rendered.append({"original": safe, "reading": reading(readings, text)})
 
         ctx.update({"doc": dict(d), "pages": rendered,
+                    "import_tables": [] if sensitive or d["duplicate_of"] else inspect_bom_tables(d, pages, cfg.bom_columns),
                     "meta": {k: v for k, v in meta.items() if k != "pages"},
                     "sensitive": sensitive, "citing_claims": citing,
                     "focus_claim": dict(cl, reading=reading(readings, cl["quote"])) if cl else None})

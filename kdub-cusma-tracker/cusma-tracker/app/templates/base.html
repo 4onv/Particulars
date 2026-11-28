@@ -9,7 +9,6 @@
   <meta name="theme-color" content="#181815">
   <title>{{ page_title }} · Particulars</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
-  <link rel="preload" href="/static/vendor/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
   {% if path == '/' %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
   <script src="/static/workspace.js"></script>
@@ -38,7 +37,9 @@
     <main id="main" tabindex="-1" class="{{ 'dashboard' if path == '/' else 'record-page' }}">
       {% block content %}{% endblock %}
     </main>
-    <footer><span>{{ icon('file-certificate') }} Evidence workspace</span><span>Estimates require human review against current trade rules.</span></footer>
+    <footer><span>{{ icon('file-certificate') }} Evidence workspace</span><span>Estimates require human review against current trade rules.</span>
+      {% if path == '/' %}<a href="/static/images/iphone-17-pro-max-CREDITS.txt">Phone model credits</a>{% endif %}
+    </footer>
   </div>
 </div>
 </body>

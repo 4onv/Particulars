@@ -2,32 +2,10 @@
 <dialog id="intro" class="intro" aria-label="Introducing Particulars">
   <div class="intro-light" aria-hidden="true"></div>
   <div class="intro-stage">
-    <div class="intro-name">{{ wordmark() }}</div>
+    <div class="intro-name" tabindex="-1" autofocus>{{ wordmark() }}</div>
     <div class="phone-stage" aria-hidden="true">
-      <div class="phone-turn">
-        <div class="phone-back"><img src="/static/images/phone-back.webp" alt=""></div>
-        <div class="phone-case"></div>
-        <div class="case-key case-key-power"></div>
-        <div class="case-key case-key-volume"></div>
-        <div class="phone-front">
-          <div class="phone-screen">
-            <div class="phone-brand">{{ wordmark() }}</div>
-            <div class="phone-page">
-              <strong>Material origins</strong>
-              <div class="phone-product">
-                <span>{{ product_line }}</span>
-                <img src="/static/images/bracket-study.webp" alt="">
-              </div>
-              <div class="phone-totals"><div><b>{{ inputs|length }}</b>Inputs</div><div><b>{{ open_flags }}</b>Open flags</div></div>
-              <b class="phone-label">Origin evidence</b>
-              {% for status, n in origin_counts.items() %}
-              <div class="phone-row"><i class="swatch {{ status }}"></i>{{ status|capitalize }}<b>{{ n }}</b></div>
-              {% endfor %}
-            </div>
-          </div>
-          <img class="phone-bezel" src="/static/images/phone-front.webp" alt="">
-        </div>
-      </div>
+      <template data-phone-preview><img src="/static/images/iphone-17-pro-max-poster.webp" alt=""></template>
+      <template data-phone-turn><img src="/static/images/iphone-17-pro-max-turntable.webp" alt=""></template>
     </div>
     <p class="intro-copy">See where each part<br> comes from.</p>
   </div>

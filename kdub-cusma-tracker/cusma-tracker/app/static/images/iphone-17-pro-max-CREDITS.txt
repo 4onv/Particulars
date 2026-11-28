@@ -1,0 +1,13 @@
+iPhone 17 Pro Max by MajdyModels
+https://sketchfab.com/MG990
+https://sketchfab.com/3d-models/iphone-17-pro-max-87fc1df741384124a8ce0226d2b2058d
+
+The 3D model is licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+
+Particulars adapted the model from the GLB distributed by Quentin Pla:
+https://github.com/quentin-pla/phone-mockup-studio/blob/9908f2c321787779b6e028cba1ab67cd29a6a6dd/source/iphone_17_pro_max.glb
+
+Our version normalizes the model's orientation and scale, assigns a silver
+finish and maps the Particulars dashboard onto the display. The intro and
+poster use this adapted model.

@@ -5,7 +5,6 @@
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
-    <button class="button secondary js-only" type="button" data-replay-intro>{{ icon('player-play') }} Replay intro</button>
     {% if public_demo %}<a class="button primary" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
     {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
   </div>

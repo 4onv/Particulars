@@ -81,7 +81,9 @@ You can also mark the invoice **Needs supplier confirmation** and record a revie
 on your device. To compare an actual conflict in the sample, open **Review flags** and
 choose **Compare conflicting sources** on the steel finding. Open either citation and use
 **Next** or **Previous** to compare the original passages. **Close** returns you to the
-same review. Select **Back to this flag** to record your decision.
+same review. Choose **Full document** to see every linked finding and its review
+status. **Back to flag #…** reopens the exact finding, including when the document
+was opened in a separate tab.
 
 Choose **Confirm issue** when the finding needs follow-up, or **Dismiss flag** if it
 doesn’t apply. A confirmed issue can be marked fixed, and a closed flag can be reopened.

@@ -311,7 +311,13 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
             + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
             " WHEN 'low' THEN 2 ELSE 3 END, f.id", (status,) if where else ())]
+        secondary_sources = {}
+        for source in c.execute(
+                "SELECT fd.flag_id, d.id, d.path FROM flag_documents fd JOIN flags f ON f.id=fd.flag_id"
+                " JOIN docs d ON d.id=fd.doc_id WHERE d.id IS NOT f.evidence_doc_id ORDER BY d.path, d.id"):
+            secondary_sources.setdefault(source["flag_id"], []).append(source)
         for finding in rows:
+            finding["other_documents"] = secondary_sources.get(finding["id"], [])
             for issue in json.loads(finding.pop("mapping_issues") or "[]"):
                 page, row = issue["page"], issue["header_row"]
                 if finding["message"] == f"BOM table on page {page}, row {row}: {issue['en']}":
@@ -369,6 +375,14 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         cl = c.execute("SELECT * FROM claims WHERE id=? AND doc_id=?", (claim, doc_id)).fetchone() if claim else None
         citing = [dict(r) for r in c.execute(
             "SELECT * FROM claims WHERE doc_id = ? ORDER BY id", (doc_id,))]
+        document_flags = c.execute(
+            "SELECT f.id,f.kind,f.subject_ref,f.status,f.severity,"
+            " CASE WHEN c.subject_type='ap_entry' THEN c.subject_ref END AS invoice_number"
+            " FROM flag_documents fd JOIN flags f ON f.id=fd.flag_id"
+            " LEFT JOIN claims c ON c.id=f.evidence_claim_id WHERE fd.doc_id=?"
+            " ORDER BY CASE WHEN f.status IN ('open','confirmed','acknowledged') THEN 0 ELSE 1 END,"
+            " CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END,f.id",
+            (doc_id,)).fetchall()
         c.close()
 
         import html as _html
@@ -387,7 +401,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                             safe[idx + len(q):])
             rendered.append({"original": safe, "reading": reading(readings, text)})
 
-        ctx.update({"doc": dict(d), "pages": rendered,
+        ctx.update({"doc": dict(d), "pages": rendered, "document_flags": document_flags,
                     "import_tables": [] if sensitive or d["duplicate_of"] else inspect_bom_tables(d, pages, cfg.bom_columns),
                     "meta": {k: v for k, v in meta.items() if k != "pages"},
                     "sensitive": sensitive, "citing_claims": citing,

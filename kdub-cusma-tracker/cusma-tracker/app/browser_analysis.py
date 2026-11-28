@@ -105,13 +105,17 @@ def _prepare(archive, options, progress):
         raise
 
 
-def _headers(conn, columns):
-    """Headings from likely BOM tables first; include unfamiliar source layouts too."""
-    likely, other = [], []
+def _mapping_error(conn, columns):
+    """Explain recognized table problems and offer source headings for a custom mapping."""
+    likely, other, issues = [], [], []
     for d in conn.execute("SELECT * FROM docs WHERE kind IN ('csv','xlsx') AND duplicate_of IS NULL"):
         pages = json.loads(d["meta_json"] or "{}").get("pages") or []
         for table in inspect_bom_tables(d, pages, columns):
             likely.extend(c["header"] for c in table["columns"])
+            for en, fr in zip(table["issues"], table["issues_fr"]):
+                if len(issues) < 3:
+                    name = d["path"].replace("\\", "/").rsplit("/", 1)[-1]
+                    issues.append({"file": name, "page": table["page"], "en": en, "fr": fr})
         for page in pages:
             for line in page.splitlines()[:8]:
                 if line.startswith("### ") or not line.strip():
@@ -119,11 +123,16 @@ def _headers(conn, columns):
                 delimiter = max(",;\t", key=line.count)
                 if line.count(delimiter) < 1:
                     continue
-                fields = next(csv.reader([line], delimiter=delimiter), [])
+                try:
+                    fields = next(csv.reader([line], delimiter=delimiter), [])
+                except csv.Error:
+                    continue
                 if any(any(c.isalpha() for c in f) for f in fields):
                     other.extend(f.strip() for f in fields)
                     break
-    return list(dict.fromkeys(c for c in likely + other if c and len(c) <= 130))[:180]
+    return {"type": "error", "code": "mapping_required", "issues": issues,
+            "headers": list(dict.fromkeys(c for c in likely + other if c and len(c) <= 130))[:180],
+            "message": "No usable bill of materials was identified."}
 
 
 def analyze_archive(archive_path, options=None, progress=None):
@@ -156,8 +165,7 @@ def analyze_archive(archive_path, options=None, progress=None):
                 "SELECT DISTINCT trim(value) FROM active_claims WHERE subject_type='bom_line'"
                 " AND predicate='parent_item' AND trim(value)!='' ORDER BY 1")]
             if not products:
-                return {"type": "error", "code": "mapping_required", "headers": _headers(conn, cfg.bom_columns),
-                        "message": "No bill of materials was identified. Map the assembly, part number and quantity columns."}
+                return _mapping_error(conn, cfg.bom_columns)
             selected = profile["product"] or (products[0] if len(products) == 1 else None)
             if selected not in products:
                 return {"type": "products", "products": products}

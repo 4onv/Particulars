@@ -1,7 +1,7 @@
 """Read supplier invoice line items and mill certificates from extracted page text."""
 import re
 
-from .countries import normalize_country
+from .countries import normalize_country, strip_accents
 from .llm import _claim
 
 
@@ -11,7 +11,32 @@ TOTAL = re.compile(r"^(?:subtotal|total|tax|terms|signature)\b", re.I)
 HEAT = re.compile(r"\bheat\s*(?:(?:number|no\.?)\s*)?[#:]?\s*([A-Z0-9-]{4,20})\b", re.I)
 ORIGIN_CELL = re.compile(r"\d\s+([A-Za-zÀ-ÿ. -]+)$")
 MILL_COUNTRY = re.compile(
-    r"\bmanufactured\s+in\s*([A-Za-zÀ-ÿ]+(?:[ \t]+[A-Za-zÀ-ÿ]+){0,2})", re.I)
+    r"^[ \t]*(?:melted and )?manufactured in(?:[ \t]*\n[ \t]*|[ \t]*)([^\n]+)$", re.I | re.M)
+
+
+def _delimited_origins(lines):
+    """DOCX table cells are separated by pipes. TSV exports retain their tabs."""
+    part_labels = {"item code", "part no", "part number", "sku", "numero de piece", "reference article", "code article"}
+    origin_labels = {"country of origin", "pays d'origine", "country of manufacture", "pays de fabrication"}
+    layout = None
+    for line in lines:
+        delimiter = "|" if "|" in line else "\t" if "\t" in line else None
+        if not delimiter:
+            layout = None
+            continue
+        cells = [s.strip() for s in line.split(delimiter)]
+        headings = [strip_accents(s).lower().replace("’", "'").rstrip(".") for s in cells]
+        part_cols = [i for i, h in enumerate(headings) if h in part_labels]
+        origin_cols = [i for i, h in enumerate(headings) if h in origin_labels]
+        if part_cols or origin_cols:
+            layout = (delimiter, len(cells), part_cols[0], origin_cols[0]) if len(part_cols) == len(origin_cols) == 1 else None
+            continue
+        if not layout or layout[:2] != (delimiter, len(cells)):
+            layout = None
+            continue
+        item, country = cells[layout[2]], normalize_country(cells[layout[3]])
+        if country and re.fullmatch(r"[\w.-]{1,80}", item):
+            yield item, country, line.strip()
 
 
 def _invoice_rows(lines):
@@ -44,6 +69,10 @@ def _invoice_rows(lines):
 def item_claims(doc, pages):
     for page_no, page in enumerate(pages, 1):
         if re.search(r"^\s*(?:invoice|facture)\b", page, re.I | re.M):
+            for item, country, quote in _delimited_origins(page.splitlines()):
+                yield _claim(doc["id"], page_no, quote, "input", item, "invoice_item_country",
+                             country, "country", language="fr" if re.search(r"^\s*facture\b", page, re.I | re.M) else "en",
+                             note="part-specific invoice origin column")
             for item, lines, country_last in _invoice_rows(page.splitlines()):
                 row = lines[0].strip()
                 cell = ORIGIN_CELL.search(row) if country_last else None

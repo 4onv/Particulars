@@ -10,9 +10,12 @@ from __future__ import annotations
 import json
 
 from .db import audit, now
-from .llm import MockLLM, invoice_number_claims, make_client
+from .llm import MockLLM, invoice_number_claims, make_client, origin_claims
 from .bom_tables import inspect_bom_tables, validate_columns
 from .supplier_tables import item_claims
+
+
+ORIGIN_FIELDS = {"origin_country", "origin_mill_location", "invoice_item_country", "mill_manufacture_country"}
 
 
 def _store_claim(conn, c):
@@ -59,6 +62,34 @@ def _flag_once(conn, kind, severity, subject_ref, message, doc_id=None):
         " evidence_doc_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)",
         (kind, severity, "doc", str(subject_ref), message, doc_id, now()))
     return cur.lastrowid
+
+
+def _refresh_origin_claims(conn, doc, pages, confidence):
+    """Upgrade the deterministic reader once, keeping cited IDs and human decisions."""
+    def identity(c):
+        return (c["page"], c["subject_type"], c["subject_ref"], c["predicate"], c["value"])
+
+    parsed = [*origin_claims(doc["id"], pages, confidence), *item_claims(doc, pages)]
+    wanted = {identity(c): c for c in parsed if c["predicate"] in ORIGIN_FIELDS}
+    seen = set()
+    for old in conn.execute("SELECT * FROM claims WHERE doc_id=?", (doc["id"],)).fetchall():
+        if old["predicate"] not in ORIGIN_FIELDS:
+            continue
+        key = identity(old)
+        seen.add(key)
+        if old["status"] != "proposed" or old["reviewed_by"] or (old["note"] or "").startswith("AI proposal"):
+            continue
+        if key not in wanted:
+            conn.execute("UPDATE claims SET status='rejected',reviewed_by='source-validation',reviewed_at=? WHERE id=?",
+                         (now(), old["id"]))
+            audit(conn, "source-validation", "retire_unsupported_origin", "claim", old["id"],
+                  {"status": "proposed"}, {"status": "rejected"}, commit=False)
+        elif old["quote"] != wanted[key]["quote"]:
+            conn.execute("UPDATE claims SET quote=? WHERE id=?", (wanted[key]["quote"], old["id"]))
+    for key, claim in wanted.items():
+        if key not in seen:
+            _store_claim(conn, claim)
+    return len(wanted.keys() - seen)
 
 
 def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = False, *, progress=None) -> dict:
@@ -121,10 +152,19 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?",
                          (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
+        if (isinstance(client, MockLLM) and doc["kind"] in ("pdf", "img", "txt", "eml", "docx")
+                and not meta.get("origin_parser_version")):
+            if existing:
+                hints = meta.get("hints", {})
+                confidence = "low" if hints.get("scan") or hints.get("ocr") else "medium"
+                stats["claims"] += _refresh_origin_claims(conn, doc, pages, confidence)
+            meta["origin_parser_version"] = 1
+            conn.execute("UPDATE docs SET meta_json=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), doc["id"]))
+
         managed = set()
         mapped_count = 0
         if doc["kind"] in ("csv", "xlsx"):
-            profile = {"version": 1, "columns": cfg.bom_columns}
+            profile = {"version": 2, "columns": cfg.bom_columns}
             if existing and not force and meta.get("bom_profile") == profile:
                 stats["skipped_other"] += 1
                 continue
@@ -153,6 +193,12 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
         # model extraction. Blank placeholders preserve original page coordinates.
         remaining = ["" if i in managed else text for i, text in enumerate(pages, 1)]
         claims = client.extract(dict(doc), remaining) if any(remaining) else []
+        if existing and force and isinstance(client, MockLLM):
+            # A forced replay must not re-propose the same reviewed origin.
+            known_origins = {tuple(r) for r in conn.execute(
+                "SELECT page,subject_ref,predicate,value FROM claims WHERE doc_id=?", (doc["id"],))}
+            claims = [c for c in claims if c["predicate"] not in ORIGIN_FIELDS or
+                      (c["page"], c["subject_ref"], c["predicate"], c["value"]) not in known_origins]
         for c in claims:
             _store_claim(conn, c)
         stats["extracted_docs"] += 1

@@ -3,6 +3,109 @@
   const t = (en, fr) => document.documentElement.lang === "fr" ? fr : en;
   let dialog, links, index, origin, request;
 
+  const validId = id => /^[1-9]\d{0,15}$/.test(id || "");
+
+  function boardLink(id) {
+    const link = document.querySelector(".sidebar [data-open-flag-count]")?.closest("a");
+    if (!link || !validId(id)) return null;
+    const url = new URL(link.href);
+    if (url.pathname.endsWith("/flags/")) url.pathname += "all/";
+    else url.searchParams.set("status", "all");
+    url.hash = "flag-" + id;
+    return url;
+  }
+
+  function annotate(link, id) {
+    if (!validId(id) || !link.hasAttribute("href")) return;
+    // Template links are relative to their owning page until the assistant renders them.
+    const url = new URL(link.getAttribute("href"), location.href);
+    const workspace = document.querySelector(".sidebar .brand");
+    if (!workspace || url.origin !== location.origin || !url.pathname.startsWith(new URL(workspace.href).pathname)) return;
+    if (!/\/doc\/\d+(?:\/|$)/.test(url.pathname) && !(/\/input\//.test(url.pathname) && url.hash === "#compare-sources")) return;
+    url.searchParams.set("fromFlag", id);
+    link.setAttribute("href", url.href);
+  }
+
+  function bindFlagContext() {
+    for (const row of document.querySelectorAll('details[id^="flag-"]')) {
+      for (const link of row.querySelectorAll("a[href]")) annotate(link, row.id.slice(5));
+    }
+    const id = new URL(location.href).searchParams.get("fromFlag");
+    const back = boardLink(id);
+    const main = document.getElementById("main");
+    if (main?.querySelector(".doc-title") && !main.querySelector("[data-document-flags]") && location.pathname.includes("/device-workspace/")) {
+      addSavedDocumentLookup(main);
+    }
+    if (!back || !main || !main.querySelector(".doc-title, #compare-sources, #evidence-assistant")) return;
+    for (const link of main.querySelectorAll("a[href]")) annotate(link, id);
+    for (const ref of main.querySelectorAll("template[data-ask-reference]")) {
+      for (const link of ref.content.querySelectorAll("a[href]")) annotate(link, id);
+    }
+    if (main.querySelector("[data-return-flag]")) return;
+    const a = document.createElement("a");
+    a.className = "return-flag";
+    a.dataset.returnFlag = id;
+    a.href = back.href;
+    a.dataset.en = "← Back to flag #" + id;
+    a.dataset.fr = "← Retour au signalement nº " + id;
+    a.textContent = t(a.dataset.en, a.dataset.fr);
+    main.prepend(a);
+  }
+  function addSavedDocumentLookup(main) {
+    const all = boardLink("1");
+    if (!all) return;
+    all.hash = "";
+    const documentPath = location.pathname.match(/^(.*\/doc\/\d+)(?:\/|$)/)?.[1];
+    const panel = document.createElement("details");
+    panel.className = "panel";
+    panel.dataset.documentFlags = "";
+    const summary = document.createElement("summary");
+    summary.dataset.en = "Flags citing this document";
+    summary.dataset.fr = "Signalements citant ce document";
+    summary.textContent = t(summary.dataset.en, summary.dataset.fr);
+    panel.append(summary);
+    main.querySelector(".page-heading")?.after(panel);
+    // Older device snapshots contain the original flag links but no document index.
+    // Resolve only explicit citations inside this workspace when the reviewer asks.
+    panel.addEventListener("toggle", async () => {
+      if (!panel.open || panel.dataset.loading) return;
+      panel.dataset.loading = "true";
+      const note = document.createElement("p");
+      note.setAttribute("role", "status");
+      note.textContent = t("Reading saved flags…", "Lecture des signalements enregistrés…");
+      panel.append(note);
+      try {
+        const response = await fetch(all);
+        if (!response.ok) throw Error();
+        const board = new DOMParser().parseFromString(await response.text(), "text/html");
+        if (!board.querySelector(".filter-tabs")) throw Error();
+        for (const row of board.querySelectorAll('details[id^="flag-"]')) {
+          const cited = [...row.querySelectorAll(".finding-body a[href]")].some(a => {
+            const href = new URL(a.getAttribute("href"), all);
+            return href.origin === all.origin && documentPath && (href.pathname === documentPath || href.pathname.startsWith(documentPath + "/"));
+          });
+          if (!cited || !validId(row.id.slice(5))) continue;
+          const link = document.createElement("a");
+          link.className = "compact-row";
+          link.href = all.href + "#" + row.id;
+          const label = row.querySelector("summary strong")?.textContent.trim() || "";
+          link.textContent = "#" + row.id.slice(5) + " · " + (window.ParticularsText?.(label) || label);
+          panel.append(link);
+        }
+        note.dataset.en = "This saved copy shows direct citations. Reimport the original ZIP to include supporting documents for each finding.";
+        note.dataset.fr = "Cette copie affiche les citations directes. Réimportez le ZIP d’origine pour inclure les pièces justificatives de chaque signalement.";
+      } catch {
+        note.dataset.en = "The saved flag list could not be read. Reopen this section to try again.";
+        note.dataset.fr = "Impossible de lire les signalements enregistrés. Rouvrez cette section pour réessayer.";
+        delete panel.dataset.loading;
+        panel.addEventListener("toggle", () => note.remove(), {once: true});
+      }
+      note.textContent = t(note.dataset.en, note.dataset.fr);
+    });
+  }
+  bindFlagContext();
+  window.addEventListener("particulars:navigate", bindFlagContext);
+
   function sourceGroup(link) {
     const url = new URL(link.href);
     const workspace = document.querySelector(".sidebar .brand");
@@ -23,6 +126,7 @@
         <button type="button" class="button ghost" data-reader-close autofocus></button></header>
       <h2 id="source-reader-title" data-reader-title></h2>
       <blockquote class="reader-quote" data-reader-quote hidden></blockquote>
+      <details class="reader-flags" hidden><summary data-reader-flag-count></summary><ul></ul></details>
       <div class="reader-scroll" tabindex="0"><div class="reading-label" data-reader-label role="status"></div><pre data-reader-content></pre></div>
       <footer class="reader-foot"><div class="reader-arrows"><button type="button" class="button ghost" data-reader-prev></button>
         <button type="button" class="button ghost" data-reader-next></button></div>
@@ -39,6 +143,38 @@
     });
   }
 
+  function showRelatedFlags(page, url) {
+    const panel = dialog.querySelector(".reader-flags");
+    const list = panel.querySelector("ul");
+    for (const row of page.querySelectorAll("[data-document-flags] a[data-document-flag]")) {
+      const dest = boardLink(row.dataset.documentFlag);
+      if (!dest || !row.hasAttribute("href") || new URL(row.getAttribute("href"), url).href !== dest.href) continue;
+      const label = row.querySelector("[data-finding-label]");
+      if (!label) continue;
+      const link = document.createElement("a");
+      const title = label.textContent.trim();
+      const french = label.dataset.fr || label.querySelector("[data-fr]")?.dataset.fr;
+      const subject = row.querySelector("[data-finding-subject]")?.textContent.trim();
+      link.textContent = "#" + row.dataset.documentFlag + " · " +
+        t(title, french || window.ParticularsText?.(title) || title) + (subject ? " · " + subject : "");
+      link.href = dest.href;
+      link.className = "text-link";
+      link.addEventListener("click", event => {
+        if (!event.button && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+          origin = null;
+          dialog.close();
+        }
+      });
+      const li = document.createElement("li");
+      li.append(link);
+      list.append(li);
+    }
+    if (list.childElementCount) {
+      panel.hidden = false;
+      panel.querySelector("summary").textContent = t("Related flags", "Signalements associés") + " (" + list.childElementCount + ")";
+    }
+  }
+
   async function read(position) {
     if (!links[position]) return;
     request?.abort();
@@ -47,7 +183,9 @@
     const link = links[index], url = new URL(link.href);
     const get = key => dialog.querySelector("[data-reader-" + key + "]");
     get("count").textContent = t("Source " + (index + 1) + " of " + links.length, "Source " + (index + 1) + " sur " + links.length);
-    get("close").textContent = t("Close", "Fermer");
+    const flagId = origin?.closest('details[id^="flag-"]')?.id.slice(5);
+    get("close").textContent = validId(flagId)
+      ? t("Back to flag #" + flagId, "Retour au signalement nº " + flagId) : t("Close", "Fermer");
     get("prev").textContent = t("← Previous", "← Précédente");
     get("next").textContent = t("Next →", "Suivante →");
     get("prev").disabled = index === 0;
@@ -59,19 +197,26 @@
     const quote = link.parentElement.querySelector("blockquote");
     get("quote").hidden = !quote;
     get("quote").textContent = quote?.textContent.trim() || "";
+    const related = dialog.querySelector(".reader-flags");
+    related.hidden = true;
+    related.open = false;
+    related.querySelector("ul").replaceChildren();
     const content = get("content"), label = get("label");
     const scroller = dialog.querySelector(".reader-scroll");
     scroller.scrollTop = 0;
     content.replaceChildren();
     label.textContent = t("Loading original source…", "Chargement du document original…");
     try {
-      const response = await fetch(url, {signal: controller.signal, headers: {Accept: "text/html"}});
+      const sourceURL = new URL(url);
+      sourceURL.searchParams.delete("fromFlag");
+      const response = await fetch(sourceURL, {signal: controller.signal, headers: {Accept: "text/html"}});
       if (!response.ok) throw Error();
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
       if (controller.signal.aborted) return;
       const title = page.querySelector(".doc-title");
       if (!title) throw Error();
       get("title").textContent = title.textContent.trim();
+      showRelatedFlags(page, response.url || sourceURL);
       const hit = page.getElementById(url.hash.slice(1));
       const section = hit?.closest(".source-page") || page.querySelector(".source-page");
       const original = section?.querySelector("pre.page");
@@ -123,7 +268,7 @@
   const $ = sel => document.querySelector(sel);
   const t = (en, fr) => document.documentElement.lang === "fr" ? fr : en;
   const key = "particulars.tour.route";
-  let steps = [], step = 0, panel, target, pending, trigger, returningFlag;
+  let steps = [], step = 0, panel, target, pending, trigger;
   const copy = {
     overview: [["Start with your parts", "Commencez par vos pièces"], ["Each material is a part or ingredient in the finished product. The dashboard counts those materials, their documents and the findings waiting for review.", "Chaque matière est une pièce ou un ingrédient du produit fini. Le tableau de bord compte les matières, leurs documents et les signalements à vérifier."]],
     country: [["Which origins have proof?", "Quelles origines sont documentées?"], ["Open a country row to see its materials. Switch to documented origins to see which ones have a supporting source. A supplier’s address alone isn’t proof.", "Ouvrez un pays pour voir ses matières. Affichez les origines documentées pour trouver celles qui ont un justificatif. L’adresse du fournisseur ne suffit pas."]],
@@ -269,31 +414,15 @@
       show();
     } else if (steps.length) finish(false);
   }
-  function showReturnLink() {
-    const section = $("#compare-sources");
-    if (!section || !returningFlag || returningFlag.material !== plainURL() || section.querySelector("[data-return-flag]")) return;
-    const a = document.createElement("a");
-    a.className = "text-link return-flag";
-    a.dataset.returnFlag = "";
-    a.href = returningFlag.href;
-    a.setAttribute("data-en", "← Back to this flag");
-    a.setAttribute("data-fr", "← Retour au signalement");
-    a.textContent = t("← Back to this flag", "← Retour au signalement");
-    section.append(a);
-  }
   document.addEventListener("click", event => {
     const startButton = event.target.closest("[data-start-tour]");
     if (startButton) start(startButton);
-    const compare = event.target.closest('details[id^="flag-"] a[href$="#compare-sources"]');
-    if (compare && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-      returningFlag = {material: compare.pathname + compare.search, href: plainURL() + "#" + compare.closest("details").id};
-    }
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && panel && !document.querySelector("dialog[open]")) { event.preventDefault(); finish(); }
   });
   window.addEventListener("particulars:preferences", () => { if (panel && !pending) show(false); });
-  window.addEventListener("particulars:navigate", () => { showReturnLink(); requestAnimationFrame(arrived); });
+  window.addEventListener("particulars:navigate", () => requestAnimationFrame(arrived));
   window.addEventListener("popstate", () => { if (panel) finish(false); });
   // Run after navigation.js has installed its history and focus handlers.
   requestAnimationFrame(arrived);

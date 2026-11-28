@@ -20,7 +20,6 @@ import json
 import re
 from decimal import Decimal
 from datetime import date
-from pathlib import Path
 import urllib.request
 import urllib.error
 
@@ -86,13 +85,17 @@ def _claim(doc_id, page, quote, subject_type, subject_ref, predicate, value,
 
 # ---------------------------------------------------------------- MockLLM
 
+ORIGIN_LABEL = r"(?:country of (?:origin|manufacture)|pays (?:d['’]origine|de fabrication)|pa[ií]s de origen|c\.?o\.?o\.?)"
 RE_ORIGIN = re.compile(
-    r"(?:country\s+of\s+origin|pays\s+d.{1,2}rigine)\s*(?:\([^)]*\))?\s*[::]\s*([^\n]+)", re.I)
-RE_ORIGIN_FR_WORD = re.compile(r"^\s*origine\s*[::]\s*([^\n]+)", re.I | re.M)
+    rf"^{ORIGIN_LABEL}(?:\s*/\s*{ORIGIN_LABEL})?"
+    r"(?:\s*\((?:per mill certificate|iso(?: 3166(?:-1)?)?)\))?\s*[:=]\s*(.+)$", re.I)
+RE_MANUFACTURE = re.compile(
+    r"^(?:manufactured in|made in|fabriqu[ée]e? (?:au|aux|en))\s*:?\s+(.+)$", re.I)
 RE_ATTACHMENT = re.compile(r"see\s+attachment\s+([A-Z][-0-9A-Z]*)", re.I)
 RE_ATTACHMENT_ANY = re.compile(r"attachment\s+([A-Z][-0-9A-Z]*)", re.I)
 RE_MELT_POUR = re.compile(
-    r"(?:melted\s+and\s+poured\s+at|aluminium\s+fondu\s+et\s+coul[ée]\s+à)\s*[::]?\s*([^\n]+)", re.I)
+    r"^(?:(?:origine|mati[eè]re premi[eè]re)\s*:\s*)?(?:melted and poured (?:at|in)|"
+    r"aluminium fondu et coul[ée] [àa])\s*:?\s*(.+)$", re.I)
 RE_INVOICE_NO = re.compile(
     r"\b(?:invoice[\s_]*(?:no\.?|number|#)|facture\s*n[o0º°]?)\s*:?\s*([A-Za-z]{2,}-[A-Za-z0-9-]{2,})", re.I)
 RE_DATE = re.compile(r"\bdate(?:\s+d['’][a-zéè]+)?\s*[::]\s*(20\d{2}-\d{2}-\d{2})", re.I)
@@ -125,6 +128,45 @@ def invoice_number_claims(doc_id, pages, confidence):
         if match:
             yield _claim(doc_id, page_no, match[0].strip()[:160], "doc", str(doc_id),
                          "invoice_no", match[1], confidence=confidence)
+
+
+def origin_claims(doc_id, pages, confidence):
+    for page_no, page in enumerate(pages, 1):
+        lang = "fr" if re.search(r"facture|pays d['’]|fabriqu[ée]|fondu|pays de fabrication", page, re.I) else "en"
+        strength = "low" if page.startswith(OCR_MARKER) else confidence
+        for line in page.splitlines():
+            quote = line.strip()
+            # Normalize spacing for matching positioned PDF text, retaining the
+            # original line for the claim. A blank field never borrows the next row.
+            field = re.sub(r"^(?:[-*•·.]|\(cid:127\))\s*", "", " ".join(quote.split()))
+            origin = RE_ORIGIN.fullmatch(field)
+            if origin:
+                raw = origin[1]
+                attachment = RE_ATTACHMENT.search(raw)
+                if attachment:
+                    yield _claim(doc_id, page_no, quote, "doc", str(doc_id), "origin_attachment_ref",
+                                 attachment[1], confidence=strength, language=lang,
+                                 note="invoice defers origin to a referenced attachment")
+                    yield _claim(doc_id, page_no, quote, "doc", str(doc_id), "origin_unknown_reported",
+                                 raw, confidence=strength, language=lang, note="no country stated in document")
+                    continue
+                code = normalize_country(raw)
+                yield _claim(doc_id, page_no, quote, "doc", str(doc_id), "origin_raw", raw,
+                             confidence=strength, language=lang, note=f"normalized={code or 'unrecognized'}")
+            elif made := RE_MANUFACTURE.fullmatch(field):
+                code = normalize_country(made[1])
+            elif melted := RE_MELT_POUR.fullmatch(field):
+                code = country_from_location(melted[1])
+                if code:
+                    yield _claim(doc_id, page_no, quote, "doc", str(doc_id), "origin_mill_location",
+                                 code, "country", confidence=strength, language=lang,
+                                 note=f"melt-and-pour location: {melted[1]}")
+                continue
+            else:
+                continue
+            if code:
+                yield _claim(doc_id, page_no, quote, "doc", str(doc_id), "origin_country", code,
+                             "country", confidence=strength, language=lang)
 
 
 class MockLLM:
@@ -358,53 +400,12 @@ class MockLLM:
             seen_predicates.add(key)
             out.append(claim)
 
-        for page_no, page in enumerate(pages, start=1):
-            lang = "fr" if any(m in page.lower() for m in ("d'origine", "facture", "pays d")) else "en"
-            conf = "low" if page.startswith(OCR_MARKER) else base_conf
-
-            for m in RE_ORIGIN.finditer(page):
-                raw = m.group(1).strip()
-                att = RE_ATTACHMENT.search(raw)
-                line = page[max(0, m.start() - 40):m.end()].splitlines()[-1]
-                if att:
-                    add(_claim(did, page_no, line.strip(), "doc", str(did),
-                               "origin_attachment_ref", att.group(1), confidence=conf,
-                               note="invoice defers origin to a referenced attachment",
-                               language=lang))
-                    add(_claim(did, page_no, line.strip(), "doc", str(did),
-                               "origin_unknown_reported", raw, confidence=conf,
-                               note="no country stated in document", language=lang))
-                else:
-                    code = normalize_country(raw)
-                    add(_claim(did, page_no, line.strip(), "doc", str(did),
-                               "origin_raw", raw, confidence=conf, language=lang,
-                               note=f"normalized={code or 'unrecognized'}"))
-                    if code:
-                        add(_claim(did, page_no, line.strip(), "doc", str(did),
-                                   "origin_country", code, value_type="country",
-                                   confidence=conf, language=lang))
-
-            for m in RE_ORIGIN_FR_WORD.finditer(page):
-                raw = m.group(1).strip()
-                code = country_from_location(raw)
-                if code:
-                    add(_claim(did, page_no, m.group(0).strip()[:160], "doc", str(did),
-                               "origin_mill_location", code, value_type="country",
-                               confidence=conf, language="fr",
-                               note=f"mill/origin location: {raw}"))
-
-            for m in RE_MELT_POUR.finditer(page):
-                raw = m.group(1).strip()
-                code = country_from_location(raw)
-                line = page[max(0, m.start() - 30):m.end()].splitlines()[-1]
-                add(_claim(did, page_no, line.strip(), "doc", str(did),
-                           "origin_mill_location", code or raw, value_type="country",
-                           confidence=conf, note=f"melt-and-pour location: {raw}",
-                           language=lang))
-
+        for claim in origin_claims(did, pages, base_conf):
+            add(claim)
         for claim in invoice_number_claims(did, pages, base_conf):
             add(claim)
         for page_no, page in enumerate(pages, start=1):
+            conf = "low" if page.startswith(OCR_MARKER) else base_conf
             for m in RE_CERT_NO.finditer(page):
                 add(_claim(did, page_no, m.group(0).strip()[:160], "doc", str(did),
                            "cert_no", m.group(1), confidence=base_conf))
@@ -510,10 +511,6 @@ Return only the JSON object."""
 MODEL_SUBJECTS = {"doc", "supplier", "input", "bom_line", "invoice", "cert", "customer", "costsheet", "demand"}
 MODEL_ORIGINS = {"origin_country", "invoice_item_country", "mill_manufacture_country", "origin_mill_location",
                  "draft_origin_country", "bom_origin_statement"}
-COUNTRY_STATEMENT = re.compile(
-    r"(?:\b(?:country of origin|pays d['’]origine|origin|origine|made in|manufactured in|produced in|"
-    r"fabrique (?:en|au|aux)|produit (?:en|au|aux)|melted and poured in)\b)"
-    r"(?:\s*\([^()]*\))?\s*(?:[:=\-]|\bis\b|\best\b)?\s*(.+?)\s*[.]?$", re.I)
 
 
 def _contains_value(text, value):
@@ -546,26 +543,21 @@ class OpenAICompatibleClient:
         self.max_retries = max_retries
         self.conn = conn
         self.name = "openai-compat"
-        names = json.loads(Path(__file__).with_name("country_names.json").read_text(encoding="utf-8"))
-        self.country_names = {strip_accents(label).casefold(): code for code, labels in names.items() for label in labels}
 
-    def _country(self, text):
-        if not re.fullmatch(r"[^\W\d_]+(?:[\s.,&'’()-]+[^\W\d_]+)*\.?", text):
-            return None
-        return normalize_country(text) or self.country_names.get(strip_accents(text).casefold())
+    _country = staticmethod(normalize_country)
 
     def _origin_quote(self, page, quote, code):
         # A shipping address in the same document cannot substantiate an origin claim.
-        for clause in re.finditer(r"[^\n;|\t]+", page):
-            line = clause.group().strip()
+        for source_line in page.splitlines():
+            line = source_line.strip()
             if (quote not in line and line not in quote) or not line:
                 continue
-            normalized = strip_accents(line)
-            statement = COUNTRY_STATEMENT.search(normalized)
-            if not statement or re.search(r"\b(?:not|unknown|unverified|unconfirmed|draft|assumed|shipping|"
-                                          r"inconnu|incertain|provisoire|expedition)\b|\?", normalized, re.I):
-                continue
-            if self._country(statement[1].strip()) == code:
+            # Permit an explicit part identifier followed by its own origin field.
+            # Keep the full line so the caller can verify the subject as well.
+            declaration = re.sub(r"^(?:P/N|part(?: no\.?)?|article)\s*[:#]?\s+[\w.-]+[ \t|;]+",
+                                 "", line, count=1, flags=re.I)
+            if any(c["predicate"] in ("origin_country", "origin_mill_location") and c["value"] == code
+                   for c in origin_claims(0, [declaration], "medium")):
                 return line
         return None
 

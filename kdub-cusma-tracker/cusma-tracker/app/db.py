@@ -17,7 +17,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS docs (
   id INTEGER PRIMARY KEY,
@@ -119,6 +119,12 @@ CREATE TABLE IF NOT EXISTS rvc_runs (
   fx_source TEXT,
   snapshot_json TEXT
 );
+CREATE TABLE IF NOT EXISTS flag_documents (
+  flag_id INTEGER NOT NULL REFERENCES flags(id) ON DELETE CASCADE,
+  doc_id INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
+  PRIMARY KEY (flag_id, doc_id)
+);
+CREATE INDEX IF NOT EXISTS idx_flag_documents_doc ON flag_documents(doc_id, flag_id);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   ts TEXT,
@@ -158,9 +164,16 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA foreign_keys = ON")
-        if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-            conn.executescript(f"BEGIN IMMEDIATE;\n{SCHEMA}\nPRAGMA user_version={SCHEMA_VERSION};\nCOMMIT;")
-    except sqlite3.Error:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version < SCHEMA_VERSION:
+            conn.executescript(f"BEGIN IMMEDIATE;\n{SCHEMA}")
+            if conn.execute("SELECT 1 FROM flags LIMIT 1").fetchone():
+                # Recover relationships recorded before findings had a document index.
+                from .reconcile import backfill_flag_documents
+                backfill_flag_documents(conn)
+            conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            conn.commit()
+    except Exception:
         conn.close()
         raise
     return conn

@@ -1,0 +1,4 @@
+Devise;Quantité;Repère atelier;Produit fini;Désignation;Coût unitaire;Code fournisseur;Unité
+CAD;1,5;P18-SHELL;RC-P18;Toile de nylon enduite;12,40;LAC;m²
+CAD;2;P18-STRAP;RC-P18;Sangle tissée de 25 mm;2,80;TRM;m
+CAD;2;P18-BUCKLE;RC-P18;Boucle à ouverture latérale;1,90;MDS;ea

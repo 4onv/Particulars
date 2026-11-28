@@ -37,11 +37,11 @@
 {%- endmacro %}
 
 {% macro quantity(value, unit='') -%}
-{% if value is number %}{{ value }}{% if unit %} {{ unit }}{% endif %}{% else %}—{% endif %}
+{% if value is number %}<span data-fr="{{ (value|string)|replace('.', ',') }}{% if unit %} {{ unit }}{% endif %}">{{ value }}{% if unit %} {{ unit }}{% endif %}</span>{% else %}—{% endif %}
 {%- endmacro %}
 
 {% macro review_actions(id, status, demo, approve_label='Approve') %}
-{% if not demo or demo.claim_id == id %}
+{% if not demo or (demo.invoice_url and demo.claim_id and demo.claim_id == id) %}
 {% if demo and demo.state == 'proposed' %}
 <label class="js-only review-note">Reviewer note <small>(optional, saved on this device)</small>
   <textarea rows="2" maxlength="500" data-note-input></textarea>
@@ -59,9 +59,9 @@
 {% endif %}
 {% endmacro %}
 
-{% macro classification_rows(suggestions, readonly=false) %}
+{% macro classification_rows(suggestions, readonly, label_attrs) %}
 {% for h in suggestions %}
-<div class="compact-row"><div class="grow"><strong data-verbatim>{{ h.hs_code }}</strong><small data-source-label>{{ h.description }}</small></div>
+<div class="compact-row"><div class="grow"><strong data-verbatim>{{ h.hs_code }}</strong><small {{ label_attrs(h.description) }}>{{ h.description }}</small></div>
   {{ badge(h.status) }}{% if not readonly %}<div class="actions">
     {% if h.status != 'confirmed' %}<form method="post" action="/hs/{{ h.id }}/confirm"><button>Confirm</button></form>{% endif %}
     {% if h.status != 'rejected' %}<form method="post" action="/hs/{{ h.id }}/reject"><button class="warn">Reject</button></form>{% endif %}

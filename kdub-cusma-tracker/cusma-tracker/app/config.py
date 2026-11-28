@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
 
 DEFAULTS = {
+    "workspace_name": "",
     "vault_paths": [],
     "product_line": "BRK-2200",
     "db_path": "data/tracker.db",
@@ -39,6 +40,8 @@ class Config:
     fx: dict = field(default_factory=lambda: {"USD_CAD": None})
     stale_days_threshold: int = 180
     server: dict = field(default_factory=lambda: dict(DEFAULTS["server"]))
+    workspace_name: str = ""
+    bom_columns: dict = field(default_factory=dict)
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -76,4 +79,6 @@ def load_config(path: str | Path | None = None) -> Config:
         fx=merged.get("fx", {"USD_CAD": None}),
         stale_days_threshold=int(merged.get("stale_days_threshold", 180)),
         server=merged.get("server", DEFAULTS["server"]),
+        workspace_name=(merged.get("workspace_name") or "").strip(),
+        bom_columns=merged.get("bom_columns", {}),
     )

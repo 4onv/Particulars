@@ -31,11 +31,12 @@
     const old = originals.get(node)?.[key];
     const source = old && current === old.displayed ? old.source : current;
     const trimmed = source.trim();
-    if (sourceLabel) {
+    if (sourceLabel && override == null && root.lang === "fr") {
       const key = trimmed.replace(/\s+/g, " ");
       override = Object.hasOwn(catalog?.sourceLabels ?? {}, key) ? catalog.sourceLabels[key] : trimmed;
     }
-    const shown = root.lang === "fr" ? (override == null ? french(source) : source.replace(trimmed, () => override)) : source;
+    const shown = override != null ? source.replace(trimmed, () => override)
+      : root.lang === "fr" ? french(source) : source;
     if (shown !== current || old) {
       const values = originals.get(node) || {};
       values[key] = {source, displayed: shown};
@@ -47,7 +48,7 @@
   function translateText(node) {
     if (!node.data.trim()) return;
     const parent = node.parentElement;
-    const shown = display(node, "text", node.data, parent?.getAttribute("data-fr"), parent?.hasAttribute("data-source-label"));
+    const shown = display(node, "text", node.data, parent?.getAttribute("data-" + root.lang), parent?.hasAttribute("data-source-label"));
     if (shown !== node.data) node.data = shown;
   }
 
@@ -55,7 +56,7 @@
     for (const name of attributes) {
       const current = element.getAttribute(name);
       if (!current) continue;
-      const next = display(element, name, current, element.getAttribute("data-fr-" + name));
+      const next = display(element, name, current, element.getAttribute("data-" + root.lang + "-" + name));
       if (current !== next) element.setAttribute(name, next);
     }
   }
@@ -81,7 +82,8 @@
     const suffix = " · Particulars";
     const original = originals.get(title)?.title;
     const source = original && original.displayed === english ? original.source : english;
-    const localized = root.lang === "fr" && source.endsWith(suffix) ? french(source.slice(0, -suffix.length)) + suffix : source;
+    const localized = root.lang === "fr" && source.endsWith(suffix)
+      ? title.getAttribute("data-fr") ?? (french(source.slice(0, -suffix.length)) + suffix) : source;
     originals.set(title, {title: {source, displayed: localized}});
     if (localized !== title.textContent) title.textContent = localized;
     for (const select of document.querySelectorAll("[data-language-choice]")) select.value = root.lang;

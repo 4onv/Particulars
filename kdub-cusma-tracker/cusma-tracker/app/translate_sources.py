@@ -47,6 +47,11 @@ def texts_from_db(connection):
         pages.update(quote for quote, in connection.execute(
             "SELECT quote FROM claims WHERE doc_id=? AND quote IS NOT NULL", (doc_id,))
             if quote.strip())
+    # Material names appear in the bill of materials, evidence requests and worksheets.
+    labels = connection.execute(
+        "SELECT description FROM inputs UNION SELECT description FROM hs_suggestions"
+        " UNION SELECT value FROM active_claims WHERE predicate IN ('demand_cusma','demand_dpp')")
+    pages.update(label for label, in labels if label and label.strip())
     return pages
 
 

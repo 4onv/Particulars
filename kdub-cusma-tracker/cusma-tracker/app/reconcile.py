@@ -176,7 +176,11 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
                   AND p.subject_ref = c.subject_ref AND p.quote = c.quote)
             ORDER BY c.id""", (pl,)):
         m = re.search(r"rev=([A-Za-z0-9]+)", c["note"] or "")
-        rev = m.group(1) if m else "?"
+        mapped = (c["note"] or "").startswith("mapped BOM rev=")
+        if mapped:
+            rev = c["note"].removeprefix("mapped BOM rev=").strip() or "?"
+        else:
+            rev = m.group(1) if m else "?"
         comp = _q(c["subject_ref"])
         if not comp:
             continue
@@ -185,6 +189,8 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
         if c["predicate"] == "eff_date" and _d(c["value"]):
             revs[rev]["eff"] = _q(c["value"])
         slot[c["predicate"]] = _q(c["value"])
+        if mapped:
+            slot["mapped_table"] = True
         if c["predicate"] == "bom_origin_statement":
             slot["bom_citation"] = dict(c)
         elif c["predicate"] == "hs_suggestion":
@@ -242,7 +248,7 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
             "eff_date": current["eff"] or "", "evidence": [],
             "status": None, "origin": None, "bom_citation": row.get("bom_citation"),
             "hs_citation": row.get("hs_citation"),
-            "workbook_bom": "cost_currency" in row,
+            "workbook_bom": "cost_currency" in row or row.get("mapped_table", False),
         }
         cur = conn.execute(
             "INSERT INTO inputs (product_line, component_item, description, qty_per, uom,"
@@ -650,6 +656,12 @@ def _check_noise(conn, add_flag):
                      d["id"])
             continue
         if d["kind"] in ("manifest", "readme"):
+            continue
+        if meta.get("bom_import_issues"):
+            for issue in meta["bom_import_issues"]:
+                add_flag("BOM_MAPPING", "high", "doc", d["path"],
+                         f"BOM table on page {issue['page']}, row {issue['header_row']}: {issue['en']}",
+                         d["id"])
             continue
         if d["n"] == 0:
             add_flag("NO_TRADE_CONTENT", "info", "doc", d["path"],

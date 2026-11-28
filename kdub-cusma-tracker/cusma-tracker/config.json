@@ -1,4 +1,5 @@
 {
+  "workspace_name": "Bramhaven Precision",
   "vault_paths": ["../mock_vault_FAKE_DATA"],
   "product_line": "BRK-2200",
   "db_path": "data/tracker.db",

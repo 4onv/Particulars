@@ -2,7 +2,7 @@
 {% from 'ui.html' import icon %}
 {% block content %}
 <div class="page-heading"><div><h1>Export dossier</h1><p>Download the current evidence and review decisions for {{ product_line }}.</p></div></div>
-{% if public_demo and public_demo.state != 'proposed' %}
+{% if public_demo and public_demo.invoice_url and public_demo.claim_id and public_demo.state != 'proposed' %}
 <section class="panel"><h2>Fastener origin review</h2>
   <p>{{ {'approved':'Origin approved', 'rejected':'Origin rejected', 'confirmation':'Awaiting supplier confirmation'}[public_demo.state] }} · Claim #{{ public_demo.claim_id }}</p>
   <p data-review-reason hidden></p></section>
@@ -18,7 +18,7 @@
 <p role="status" data-download-status></p>
 {% if public_demo %}
 <section class="panel" data-offline-panel hidden><h2>Offline demo</h2>
-  <p>Save the sample dashboard, supplier review, worksheet and dossiers on this device.</p>
+  <p>Save the public demo workspaces and their evidence on this device.</p>
   <button class="button" type="button" data-save-offline>Save demo for offline use</button>
   <span role="status" data-offline-status></span>
 </section>

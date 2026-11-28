@@ -1,0 +1,53 @@
+{% from 'ui.html' import icon %}
+{% set roles = {
+  'parent_item': ('Assembly number', 'Numéro d’assemblage'),
+  'component_item': ('Component number', 'Numéro de composant'),
+  'qty_per': ('Quantity per assembly', 'Quantité par assemblage'),
+  'component_desc': ('Component description', 'Description du composant'),
+  'uom': ('Unit of measure', 'Unité de mesure'),
+  'std_cost': ('Standard unit cost', 'Coût unitaire standard'),
+  'ext_std_cost': ('Extended standard cost', 'Coût standard total'),
+  'cost_currency': ('Cost currency', 'Devise du coût'),
+  'parent_rev': ('Assembly revision', 'Révision de l’assemblage'),
+  'eff_date': ('Effective date', 'Date d’entrée en vigueur'),
+  'supplier_name': ('Supplier name', 'Nom du fournisseur'),
+  'vendor_code': ('Vendor code', 'Code fournisseur'),
+  'bom_origin_statement': ('Recorded origin', 'Origine consignée'),
+  'hs_suggestion': ('Suggested HS code', 'Code SH proposé'),
+  'material_source': ('Material source', 'Source de la matière')
+} %}
+{% macro mapping_panel(tables) %}
+{% if tables %}
+<details class="panel import-mapping" id="import-mapping">
+  <summary>
+    <span class="row-icon">{{ icon('layers-subtract') }}</span>
+    <span class="mapping-heading"><strong data-fr="Correspondance des colonnes">Column mapping</strong>
+      <small data-fr="Voir comment Particulars lit cette nomenclature.">See how Particulars reads this bill of materials.</small></span>
+    <span class="disclose">{{ icon('chevron-down') }}</span>
+  </summary>
+  {% for t in tables %}<div class="mapping-sheet">
+    <div class="mapping-location">
+      <h3>{% if t.sheet %}<span data-verbatim>{{ t.sheet }}</span>{% else %}<span data-fr="Tableau source">Source table</span>{% endif %}</h3>
+      <a class="text-link" href="#source-page-{{ t.page }}"><span data-fr="Page {{ t.page }}, en-tête à la ligne {{ t.header_row }}">Page {{ t.page }}, header row {{ t.header_row }}</span>{{ icon('arrow-right') }}</a>
+    </div>
+    {% if t.issues %}<ul class="mapping-issues">{% for issue in t.issues %}
+      <li data-fr="{{ t.issues_fr[loop.index0] }}">{{ issue }}</li>{% endfor %}</ul>{% endif %}
+    <table class="mapping-columns">
+      <thead><tr><th scope="col" data-fr="Colonne du fichier">Source column</th><th scope="col" data-fr="Champ de la nomenclature">Bill of materials field</th></tr></thead>
+      <tbody>{% for col in t.columns %}
+        {% set role = roles.get(col.field) %}
+        <tr><td>{% if col.header %}<span data-verbatim>{{ col.header }}</span>{% else %}<span data-fr="Sans en-tête">Untitled column</span>{% endif %}</td>
+          <td>{% if role %}<span data-fr="{{ role[1] }}">{{ role[0] }}</span>{% else %}<span class="mapping-unused" data-fr="Non utilisée">Unused</span>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% if t.derived %}
+    <ul class="mapping-derived">
+      {% if t.derived.get('parent_item') == 'sheet-title' %}<li data-fr="Le nom de la feuille identifie l’assemblage dans le registre des pièces du classeur.">The sheet name identifies the assembly in the workbook’s part register.</li>{% endif %}
+      {% if t.derived.get('cost_currency') == 'CAD' %}<li data-fr="Les en-têtes des colonnes de coûts indiquent des dollars canadiens.">The cost column headings specify Canadian dollars.</li>{% endif %}
+    </ul>
+    {% endif %}
+    <p class="mapping-rows" data-fr="{{ t.row_count }} {{ 'ligne de matière reconnue' if t.row_count < 2 else 'lignes de matières reconnues' }}">{{ t.row_count }} material {{ 'row' if t.row_count == 1 else 'rows' }} recognized</p>
+  </div>{% endfor %}
+</details>
+{% endif %}
+{% endmacro %}

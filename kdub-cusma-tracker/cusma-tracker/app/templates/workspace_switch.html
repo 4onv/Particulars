@@ -1,0 +1,22 @@
+<div class="workspace-context">
+  <span class="vault-tag"><i></i>{{ 'Public sample' if public_demo else ('Sample vault' if sample_vault else 'Evidence vault') }}</span>
+  {% if public_demo and workspaces|length > 1 %}
+  <details class="workspace-switch">
+    <summary>
+      <span class="workspace-switch-caption">Switch workspace</span>
+      <strong class="workspace-current" data-verbatim>{{ workspace_name }}</strong>{{ icon('chevron-down') }}
+    </summary>
+    <nav class="workspace-options" aria-label="Public demo workspaces">
+      {% for option in workspaces %}
+      <a rel="external" data-workspace-key="{{ option.key }}" href="/__workspaces__/{{ option.key }}"{% if option.key == workspace_key %} aria-current="true"{% endif %}>
+        <strong data-verbatim>{{ option.name }}</strong>
+        {% if option.subtitle %}<small{% if option.subtitle_fr %} data-fr="{{ option.subtitle_fr }}"{% endif %}>{{ option.subtitle }}</small>{% endif %}
+        {% if option.key == workspace_key %}<span class="workspace-selected">Current</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+  </details>
+  {% else %}
+  <strong class="workspace-current" {% if workspace_name %}data-verbatim{% endif %}>{{ workspace_name or 'Company workspace' }}</strong>
+  {% endif %}
+</div>

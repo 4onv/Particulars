@@ -1,0 +1,67 @@
+{% from 'ui.html' import icon %}
+{% from 'reading.html' import label_attrs, guide with context %}
+
+{% macro picker(inputs, request) %}
+{% if inputs %}
+<details class="ask-launch" data-assistant-ui>
+  <summary>
+    <span class="ask-mark" aria-hidden="true">{{ icon('search') }}</span>
+    <span class="ask-launch-copy">
+      <strong>AI evidence assistant</strong>
+      <span>Ask where a material comes from or which document you still need.</span>
+    </span>
+    <span class="ask-launch-action">Choose a material {{ icon('chevron-down') }}</span>
+  </summary>
+  <nav class="ask-materials" aria-label="Choose a material for the evidence assistant">
+    {% for item in inputs %}
+    <a href="{{ request.url_for('input_detail', component=item.component_item).path }}#evidence-assistant">
+      <span><strong {{ label_attrs(item.description or item.component_item) }}>{{ item.description or item.component_item }}</strong>
+        {% if item.description %}<small data-verbatim>{{ item.component_item }}</small>{% endif %}
+      </span>{{ icon('chevron-right') }}
+    </a>
+    {% endfor %}
+  </nav>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro assistant(context) %}
+<section id="evidence-assistant" class="panel evidence-assistant" data-assistant-ui aria-labelledby="ask-title" tabindex="-1">
+  <header class="ask-heading">
+    <span class="ask-mark" aria-hidden="true">{{ icon('search') }}</span>
+    <div><h2 id="ask-title">AI evidence assistant</h2>
+      <p id="ask-description">Ask about this material’s origin, missing evidence or next review step.</p>
+    </div>
+  </header>
+  <div class="ask-compose" role="group" aria-labelledby="ask-title">
+    <label class="sr-only" for="ask-question">Your question about this material</label>
+    <input id="ask-question" data-ask-input type="text" maxlength="500" autocomplete="off" enterkeyhint="go"
+      placeholder="Ask a question about this material…" aria-describedby="ask-description">
+    <button type="button" data-ask-submit aria-label="Ask this question" title="Ask this question"><span class="ask-submit-label">Ask</span> {{ icon('arrow-right') }}</button>
+  </div>
+  <div class="ask-prompts" role="group" aria-label="Suggested questions">
+    <button class="ghost" type="button" data-ask-prompt="origin">Where does this material come from?</button>
+    <button class="ghost" type="button" data-ask-prompt="gap">What evidence is missing?</button>
+    <button class="ghost" type="button" data-ask-prompt="next">What should I check next?</button>
+  </div>
+  <div class="ask-result" data-ask-result hidden>
+    <h3 data-ask-question-label data-verbatim></h3>
+    <p data-ask-answer data-verbatim></p>
+    <div data-ask-sources hidden>
+      <h4>Cited sources</h4>
+      <ul class="ask-source-list" data-ask-source-list></ul>
+    </div>
+  </div>
+  <span class="sr-only" role="status" data-ask-status data-verbatim></span>
+  <script type="application/json" data-ask-context>{{ context|tojson }}</script>
+  {% for source in context.sources %}
+  <template data-ask-reference="{{ source.id }}"><li>
+    <a class="ask-citation" href="/doc/{{ source.doc_id }}{% if source.claim_id %}?claim={{ source.claim_id }}#c{{ source.claim_id }}{% endif %}">
+      {{ icon('file-description') }}<span data-verbatim>{{ source.name }}{% if source.page %} · p.&nbsp;{{ source.page }}{% endif %}</span>{{ icon('arrow-up-right') }}
+    </a>
+    {% if source.quote %}<blockquote data-verbatim{% if source.language in ('en','fr') %} lang="{{ source.language }}"{% endif %}>{{ source.quote }}</blockquote>
+    {{ guide(source.reading) }}{% endif %}
+  </li></template>
+  {% endfor %}
+</section>
+{% endmacro %}

@@ -22,6 +22,46 @@ from app.reconcile import reconcile
 RULES = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
 
 
+def test_company_specific_bom_headers_and_ambiguous_mapping(tmp_path):
+    from openpyxl import Workbook
+
+    vault = tmp_path / "warehouse"
+    folder = vault / "exports" / "quarter" / "003"
+    folder.mkdir(parents=True)
+    source = folder / "round-four.tsv"
+    source.write_text("Dispatch list\nDrawing\tStock Ref\tQuantité\tCoût unitaire\tDevise\n"
+                      "TROLLEY-2\tPAD-9\t2\t3,50\tCAD\n", encoding="utf-8")
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Run 14"
+    sheet.append(["Extrait atelier"])
+    sheet.append(["Produit fini", "Code pièce", "Quantité", "Qté", "Unité"])
+    sheet.append(["TROLLEY-2", "ROUE-4", 4, 9, "ea"])
+    book.save(folder / "blue.xlsx")
+    cfg = Config(vault_paths=[vault], product_line="TROLLEY-2", db_path=tmp_path / "private.db",
+                 bom_columns={"parent_item": "Drawing", "component_item": "Stock Ref"})
+    with closing(connect(cfg.db_path)) as conn:
+        ingest(conn, cfg.vault_paths)
+        extract_all(conn, cfg)
+        reconcile(conn, cfg, RULES)
+        records = conn.execute("SELECT component_item, qty_per, ext_std_cost, currency FROM inputs").fetchall()
+        assert [tuple(row) for row in records] == [("PAD-9", 2, 7, "CAD")]
+        assert conn.execute("SELECT message FROM flags WHERE kind='BOM_MAPPING'").fetchone()
+        original = conn.execute("SELECT id, quote FROM claims WHERE subject_ref='PAD-9' AND predicate='qty_per'").fetchone()
+        assert original["quote"] == "TROLLEY-2\tPAD-9\t2\t3,50\tCAD"
+        cfg.bom_columns["qty_per"] = "Qté"
+        extract_all(conn, cfg)
+        reconcile(conn, cfg, RULES)
+        assert not conn.execute("SELECT id FROM flags WHERE kind='BOM_MAPPING'").fetchone()
+        assert conn.execute("SELECT qty_per FROM inputs WHERE component_item='ROUE-4'").fetchone()[0] == 9
+        assert conn.execute("SELECT id FROM active_claims WHERE subject_ref='PAD-9' AND predicate='qty_per'").fetchone()[0] == original["id"]
+        cfg.bom_columns["qty_per"] = "Quantité"
+        extract_all(conn, cfg)
+        reconcile(conn, cfg, RULES)
+        assert conn.execute("SELECT qty_per FROM inputs WHERE component_item='ROUE-4'").fetchone()[0] == 4
+        assert conn.execute("SELECT count(*) FROM active_claims WHERE subject_ref='ROUE-4' AND subject_type='bom_line' AND predicate='qty_per'").fetchone()[0] == 1
+
+
 def test_workbook_revision_costs_and_source_pages(tmp_path):
     from openpyxl import Workbook
     vault = tmp_path / "vault"

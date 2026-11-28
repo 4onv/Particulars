@@ -4,9 +4,15 @@
   const site = new URL("../", scriptURL);
   const root = document.documentElement;
   const main = document.getElementById("main");
+  const header = document.querySelector(".topbar");
+  new ResizeObserver(() => {
+    root.style.setProperty("--workspace-header-height", Math.ceil(header.getBoundingClientRect().height) + "px");
+  }).observe(header);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const pageKey = url => url.pathname + url.search;
   const pages = new Map();
+  const currentAssets = sharedAssets(document, location.href);
+  navigator.serviceWorker?.addEventListener("controllerchange", () => pages.clear());
   const positions = new Map();
   let rendered = pageKey(location);
   let visit = 0;
@@ -18,6 +24,12 @@
 
   function newEntry() {
     return Math.random().toString(36).slice(2);
+  }
+
+  function sharedAssets(doc, base) {
+    return Array.from(doc.querySelectorAll("head [data-workspace-asset]"), element =>
+      new URL(element.getAttribute("src") || element.getAttribute("href"), base).href
+    ).join("\n");
   }
 
   function updateSection() {
@@ -160,14 +172,15 @@
         if (!form) dest.hash = url.hash;
         url = dest;
         const next = new DOMParser().parseFromString(response.html, "text/html");
-        const js = next.querySelector('script[src*="/navigation.js"]');
-        const blocks = [".sidebar", ".topbar", "#main", "footer"].map(selector =>
+        const blocks = [".sidebar", ".breadcrumbs", ".mobile-menu nav", "#main", "footer"].map(selector =>
           [document.querySelector(selector), next.querySelector(selector)]);
-        if (!js || new URL(js.getAttribute("src"), dest).href !== scriptURL.href ||
+        if (sharedAssets(next, dest) !== currentAssets ||
             blocks.some(([current, incoming]) => !current || !incoming)) throw Error("Different page layout");
         if (traversal) currentEntry = traversal.particularsEntry;
         else pushEntry(dest);
         root.classList.remove("workspace-arriving");
+        document.querySelector(".mobile-brand").href = new URL(next.querySelector(".mobile-brand").getAttribute("href"), dest).href;
+        header.querySelector(".mobile-menu").open = false;
         for (const [current, incoming] of blocks) {
           current.className = incoming.className;
           current.replaceChildren(...incoming.childNodes);
@@ -227,6 +240,19 @@
   });
 
   // Downloads, modified clicks and links opening other tabs stay native.
+  const switcher = document.querySelector(".workspace-switch");
+  if (switcher) {
+    document.addEventListener("pointerdown", event => {
+      if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
+    });
+    switcher.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !switcher.open) return;
+      event.preventDefault();
+      switcher.open = false;
+      switcher.querySelector("summary").focus();
+    });
+    window.addEventListener("pageshow", () => { switcher.open = false; });
+  }
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a[href]");

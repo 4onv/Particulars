@@ -20,9 +20,6 @@
       const preview = stage.querySelector("[data-phone-preview]").content.firstElementChild;
       const films = stage.querySelector("[data-phone-turn]").content;
       const skip = intro.querySelector("[data-close-intro]");
-      const settings = document.querySelector(".topbar .display-preferences");
-      const settingsHome = settings.parentElement;
-      intro.append(settings);
       const request = new AbortController();
       const entered = performance.now();
       let objectURL;
@@ -72,7 +69,6 @@
         request.abort();
         if (objectURL) URL.revokeObjectURL(objectURL);
         root.classList.remove("intro-pending", "intro-active", "brand-in-flight");
-        settingsHome.append(settings);
         document.getElementById("main")?.focus({preventScroll: true});
       });
       reducedMotion.addEventListener("change", event => { if (event.matches) finish(); });

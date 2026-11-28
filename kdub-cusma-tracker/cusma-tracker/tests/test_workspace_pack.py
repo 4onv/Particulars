@@ -5,17 +5,24 @@ from zipfile import ZipFile
 import pytest
 
 from app.workspace_pack import build_pack, unpack_vault
+from app.browser_analysis import analyze_archive
 
 
-def test_source_archive_yields_complete_browser_pack_and_local_dossier(tmp_path):
+@pytest.mark.parametrize("extension", ["zip", "particulars"])
+def test_source_archive_yields_complete_browser_pack_and_local_dossier(tmp_path, extension):
     source = tmp_path / "sample.zip"
     with ZipFile(source, "w") as room:
         room.writestr("production/week7/parts.csv",
                       "assembly,component item,quantity,description\nSAMPLE-1,PART-A,2,Shell\n")
-    output = tmp_path / "sample.particulars"
+    output = tmp_path / f"sample-reviewed.{extension}"
     build_pack(output, archive=source, name="Assembly shop")
-    with gzip.open(output, "rt", encoding="utf-8") as packed:
-        pack = json.load(packed)
+    if extension == "zip":
+        result = analyze_archive(output)
+        assert result["type"] == "done"
+        pack = result["pack"]
+    else:
+        with gzip.open(output, "rt", encoding="utf-8") as packed:
+            pack = json.load(packed)
     assert (pack["workspace"], pack["product"], pack["materials"], pack["documents"]) == ("Assembly shop", "SAMPLE-1", 1, 1)
     files = pack["files"]
     assert "input/PART-A/index.html" in files

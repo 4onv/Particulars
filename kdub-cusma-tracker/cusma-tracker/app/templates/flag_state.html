@@ -1,0 +1,8 @@
+{% set state_labels = {
+  'open': ('Open','À vérifier'), 'confirmed': ('Confirmed','Confirmés'),
+  'acknowledged': ('Acknowledged','Pris en compte'), 'resolved': ('Fixed','Corrigés'),
+  'dismissed': ('Dismissed','Écartés'), 'all': ('All','Tous')
+} %}
+{% macro flag_badge(id, status) -%}
+<span class="badge {{ status }}" data-flag-status="{{ id }}" data-fr="{{ {'confirmed':'Confirmé','resolved':'Corrigé','dismissed':'Écarté'}.get(status, state_labels[status][1]) }}">{{ state_labels[status][0] }}</span>
+{%- endmacro %}

@@ -7,12 +7,26 @@ unfinished - trust is a property of the process, not a checkbox.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 from uuid import uuid4
 
 from . import APP_NAME, DISCLAIMER
 from .db import now
+
+
+def flag_inventory(conn):
+    """Scope a review to a finding and its source, even across reimports with different row IDs."""
+    result = []
+    for row in conn.execute(
+            "SELECT f.id, f.status, f.subject_ref, f.kind, f.message, d.sha256 FROM flags f"
+            " LEFT JOIN docs d ON d.id=f.evidence_doc_id ORDER BY f.id"):
+        identity = json.dumps([row["kind"], row["subject_ref"], row["message"], row["sha256"]],
+                              ensure_ascii=False, separators=(",", ":"))
+        key = hashlib.sha256(identity.encode()).hexdigest()[:24]
+        result.append((row["id"], key, row["status"], row["subject_ref"]))
+    return result
 
 
 def build_dossier(conn, rules) -> dict:
@@ -71,7 +85,7 @@ def build_dossier(conn, rules) -> dict:
         })
 
     flags = [dict(r) for r in conn.execute(
-        "SELECT kind, severity, subject_ref, message, status FROM flags ORDER BY severity, id")]
+        "SELECT id, kind, severity, subject_ref, message, status FROM flags ORDER BY severity, id")]
 
     return {
         "app": APP_NAME,

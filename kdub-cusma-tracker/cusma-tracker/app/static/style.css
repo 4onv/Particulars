@@ -189,6 +189,15 @@ footer a { text-decoration: underline; text-underline-offset: 2px }
 .filter-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px }
 .filter-tabs a { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font-size: 13px }
 .filter-tabs a[aria-current] { background: var(--black); color: white }.filter-tabs span { opacity: .72 }
+.filter-tabs b { font-weight: 550 }
+.flag-decision { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 13px; width: 100% }
+.flag-decision h3 { font-size: 15px; margin: 0 0 5px }
+.flag-decision p { margin: 3px 0 }
+.flag-decision .actions { margin-top: 10px; gap: 8px }
+.flag-decision .button { min-height: 40px }
+.flag-feedback { background: var(--panel); color: var(--ink); border-left: 3px solid var(--gold); padding: 9px 12px; margin-bottom: 12px }
+.flag-feedback a { margin-left: 6px }
+.index-row[hidden], .compact-row[hidden], [data-flag-action][hidden], .flag-feedback[hidden] { display: none !important }
 .evidence-row > summary { display: flex; align-items: center; gap: 12px }
 .evidence-row .record-name { flex: 1; min-width: 0 }.evidence-row:first-of-type { margin-top: 14px }
 .record-page button.warn { color: #724821; background: #fcf5e9; border-color: #e4d6c3 }

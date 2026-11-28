@@ -8,7 +8,7 @@
 
 {% macro nav_link(href, symbol, label, active=false, count=none) -%}
 <a class="nav-link{% if active %} selected{% endif %}" href="{{ href }}"{% if href in ('/', '/#materials') %} data-section="{{ 'overview' if href == '/' else 'materials' }}"{% endif %}{% if active %} aria-current="page"{% endif %}>
-  {{ icon(symbol) }}<span>{{ label }}</span>{% if count is not none %}<span class="nav-count">{{ count }}</span>{% endif %}
+  {{ icon(symbol) }}<span>{{ label }}</span>{% if count is not none %}<span class="nav-count" data-open-flag-count>{{ count }}</span>{% endif %}
 </a>
 {%- endmacro %}
 

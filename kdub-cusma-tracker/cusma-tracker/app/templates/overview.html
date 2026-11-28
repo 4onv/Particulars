@@ -8,6 +8,7 @@
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
+    <button type="button" class="button ghost js-only" data-start-tour>{{ icon('player-play') }}<span data-fr="Visite guidée">Workspace tour</span></button>
     {{ request_link(evidence_request, true) }}
     {% if public_demo and public_demo.invoice_url %}<a class="button" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
     {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
@@ -39,7 +40,7 @@
   {% for url, symbol, label, number, detail in metrics %}
   <a class="metric-card" href="{{ url }}">
     <span class="metric-top"><span class="stat-icon">{{ icon(symbol) }}</span>{{ icon('arrow-up-right') }}</span>
-    <span class="metric-label">{{ label }}</span><strong>{{ number }}</strong><small>{{ detail }}</small>
+    <span class="metric-label">{{ label }}</span><strong{% if url == '/flags' %} data-open-flag-count{% endif %}>{{ number }}</strong><small>{{ detail }}</small>
   </a>
   {% endfor %}
 </div>
@@ -112,7 +113,7 @@
     <div class="row-body">
       <dl class="facts"><div><dt>Quantity</dt><dd>{{ quantity(i.qty_per, i.uom) }}</dd></div>
         <div><dt>Extended cost</dt><dd>{{ quantity(i.ext_std_cost, i.currency) }}</dd></div>
-        <div><dt>Citations</dt><dd>{{ i.evidence_count }}</dd></div><div><dt>Open flags</dt><dd>{{ i.open_flags }}</dd></div></dl>
+        <div><dt>Citations</dt><dd>{{ i.evidence_count }}</dd></div><div><dt>Open flags</dt><dd data-component-flag-count="{{ i.component_item }}">{{ i.open_flags }}</dd></div></dl>
       <a class="text-link" href="{{ request.url_for('input_detail', component=i.component_item).path }}">Review evidence {{ icon('arrow-right') }}</a>
       {% if evidence_request and i.component_item == evidence_request.component %}{{ request_link(evidence_request) }}{% endif %}
     </div>
@@ -125,9 +126,10 @@
 <div class="lower-grid">
   <section class="panel"><div class="panel-header"><div><h2>Priority flags</h2><p>Highest-priority findings in the open queue.</p></div>
     <a class="icon-link" href="/flags" aria-label="View all flags">{{ icon('arrow-up-right') }}</a></div>
-    {% for f in high_flags %}<a class="compact-row" href="/flags#flag-{{ f.id }}"><span class="row-icon">{{ icon('flag-3') }}</span>
+    {% set priority = namespace(open=0) %}
+    {% for f in high_flags %}{% if f.status == 'open' %}{% set priority.open = priority.open + 1 %}{% endif %}<a class="compact-row" data-priority-flag="{{ f.id }}" {% if f.status != 'open' or priority.open > 3 %}hidden {% endif %}href="/flags#flag-{{ f.id }}"><span class="row-icon">{{ icon('flag-3') }}</span>
       <span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small data-verbatim>{{ f.subject_ref|filename }}</small></span>{{ badge(f.severity) }}</a>
-    {% else %}<p class="empty">No open high- or medium-priority flags.</p>{% endfor %}
+    {% endfor %}<p class="empty" data-priority-empty {% if priority.open %}hidden{% endif %}>No open high- or medium-priority flags.</p>
   </section>
   <section class="panel"><div class="panel-header"><div><h2>Buyer requests</h2><p>Requests extracted from the source documents.</p></div></div>
     {% for d in demands %}<a class="compact-row" href="/doc/{{ d.doc_id }}?claim={{ d.id }}#c{{ d.id }}">

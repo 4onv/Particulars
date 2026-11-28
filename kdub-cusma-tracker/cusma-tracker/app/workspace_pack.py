@@ -11,10 +11,11 @@ from pathlib import Path
 import shutil
 import sqlite3
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi.testclient import TestClient
 
-from .archive import unpack_vault
+from .archive import SNAPSHOT_ENTRY, unpack_vault
 from .calc import run_calc
 from .config import Config, load_config
 from .db import connect
@@ -81,6 +82,8 @@ def read_archive(archive: Path, product: str | None, name: str | None, scratch: 
 
 def build_pack(output: Path, *, config: Path | None = None, archive: Path | None = None,
                product: str | None = None, name: str | None = None):
+    if archive and output.resolve() == archive.resolve():
+        raise ValueError("Choose a different output path to keep the source ZIP.")
     with TemporaryDirectory() as temp:
         scratch = Path(temp)
         if config:
@@ -109,8 +112,12 @@ def build_pack(output: Path, *, config: Path | None = None, archive: Path | None
         with NamedTemporaryFile(dir=output.parent, delete=False) as tmp:
             temporary = Path(tmp.name)
         try:
-            with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=6) as compressed:
-                json.dump(pack, compressed, ensure_ascii=False, separators=(",", ":"))
+            if output.suffix.lower() == ".zip":
+                with ZipFile(temporary, "w", compression=ZIP_DEFLATED) as compressed:
+                    compressed.writestr(SNAPSHOT_ENTRY, json.dumps(pack, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            else:
+                with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=6) as compressed:
+                    json.dump(pack, compressed, ensure_ascii=False, separators=(",", ":"))
             os.replace(temporary, output)
         finally:
             temporary.unlink(missing_ok=True)
@@ -124,12 +131,12 @@ def main():
     source.add_argument("--archive", type=Path, help="a local source ZIP to ingest")
     parser.add_argument("--product", help="assembly identifier in the ZIP (automatic for a single assembly)")
     parser.add_argument("--name", help="workspace name for a source ZIP")
-    parser.add_argument("--output", type=Path, required=True, help="destination .particulars file")
+    parser.add_argument("--output", type=Path, required=True, help="browser-ready .zip file or legacy .particulars file")
     args = parser.parse_args()
     if args.config and (args.name or args.product):
         parser.error("--product and --name apply to --archive. Existing workspaces use their configuration.")
-    if args.output.suffix.lower() != ".particulars":
-        parser.error("--output must end in .particulars")
+    if args.output.suffix.lower() not in (".zip", ".particulars"):
+        parser.error("--output must end in .zip or .particulars")
     try:
         documents, materials = build_pack(**vars(args))
     except (ValueError, OSError) as error:

@@ -23,6 +23,7 @@ from .calc import run_calc
 from .export import build_dossier, write_dossier_csv
 from .evidence import RequestError, evidence_request, receive_response, verify_response
 from .reconcile import reconcile
+from .readings import catalog, reading
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -50,11 +51,12 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
         return connect(cfg.db_path)
 
     def base_ctx(request, c):
+        sample = bool(cfg.vault_paths) and all(
+            Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths)
         open_flags = c.execute(
             "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
-                "sample_vault": bool(cfg.vault_paths) and all(
-                    Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths),
+                "sample_vault": sample,
                 "product_line": cfg.product_line, "open_flags": open_flags}
 
     # ----------------------------- overview -----------------------------
@@ -105,6 +107,9 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
             c.close()
             return templates.TemplateResponse(request, "missing.html", {**ctx, "what": component}, status_code=404)
         evidence = json.loads(row["evidence_json"] or "[]")
+        readings = catalog(cfg.db_path, sample=ctx["sample_vault"])
+        for source in evidence:
+            source["reading"] = reading(readings, source.get("quote"))
         if any(e["type"] == "attachment_ref" for e in evidence):
             ctx["evidence_request"] = evidence_request(c, cfg.product_line, component)
         evidence.sort(key=lambda e: (bool(e.get("historical")), e.get("claims_status") == "rejected",
@@ -136,6 +141,15 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
         with closing(conn()) as c:
             ctx = base_ctx(request, c)
             ctx["evidence_request"] = get_request(c, component)
+            readings = catalog(cfg.db_path, sample=ctx["sample_vault"])
+            item = ctx["evidence_request"]
+            item["source_reading"] = reading(readings, item["source_quote"])
+            if item["response"]:
+                reply = item["response"]
+                reply["text_reading"] = reading(readings, reply["text"])
+                reply["quote_reading"] = reading(readings, reply["quote"])
+            if public_demo:
+                ctx["example_quote_reading"] = reading(readings, public_demo.get("reply_quote"))
         ctx.update(error=str(error) if error else None, submitted=submitted or {})
         return templates.TemplateResponse(request, "evidence_request.html", ctx,
                                           status_code=error.status if error else 200)
@@ -302,6 +316,9 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
         c.close()
 
         import html as _html
+        readings = {} if sensitive else catalog(cfg.db_path, sample=ctx["sample_vault"])
+        for source in citing:
+            source["reading"] = reading(readings, source.get("quote"))
         rendered = []
         for i, text in enumerate(pages, start=1):
             safe = _html.escape(text)
@@ -312,12 +329,12 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
                     safe = (safe[:idx] +
                             f'<mark id="c{cl["id"]}" class="hl">' + q + f'</mark>' +
                             safe[idx + len(q):])
-            rendered.append(safe)
+            rendered.append({"original": safe, "reading": reading(readings, text)})
 
         ctx.update({"doc": dict(d), "pages": rendered,
                     "meta": {k: v for k, v in meta.items() if k != "pages"},
                     "sensitive": sensitive, "citing_claims": citing,
-                    "focus_claim": dict(cl) if cl else None})
+                    "focus_claim": dict(cl, reading=reading(readings, cl["quote"])) if cl else None})
         return templates.TemplateResponse(request, "doc.html", ctx)
 
     # ----------------------------- export -----------------------------

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "preference_bootstrap.html" %}
+  <title>Offline · Particulars</title>
+  <style>
+    :root { color-scheme: light; --paper: #f5f5ef; --ink: #20211d; --link: #714e00 }
+    :root[data-theme="dark"] { color-scheme: dark; --paper: #141613; --ink: #eff0e8; --link: #f4c75a }
+    html[lang="en"] [lang="fr"], html[lang="fr"] [lang="en"] { display: none }
+    body { margin: 0; padding: 10vh max(7vw, 24px); background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif }
+    h1 { max-width: 22ch; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; line-height: 1.1 }
+    a { color: var(--link); text-underline-offset: .2em }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>Particulars</strong>
+    <h1><span lang="en">This page needs a connection</span><span lang="fr">Cette page nécessite une connexion</span></h1>
+    <a href="../"><span lang="en">Return to the saved dashboard</span><span lang="fr">Revenir au tableau de bord enregistré</span></a>
+  </main>
+  <script>if (document.documentElement.lang === "fr") document.title = "Hors ligne · Particulars";</script>
+</body>
+</html>

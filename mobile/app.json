@@ -4,7 +4,7 @@
     "slug": "particulars",
     "version": "1.0.0",
     "platforms": ["ios", "android"],
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png"
   }
 }

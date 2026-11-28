@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon %}
+{% from 'reading.html' import guide with context %}
 {% set item = evidence_request %}
 {% set reply = item.response %}
 {% set url = '/evidence-request/' ~ item.component %}
@@ -19,7 +20,7 @@
 <a class="back-link" href="/input/{{ item.component }}">{{ icon('arrow-left') }} Material record</a>
 <div class="page-heading"><div>
   <h1>{{ {'draft':'Request missing evidence','received':'Review supplier response','verified':'Verified supplier evidence'}[item.stage] }}</h1>
-  <p>{{ item.supplier }} · {{ item.description }}</p>
+  <p><span data-verbatim>{{ item.supplier }}</span> · <span data-source-label>{{ item.description }}</span></p>
 </div></div>
 
 {% if error %}<p class="notice request-error" role="alert">{{ error }}</p>{% endif %}
@@ -30,6 +31,7 @@
     <dl class="request-meta"><div><dt>Material</dt><dd>{{ item.component }}</dd></div>
       <div><dt>Requested document</dt><dd>Attachment {{ item.attachment }}</dd></div></dl>
     <blockquote class="evi">{{ item.source_quote }}</blockquote>
+    {{ guide(item.source_reading) }}
     <a class="text-link" href="/doc/{{ item.source_doc_id }}?claim={{ item.source_claim_id }}#c{{ item.source_claim_id }}">Read invoice {{ icon('arrow-right') }}</a>
   </aside>
   <div class="request-work">
@@ -37,8 +39,8 @@
     <section class="panel request-compose">
       <div class="panel-header"><div><h2>Supplier request</h2><p>Copy the subject and message into your email to the supplier.</p></div></div>
       <div class="request-envelope" data-request-draft>
-        <div><span>Subject</span> <strong data-draft-subject>{{ item.subject }}</strong></div>
-        <p class="request-letter" data-draft-body>{{ item.body }}</p>
+        <div><span>Subject</span> <strong data-draft-subject data-fr="{{ item.subject_fr }}">{{ item.subject }}</strong></div>
+        <p class="request-letter" data-draft-body data-fr="{{ item.body_fr }}">{{ item.body }}</p>
       </div>
       <div class="actions"><button type="button" class="js-only" data-copy-request>Copy request</button><span class="small" role="status" data-copy-status></span></div>
     </section>
@@ -53,8 +55,9 @@
     </section>
     {% elif item.stage == 'received' %}
     <section class="panel request-response" data-response-id="{{ reply.doc_id }}">
-      <div class="panel-header"><div><h2>{{ reply.title }}</h2><p>Received · Awaiting your review</p></div></div>
+      <div class="panel-header"><div><h2 data-verbatim>{{ reply.title }}</h2><p>Received · Awaiting your review</p></div></div>
       <pre class="request-source">{{ reply.text }}</pre>
+      {{ guide(reply.text_reading, page=true) }}
       <a class="text-link" href="/doc/{{ reply.doc_id }}">Open source document {{ icon('arrow-right') }}</a>
       {% if not public_demo %}<details class="request-replace" {% if 'text' in values %}open{% endif %}><summary>Replace this response</summary>
         <p>Save the corrected declaration. The earlier document stays in the vault.</p>
@@ -66,6 +69,7 @@
       <p>Check the part number and the origin statement in the fictional declaration above.</p>
       <dl class="request-meta"><div><dt>Country to record</dt><dd>{{ public_demo.reply_country_name }} ({{ public_demo.reply_country }})</dd></div></dl>
       <blockquote class="evi">{{ public_demo.reply_quote }}</blockquote>
+      {{ guide(example_quote_reading) }}
       <a class="button primary" href="/_sample/evidence/verified/">Verify origin and update dossier {{ icon('arrow-right') }}</a>
       {% else %}
       <p>Enter the country identified for this material and quote the exact words that support it.</p>
@@ -83,7 +87,8 @@
       <div class="request-icon">{{ icon('file-certificate') }}</div>
       <h2>Origin verified · {{ reply.country }}</h2><p>The material record and dossier now cite the supplier declaration.</p>
       <blockquote class="evi">{{ reply.quote }}</blockquote>
-      <a class="text-link" href="/doc/{{ reply.doc_id }}?claim={{ reply.claim_id }}#c{{ reply.claim_id }}">{{ reply.title }} {{ icon('arrow-right') }}</a>
+      {{ guide(reply.quote_reading) }}
+      <a class="text-link" href="/doc/{{ reply.doc_id }}?claim={{ reply.claim_id }}#c{{ reply.claim_id }}"><span data-verbatim>{{ reply.title }}</span> {{ icon('arrow-right') }}</a>
       <div class="actions"><a class="button primary" href="/export">{{ icon('file-export') }} Export updated dossier</a>
         <a class="button" href="/">View dashboard</a></div>
     </section>

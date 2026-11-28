@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import icon, badge %}
+{% from 'ui.html' import icon, badge, language_name %}
 {% block content %}
 <div class="page-heading"><div><h1>Document vault</h1><p>{{ docs|length }} files indexed for this workspace.</p></div></div>
 <section class="panel" aria-label="Indexed documents">
@@ -7,9 +7,9 @@
   {% for d in docs %}
   <details class="index-row">
     <summary class="doc-cols"><span class="record-name"><i class="row-icon">{{ icon('file-description') }}</i>
-      <span><strong>{{ d.path|filename }}</strong><small>{{ d.kind|upper }}{% if d.sensitive %} · Quarantined{% elif d.duplicate_of %} · Duplicate{% endif %}</small></span></span>
-      <span>{{ d.language or 'Unknown' }}</span><span>{{ d.nclaims }}</span><span class="disclose">{{ icon('chevron-down') }}</span></summary>
-    <div class="row-body"><div class="document-meta"><p>{{ d.path }}</p>
+      <span><strong data-verbatim>{{ d.path|filename }}</strong><small>{{ d.kind|upper }}{% if d.sensitive %} · Quarantined{% elif d.duplicate_of %} · Duplicate{% endif %}</small></span></span>
+      <span>{{ language_name(d.language) }}</span><span>{{ d.nclaims }}</span><span class="disclose">{{ icon('chevron-down') }}</span></summary>
+    <div class="row-body"><div class="document-meta"><p data-verbatim>{{ d.path }}</p>
       <small class="document-hash">SHA-256 · {{ d.sha256 }}</small>
       {% if d.duplicate_of %}<p>Duplicate of {{ d.dup_path }}</p>{% endif %}
       {% if d.sensitive %}<p>Quarantined · contents withheld.</p>{% endif %}</div>

@@ -51,8 +51,7 @@ self.addEventListener("fetch", event => {
       return response;
     } catch (error) {
       if (request.mode !== "navigate") throw error;
-      return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Offline · Particulars</title><body style="background:#181815;color:white;font:1.1rem system-ui;padding:8vw"><h1>This page needs a connection</h1><a style="color:#f3c750" href="' + scope.href + '">Return to the saved dashboard</a></body></html>',
-        {status: 503, headers: {"Content-Type": "text/html; charset=utf-8"}});
+      return Response.redirect(new URL("static/offline.html", scope).href);
     }
   })());
 });

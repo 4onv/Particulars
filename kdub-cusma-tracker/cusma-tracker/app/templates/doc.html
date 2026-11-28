@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from 'ui.html' import icon, badge, review_actions %}
+{% from 'ui.html' import icon, badge, language_name, review_actions %}
+{% from 'reading.html' import guide with context %}
 {% block content %}
 <a class="back-link" href="/docs">{{ icon('arrow-left') }} Document vault</a>
-<div class="page-heading"><div><h1 class="doc-title">{{ doc.path|filename }}</h1><p>{{ doc.path }}</p></div></div>
-<section class="panel"><dl class="facts"><div><dt>File type</dt><dd>{{ doc.kind }}</dd></div><div><dt>Language</dt><dd>{{ doc.language or 'Unknown' }}</dd></div>
+<div class="page-heading" data-verbatim><div><h1 class="doc-title">{{ doc.path|filename }}</h1><p>{{ doc.path }}</p></div></div>
+<section class="panel"><dl class="facts"><div><dt>File type</dt><dd>{{ doc.kind }}</dd></div><div><dt>Language</dt><dd>{{ language_name(doc.language) }}</dd></div>
 <div><dt>Ingested</dt><dd>{{ doc.ingested_at }}</dd></div><div><dt>SHA-256</dt><dd class="document-hash">{{ doc.sha256[:16] }}…</dd></div></dl></section>
 {% if sensitive %}<section class="notice"><strong>Quarantined file</strong><p>Only the metadata is available. Its contents are withheld from the evidence store.</p></section>
 {% else %}
@@ -11,18 +12,26 @@
 {% if sample_claim %}
 <section class="panel sample-review"><h2>Review the fastener origin</h2>
   <p>The supplier lists this country of origin for the M10 fastener kit.</p>
-  <blockquote>{{ focus_claim.quote }}</blockquote>
+  <blockquote data-verbatim>{{ focus_claim.quote }}</blockquote>
+  {{ guide(focus_claim.reading) }}
   <a class="text-link" href="#c{{ focus_claim.id }}">Read on page {{ focus_claim.page }} {{ icon('arrow-right') }}</a>
   {{ review_actions(focus_claim.id, focus_claim.status, public_demo, 'Approve origin') }}
 </section>
-{% elif focus_claim %}<div class="notice"><strong>Claim #{{ focus_claim.id }}</strong><p>{{ focus_claim.predicate }} · {{ focus_claim.value }} · {{ focus_claim.status }}</p></div>{% endif %}
-{% for p in pages %}<section class="panel source-page"><h2>Page {{ loop.index }}</h2><pre class="page">{{ p|safe }}</pre></section>
+{% elif focus_claim %}<div class="notice"><strong>Claim #{{ focus_claim.id }}</strong><p><span>{{ focus_claim.predicate|replace('_',' ')|capitalize }}</span> · <span data-verbatim>{{ focus_claim.value }}</span> · <span>{{ focus_claim.status|capitalize }}</span></p></div>{% endif %}
+{% for p in pages %}<section class="panel source-page"><h2>Page {{ loop.index }}</h2>
+  {{ guide(p.reading, page=true) }}
+  {% if not p.reading and doc.kind in ('csv','xlsx','manifest') %}
+  <p class="reading-label" data-fr="Les données du tableau sont affichées telles qu’elles ont été consignées.">Table entries are shown as recorded.</p>
+  {% elif not p.reading %}
+  <p class="reading-label" data-fr="Seul le texte source est disponible pour cette page.">Only the original is available for this page.</p>
+  {% endif %}
+  <p class="reading-label" data-fr="Texte source">Original source</p><pre class="page" data-verbatim>{{ p.original|safe }}</pre></section>
 {% else %}<div class="panel empty">No extractable text was stored for this file.</div>{% endfor %}
 <section class="panel"><h2>Cited claims <small>({{ citing_claims|length }})</small></h2>
 {% for c in citing_claims %}<details class="index-row evidence-row" {% if focus_claim and c.id == focus_claim.id %}open{% endif %}>
-  <summary><span class="record-name"><i class="row-icon">{{ icon('file-certificate') }}</i><span><strong>{{ c.predicate|replace('_',' ')|capitalize }} · {{ c.value }}</strong>
-  <small>#{{ c.id }} · {{ c.subject_ref }} · p. {{ c.page }}{% if c.language == 'fr' %} · French{% endif %}</small></span></span>{{ badge(c.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
-  <div class="row-body finding-body"><p>Source confidence · {{ c.confidence }}</p>{% if c.quote %}<blockquote class="evi">{{ c.quote }}</blockquote>{% endif %}
+  <summary><span class="record-name"><i class="row-icon">{{ icon('file-certificate') }}</i><span><strong><span>{{ c.predicate|replace('_',' ')|capitalize }}</span> · <span data-verbatim>{{ c.value }}</span></strong>
+  <small>#{{ c.id }} · <span data-verbatim>{{ c.subject_ref }}</span> · p. {{ c.page }}{% if c.language == 'fr' %} · <span>French</span>{% endif %}</small></span></span>{{ badge(c.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
+  <div class="row-body finding-body"><p>Source confidence · {{ c.confidence }}</p>{% if c.quote %}<blockquote class="evi">{{ c.quote }}</blockquote>{{ guide(c.reading) }}{% endif %}
     {% if not (sample_claim and c.id == focus_claim.id) %}{{ review_actions(c.id, c.status, public_demo) }}{% endif %}</div>
 </details>{% else %}<p class="empty">No trade claims cite this file.</p>{% endfor %}</section>
 {% endif %}{% endblock %}

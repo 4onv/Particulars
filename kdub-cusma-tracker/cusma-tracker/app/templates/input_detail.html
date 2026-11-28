@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, quantity, classification_rows, review_actions %}
 {% from 'request_link.html' import request_link %}
+{% from 'reading.html' import guide with context %}
 {% block content %}
 <a class="back-link" href="/#materials">{{ icon('arrow-left') }} Material inputs</a>
-<div class="page-heading"><div><h1>{{ input.component_item }}</h1><p>{{ input.description }}</p></div>{{ badge(input.status) }}</div>
+<div class="page-heading"><div><h1 data-verbatim>{{ input.component_item }}</h1><p data-source-label>{{ input.description }}</p></div>{{ badge(input.status) }}</div>
 {% if conflicting_sources|length > 1 %}
 <section class="panel" id="compare-sources">
   <h2>Compare conflicting sources</h2>
@@ -11,6 +12,7 @@
     {% for source in conflicting_sources %}
     <div><h3>{{ 'Mill report' if source.type == 'mill' else 'Origin statement' }} · {{ source.country }}</h3>
       <blockquote class="evi">{{ source.quote }}</blockquote>
+      {{ guide(source.reading) }}
       <a class="text-link" href="/doc/{{ source.doc_id }}?claim={{ source.claim_id }}#c{{ source.claim_id }}">Read {{ source.path|filename }} {{ icon('arrow-right') }}</a>
     </div>
     {% endfor %}
@@ -25,17 +27,17 @@
 <div class="detail-grid">
   <aside class="panel input-facts"><h2>Input record</h2>
     <dl class="facts">{% for label, value in [('Origin',input.origin_country or 'Unresolved'),('Supplier',input.vendor_code or 'Unassigned'),('Quantity',quantity(input.qty_per,input.uom)),('Unit cost',quantity(input.std_cost,input.currency)),('Extended cost',quantity(input.ext_std_cost,input.currency)),('BOM revision',input.revision),('Effective date',input.eff_date)] %}
-      <div><dt>{{ label }}</dt><dd>{{ value or '—' }}</dd></div>{% endfor %}</dl>
+      <div><dt>{{ label }}</dt><dd{% if (label == 'Origin' and input.origin_country) or (label == 'Supplier' and input.vendor_code) or label == 'BOM revision' %} data-verbatim{% endif %}>{{ value or '—' }}</dd></div>{% endfor %}</dl>
   </aside>
   <section class="panel"><div class="panel-header"><div><h2>Evidence chain</h2><p>Inspect the cited passage before recording a decision.</p></div></div>
     {% for e in evidence %}
     <details class="index-row evidence-row" {% if loop.first %}open{% endif %}>
       <summary><span class="record-name"><i class="row-icon">{{ icon('file-certificate') }}</i><span>
         <strong>{{ e.type|replace('_',' ')|capitalize }}{% if e.country %} · {{ e.country }}{% endif %}</strong>
-        <small>{{ e.path|filename or e.raw }}</small></span></span>
+        <small data-verbatim>{{ e.path|filename or e.raw }}</small></span></span>
         {% if e.claims_status %}{{ badge(e.claims_status) }}{% endif %}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
       <div class="row-body finding-body">
-        {% if e.quote %}<blockquote class="evi" lang="{{ e.language or 'en' }}">{{ e.quote }}</blockquote>{% else %}<p>{{ e.raw }}</p>{% endif %}
+        {% if e.quote %}<blockquote class="evi" lang="{{ e.language or 'en' }}">{{ e.quote }}</blockquote>{{ guide(e.reading) }}{% else %}<p data-verbatim>{{ e.raw }}</p>{% endif %}
         {% if e.historical %}<p class="small">Historical source · excluded from current origin calculations.</p>{% endif %}
         {% if e.pending_check %}<p class="small">This supplier provides several inputs. The source needs an item-level match.</p>{% endif %}
         {% if e.type == 'domicile' %}<p class="small">The supplier address identifies its location. Material origin needs separate evidence.</p>{% endif %}

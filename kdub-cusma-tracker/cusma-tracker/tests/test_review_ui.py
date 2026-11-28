@@ -1,12 +1,14 @@
 """Exercise the same review, worksheet and export endpoints a reviewer uses."""
 import csv
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Config
 from app.ingest import ingest
+from app.readings import catalog, fingerprint, reading
 from app.server import create_app
 
 
@@ -22,6 +24,22 @@ def boltamer_claim(conn):
     return conn.execute(
         "SELECT c.* FROM claims c JOIN docs d ON c.doc_id=d.id WHERE"
         " c.predicate='origin_country' AND d.path LIKE '%Boltamer%'").fetchone()
+
+
+def test_reading_copy_is_private_and_keeps_citation_verbatim(env, client):
+    conn, cfg = env
+    claim = boltamer_claim(conn)
+    doc = conn.execute("SELECT meta_json FROM docs WHERE id=?", (claim["doc_id"],)).fetchone()
+    source = json.loads(doc["meta_json"])["pages"][0]
+    guide = "Guide privé <uniquement pour la lecture>"
+    key = fingerprint(source)
+    cfg.db_path.with_suffix(".readings.json").write_text(
+        json.dumps({key: {"fr": guide}}), encoding="utf-8")
+    response = client.get(f"/doc/{claim['doc_id']}?claim={claim['id']}")
+    assert "Guide privé &lt;uniquement pour la lecture&gt;" in response.text
+    assert f'<mark id="c{claim["id"]}" class="hl">{claim["quote"]}</mark>' in response.text
+    assert reading(catalog(cfg.db_path, sample=True), source).get("fr") != guide
+    assert not reading(catalog(cfg.db_path), source + " revised")
 
 
 def test_supplier_reply_requires_a_cited_decision_and_survives_rebuild(env, client):

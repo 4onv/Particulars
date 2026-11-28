@@ -1,18 +1,48 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, Platform, Pressable, StatusBar, StyleSheet, Text, useColorScheme, View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import * as SystemUI from "expo-system-ui";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
-import { dossierMessage, inWorkspace, parseWorkspace } from "./workspace";
+import { inWorkspace, parseWorkspace, workspaceMessage } from "./workspace";
 
 const workspace = parseWorkspace(process.env.EXPO_PUBLIC_WORKSPACE_URL);
 const source = workspace ? { uri: workspace.href } : null;
-const paper = "#f5f5ef";
+const palettes = {
+  light: { paper: "#f5f5ef", ink: "#20211d", muted: "#63655d", gold: "#f3c750", brass: "#80601a" },
+  dark: { paper: "#141613", ink: "#eff0e8", muted: "#b4b8ab", gold: "#f4c75a", brass: "#efca76" }
+};
+const messages = {
+  en: {
+    loading: "Opening the workspace", unavailable: "Workspace unavailable", address: "Check the workspace address",
+    connection: "Check your connection. For a local workspace, connect to the same network as the computer running Particulars.",
+    configuration: "Set EXPO_PUBLIC_WORKSPACE_URL to the HTTP or HTTPS address of your workspace and restart Expo.",
+    retry: "Try again", sharingUnavailable: "Sharing unavailable", browserDownload: "Open the workspace in your browser to download the dossier.",
+    share: "Share evidence dossier", shareFailed: "Could not share the dossier", retryShare: "Open the export page and try again."
+  },
+  fr: {
+    loading: "Ouverture de l’espace de travail", unavailable: "Espace de travail inaccessible", address: "Vérifiez l’adresse de l’espace de travail",
+    connection: "Vérifiez votre connexion. Pour ouvrir un espace de travail local, connectez votre téléphone au même réseau que l’ordinateur qui exécute Particulars.",
+    configuration: "Réglez EXPO_PUBLIC_WORKSPACE_URL sur l’adresse HTTP ou HTTPS de votre espace de travail, puis redémarrez Expo.",
+    retry: "Réessayer", sharingUnavailable: "Partage indisponible", browserDownload: "Ouvrez l’espace de travail dans votre navigateur pour télécharger le dossier.",
+    share: "Partager le dossier de pièces justificatives", shareFailed: "Échec du partage du dossier", retryShare: "Ouvrez la page d’exportation et réessayez."
+  }
+};
 
-async function shareDossier({ format, content }) {
+function savedPreferences() {
+  try {
+    const file = new File(Paths.document, "display-preferences.json");
+    const saved = file.exists && workspaceMessage(file.textSync());
+    return saved?.type === "preferences" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+async function shareDossier({ format, content }, labels, theme) {
   if (!(await Sharing.isAvailableAsync())) {
-    Alert.alert("Sharing unavailable", "Open the workspace in your browser to download the dossier.");
+    Alert.alert(labels.sharingUnavailable, labels.browserDownload, undefined, { userInterfaceStyle: theme });
     return;
   }
   const dir = new Directory(Paths.cache, "dossier-exports");
@@ -26,27 +56,25 @@ async function shareDossier({ format, content }) {
   file.create();
   await file.write(content);
   await Sharing.shareAsync(file.uri, {
-    dialogTitle: "Share evidence dossier",
+    dialogTitle: labels.share,
     mimeType: format === "json" ? "application/json" : "text/csv",
     UTI: format === "json" ? "public.json" : "public.comma-separated-values-text"
   });
 }
 
-function Recovery({ retry }) {
+function Recovery({ retry, labels, palette }) {
   return (
     <View style={styles.recovery}>
-      <Text accessibilityRole="header" style={styles.heading}>{retry ? "Workspace unavailable" : "Check the workspace address"}</Text>
-      <Text style={styles.detail}>{retry
-        ? "Check your connection. For a local workspace, connect to the same network as the computer running Particulars."
-        : "Set EXPO_PUBLIC_WORKSPACE_URL to the HTTP or HTTPS address of your workspace and restart Expo."}</Text>
-      {retry && <Pressable accessibilityRole="button" style={styles.retry} onPress={retry}>
-        <Text style={styles.retryLabel}>Try again</Text>
+      <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{retry ? labels.unavailable : labels.address}</Text>
+      <Text style={[styles.detail, { color: palette.muted }]}>{retry ? labels.connection : labels.configuration}</Text>
+      {retry && <Pressable accessibilityRole="button" style={[styles.retry, { backgroundColor: palette.gold }]} onPress={retry}>
+        <Text style={styles.retryLabel}>{labels.retry}</Text>
       </Pressable>}
     </View>
   );
 }
 
-function Workspace() {
+function Workspace({ labels, palette, theme, onPreferences }) {
   const web = useRef(null);
   const canGoBack = useRef(false);
   const sharing = useRef(false);
@@ -64,8 +92,8 @@ function Workspace() {
     return () => subscription.remove();
   }, []);
 
-  if (!workspace) return <Recovery />;
-  if (failed) return <Recovery retry={() => {
+  if (!workspace) return <Recovery labels={labels} palette={palette} />;
+  if (failed) return <Recovery labels={labels} palette={palette} retry={() => {
     canGoBack.current = false;
     setCurrentSource({ uri: lastPage.current });
     setFailed(false);
@@ -74,7 +102,12 @@ function Workspace() {
   return <WebView
     ref={web}
     source={currentSource}
-    style={styles.web}
+    style={[styles.web, { backgroundColor: palette.paper }]}
+    containerStyle={{ backgroundColor: palette.paper }}
+    startInLoadingState
+    renderLoading={() => <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: palette.paper }]}>
+      <ActivityIndicator accessibilityLabel={labels.loading} color={palette.brass} />
+    </View>}
     allowsBackForwardNavigationGestures
     contentInsetAdjustmentBehavior="never"
     originWhitelist={["*"]}
@@ -87,32 +120,55 @@ function Workspace() {
     onContentProcessDidTerminate={() => web.current?.reload()}
     onRenderProcessGone={() => setFailed(true)}
     onMessage={async ({ nativeEvent }) => {
-      if (!inWorkspace(nativeEvent.url, workspace) || sharing.current) return;
-      const dossier = dossierMessage(nativeEvent.data);
-      if (!dossier) return;
+      if (!inWorkspace(nativeEvent.url, workspace)) return;
+      const message = workspaceMessage(nativeEvent.data);
+      if (!message) return;
+      if (message.type === "preferences") {
+        onPreferences(message);
+        return;
+      }
+      if (sharing.current) return;
       sharing.current = true;
-      try { await shareDossier(dossier); }
-      catch { Alert.alert("Could not share the dossier", "Open the export page and try again."); }
+      try { await shareDossier(message, labels, theme); }
+      catch { Alert.alert(labels.shareFailed, labels.retryShare, undefined, { userInterfaceStyle: theme }); }
       finally { sharing.current = false; }
     }}
   />;
 }
 
 export default function App() {
+  const [preferences, setPreferences] = useState(savedPreferences);
+  const systemTheme = useColorScheme();
+  const theme = preferences?.theme ?? (systemTheme === "dark" ? "dark" : "light");
+  const language = preferences?.language ?? (Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith("fr") ? "fr" : "en");
+  const palette = palettes[theme];
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(palette.paper).catch(() => {});
+  }, [palette.paper]);
+  function onPreferences(next) {
+    if (preferences?.theme === next.theme && preferences?.language === next.language) return;
+    setPreferences(next);
+    try {
+      const file = new File(Paths.document, "display-preferences.json");
+      if (!file.exists) file.create();
+      file.writeSync(JSON.stringify(next));
+    } catch { /* The current session can still use the selected preferences. */ }
+  }
   return <SafeAreaProvider>
-    <SafeAreaView style={styles.frame}>
-      <StatusBar barStyle="dark-content" />
-      <Workspace />
+    <SafeAreaView accessibilityLanguage={language} style={[styles.frame, { backgroundColor: palette.paper }]}>
+      <StatusBar barStyle={theme === "dark" ? "light-content" : "dark-content"} />
+      <Workspace labels={messages[language]} palette={palette} theme={theme} onPreferences={onPreferences} />
     </SafeAreaView>
   </SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, backgroundColor: paper },
-  web: { flex: 1, backgroundColor: paper },
+  frame: { flex: 1 },
+  web: { flex: 1 },
+  loading: { alignItems: "center", justifyContent: "center" },
   recovery: { flex: 1, justifyContent: "center", alignItems: "flex-start", padding: 28 },
-  heading: { fontSize: 27, fontWeight: "600", color: "#20211d", letterSpacing: -0.8 },
-  detail: { marginVertical: 14, fontSize: 16, lineHeight: 24, color: "#63655d" },
-  retry: { backgroundColor: "#f3c750", paddingHorizontal: 20, paddingVertical: 13, borderRadius: 11 },
+  heading: { fontSize: 27, fontWeight: "600", letterSpacing: -0.8 },
+  detail: { marginVertical: 14, fontSize: 16, lineHeight: 24 },
+  retry: { paddingHorizontal: 20, paddingVertical: 13, borderRadius: 11 },
   retryLabel: { fontSize: 16, fontWeight: "600", color: "#20211d" }
 });

@@ -33,7 +33,8 @@
     const subject = draft.querySelector("[data-draft-subject]").textContent;
     const body = draft.querySelector("[data-draft-body]").textContent;
     try {
-      await navigator.clipboard.writeText("Subject: " + subject + "\n\n" + body);
+      const prefix = document.documentElement.lang === "fr" ? "Objet : " : "Subject: ";
+      await navigator.clipboard.writeText(prefix + subject + "\n\n" + body);
       status.textContent = "Request copied.";
     } catch {
       const range = document.createRange();

@@ -7,6 +7,10 @@ review decision and a regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
+Use the language menu in the upper right to choose **English** or **Français**.
+The moon beside it switches between light and dark mode. Particulars starts with your
+browser preferences and remembers your choices across pages and visits.
+
 On iPhone or Android, the Expo Go demo opens the same workspace and lets you share a reviewed
 dossier through the phone’s share sheet. [Run the mobile demo](mobile/README.md).
 
@@ -60,6 +64,9 @@ python -m app serve
 Open [the local dashboard](http://127.0.0.1:8000). The default configuration uses the
 included synthetic vault and runs offline. Opening or refreshing the homepage starts
 the intro. Select **Skip intro** or press Escape to go straight to the dashboard.
+
+The language setting changes how you read supplier evidence. Each source keeps
+its original wording for review and dossier citations.
 
 The organizer-provided archive belongs in a separate private workspace. Keep its source
 files, configuration, database and exports outside this repository. With a private

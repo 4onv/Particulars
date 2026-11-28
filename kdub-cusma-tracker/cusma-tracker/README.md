@@ -56,6 +56,38 @@ and **must never be committed to this or any public repository**. This repo ship
 `mock_vault_FAKE_DATA/` — a synthetic, clearly-labeled fictitious fixture — plus its
 answer key. If you point the app at the real data room locally, keep it out of git.
 
+### Read supplier evidence in English or French
+
+Choose **English** or **Français** at the top of the workspace. Open an invoice
+or a mill certificate to see its translation alongside the original. The
+highlighted passage and dossier citations always use the original wording.
+The missing-evidence workflow also copies the supplier request in the selected language.
+
+The public fixture includes authored translations of its supplier documents and
+buyer correspondence. The private app reads optional machine translations from
+`tracker.readings.json` beside `tracker.db`. Treat this file as private vault data.
+To generate it after importing new documents, install the optional translation tools
+in a separate Python environment and run the generator from this directory:
+
+```sh
+python -m pip install ctranslate2==4.9.1 sentencepiece==0.2.3 lingua-language-detector==2.2.0
+python -m app.translate_sources --models PATH_TO_MODELS --db PATH_TO_PRIVATE_TRACKER_DB
+```
+
+Download the [French–English](https://argos-net.com/v1/translate-fr_en-1_9.argosmodel)
+and [English–French](https://argos-net.com/v1/translate-en_fr-1_9.argosmodel) Argos
+packages. Extract both as ZIP archives into `PATH_TO_MODELS`, keeping their
+`translate-fr_en-1_9` and `translate-en_fr-1_9` directories. These OPUS-MT
+models are credited to Jörg Tiedemann and Santhosh Thottingal (2020) and distributed
+under CC BY 4.0. Translation runs locally on the CPU.
+
+Machine readings can contain language-detection, transcription or translation
+errors. Compare disputed statements with the original. Tables, contact lines and
+addresses stay as recorded. Quarantined documents and pages without extractable
+text have no reading copy. Each reading matches the exact source text, so changed
+pages use their originals until the next run. The server and Pages build do not
+require translation packages or models.
+
 ## Quick start
 
 ```bash

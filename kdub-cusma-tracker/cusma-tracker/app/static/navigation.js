@@ -50,17 +50,19 @@
     const search = main.querySelector("[data-input-search]");
     const filter = main.querySelector("[data-status-filter]");
     if (!search || !filter) return;
-    const rows = Array.from(materials.querySelectorAll(".material-row"), row =>
-      ({row, label: row.querySelector("summary").textContent.toLocaleLowerCase()}));
+    const rows = Array.from(materials.querySelectorAll(".material-row"));
     function applyFilter() {
       const query = search.value.trim().toLocaleLowerCase();
       let count = 0;
-      for (const {row, label} of rows) {
+      for (const row of rows) {
+        const label = row.querySelector("summary").textContent.toLocaleLowerCase();
         row.hidden = (filter.value !== "" && filter.value !== row.dataset.status) || !label.includes(query);
         if (!row.hidden) count++;
       }
       materials.querySelector("[data-no-matches]").hidden = count > 0 || !rows.length;
-      materials.querySelector("[data-filter-result]").textContent = count + (count === 1 ? " input shown" : " inputs shown");
+      const report = materials.querySelector("[data-filter-result]");
+      const message = count + (count === 1 ? " input shown" : " inputs shown");
+      window.ParticularsSetText(report, message);
       scheduledSection();
     }
     search.addEventListener("input", applyFilter);
@@ -170,10 +172,10 @@
           current.className = incoming.className;
           current.replaceChildren(...incoming.childNodes);
         }
-        for (const name of Object.keys(root.dataset)) {
-          if (!(name in next.documentElement.dataset)) delete root.dataset[name];
+        for (const name of ["view", "sampleState", "sampleClaim", "showIntro"]) {
+          if (name in next.documentElement.dataset) root.dataset[name] = next.documentElement.dataset[name];
+          else delete root.dataset[name];
         }
-        Object.assign(root.dataset, next.documentElement.dataset);
         document.title = next.title;
         rendered = pageKey(dest);
         bindPage();
@@ -192,7 +194,7 @@
           // A lost response can still mean the server committed the review. Never repeat the POST.
           const message = document.createElement("p");
           message.setAttribute("role", "alert");
-          message.textContent = "Couldn’t confirm whether your change was saved. Reload this page to check.";
+          window.ParticularsSetText(message, "Couldn’t confirm whether your change was saved. Reload this page to check.");
           form.querySelector('[data-submit-error]')?.remove();
           message.dataset.submitError = "";
           form.append(message);

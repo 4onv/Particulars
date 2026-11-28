@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urldefrag, urlsplit
 
 from fastapi.testclient import TestClient
+from jinja2 import Environment, FileSystemLoader
 from lxml import html
 
 from .calc import run_calc
@@ -151,6 +152,8 @@ def build(output: Path):
     if any(output.iterdir()):
         raise ValueError(f"Choose an empty output directory: {output}")
     shutil.copytree(PROJECT_ROOT / "app" / "static", output / "static")
+    templates = Environment(loader=FileSystemLoader(PROJECT_ROOT / "app" / "templates"), autoescape=True)
+    (output / "static" / "offline.html").write_text(templates.get_template("offline.html").render(), encoding="utf-8")
     # Pages share the same cached scripts and styles across every dossier state.
     asset_versions = {
         PurePosixPath(file.relative_to(output).as_posix()): hashlib.sha256(file.read_bytes()).hexdigest()[:12]

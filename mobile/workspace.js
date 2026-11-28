@@ -23,13 +23,17 @@ export function inWorkspace(address, workspace) {
   }
 }
 
-export function dossierMessage(raw) {
+export function workspaceMessage(raw) {
   try {
     const msg = JSON.parse(raw);
+    if (msg?.type === "preferences" && ["en", "fr"].includes(msg.language) &&
+        ["light", "dark"].includes(msg.theme)) {
+      return { type: "preferences", language: msg.language, theme: msg.theme };
+    }
     if (msg?.type === "share-dossier" && ["json", "csv"].includes(msg.format) &&
         typeof msg.content === "string" && msg.content.length) return msg;
   } catch {
-    // Other WebView messages do not represent a dossier export.
+    // Ignore unsupported WebView messages.
   }
   return null;
 }

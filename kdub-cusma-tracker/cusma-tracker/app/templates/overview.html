@@ -24,8 +24,8 @@
 {% endif %}
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">
-    <div class="assembly-text"><span class="assembly-label">Product line</span><strong>{{ product_line }}</strong>
-    <span>{{ product_name or 'Material review' }}</span></div>
+    <div class="assembly-text"><span class="assembly-label">Product line</span><strong data-verbatim>{{ product_line }}</strong>
+    <span{% if product_name %} data-source-label{% endif %}>{{ product_name or 'Material review' }}</span></div>
     {% if sample_vault %}<img src="/static/images/bracket-study.webp" width="220" height="165" alt="" title="Illustrative bracket">{% endif %}
     <span class="assembly-link">{{ icon('layers-subtract') }} Bill of materials {{ icon('arrow-right') }}</span>
   </a>
@@ -101,9 +101,9 @@
   <details class="index-row material-row" data-status="{{ i.status }}">
     {% set material_icon = {'RM':'stack-2','HW':'nut','SV':'paint','PC':'square-rounded','CN':'circuit-inductor'}.get(i.component_item.split('-')[0], 'box') %}
     <summary class="material-cols"><span class="record-name"><i class="row-icon">{{ icon(material_icon) }}</i>
-      <span><strong>{{ i.description or i.component_item }}</strong><small>{{ i.component_item }}</small></span></span>
-      <span class="supplier-cell">{{ i.supplier_name or i.vendor_code or 'Unassigned' }}</span>
-      <span class="origin-cell">{{ i.origin_country or '—' }}</span>{{ badge(i.status) }}<span class="disclose">{{ icon('chevron-down') }}</span>
+      <span><strong data-source-label>{{ i.description or i.component_item }}</strong><small data-verbatim>{{ i.component_item }}</small></span></span>
+      <span class="supplier-cell"{% if i.supplier_name or i.vendor_code %} data-verbatim{% endif %}>{{ i.supplier_name or i.vendor_code or 'Unassigned' }}</span>
+      <span class="origin-cell" data-verbatim>{{ i.origin_country or '—' }}</span>{{ badge(i.status) }}<span class="disclose">{{ icon('chevron-down') }}</span>
     </summary>
     <div class="row-body">
       <dl class="facts"><div><dt>Quantity</dt><dd>{{ quantity(i.qty_per, i.uom) }}</dd></div>
@@ -122,12 +122,12 @@
   <section class="panel"><div class="panel-header"><div><h2>Priority flags</h2><p>Highest-priority findings in the open queue.</p></div>
     <a class="icon-link" href="/flags" aria-label="View all flags">{{ icon('arrow-up-right') }}</a></div>
     {% for f in high_flags %}<a class="compact-row" href="/flags#flag-{{ f.id }}"><span class="row-icon">{{ icon('flag-3') }}</span>
-      <span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small>{{ f.subject_ref|filename }}</small></span>{{ badge(f.severity) }}</a>
+      <span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small data-verbatim>{{ f.subject_ref|filename }}</small></span>{{ badge(f.severity) }}</a>
     {% else %}<p class="empty">No open high- or medium-priority flags.</p>{% endfor %}
   </section>
   <section class="panel"><div class="panel-header"><div><h2>Buyer requests</h2><p>Requests extracted from the source documents.</p></div></div>
     {% for d in demands %}<a class="compact-row" href="/doc/{{ d.doc_id }}?claim={{ d.id }}#c{{ d.id }}">
-      <span class="row-icon">{{ icon('file-invoice') }}</span><span class="grow"><strong>{{ d.value }}</strong><small>{{ d.dpath|filename }}</small></span>{{ icon('arrow-up-right') }}</a>
+      <span class="row-icon">{{ icon('file-invoice') }}</span><span class="grow"><strong data-source-label>{{ d.value }}</strong><small data-verbatim>{{ d.dpath|filename }}</small></span>{{ icon('arrow-up-right') }}</a>
     {% else %}<p class="empty">No buyer requests found in the vault.</p>{% endfor %}
   </section>
 </div>

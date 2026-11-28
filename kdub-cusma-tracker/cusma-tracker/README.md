@@ -51,10 +51,10 @@ that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
 
 ### Open an event workspace
 
-On the [public site](https://4onv.github.io/Particulars/), choose **Add workspace**
-and select a company ZIP. The browser loads the analysis engine on demand, extracts
+On the [public site](https://4onv.github.io/Particulars/), drop a company ZIP anywhere
+on the homepage or select **Choose ZIP**. The browser loads the analysis engine on demand, extracts
 the files locally, matches the bill of materials to evidence and builds the selected
-assembly’s dashboard. **Get a sample ZIP** downloads the Rivage example. For the
+assembly’s dashboard. **Download a sample ZIP** gives you the Rivage example. For the
 organizer dataset, select your own copy of Avonbrook.zip. Use **Optional import settings**
 when your BOM uses custom headings or a supplier name differs from its vendor master
 record. Each saved company and assembly appears under **On this device**.
@@ -66,21 +66,21 @@ scans need a transcription or the local OCR import below. Missing or ambiguous
 origin evidence remains visible in the resulting report. Downloading the
 runtime on the first import requires a connection.
 
-You can also import a prepared snapshot. From the tracker directory, with the
+You can also import a ZIP containing a prepared snapshot. From the tracker directory, with the
 dependencies in `requirements.txt` installed, generate one from a reviewed database.
 
 ```sh
-python -m app.workspace_pack --config PATH_TO_CONFIG --output Avonbrook.particulars
+python -m app.workspace_pack --config PATH_TO_CONFIG --output Avonbrook-reviewed.zip
 ```
 
 Starting with the original ZIP, pass the assembly code from the current master
 BOM. Install `rapidocr-onnxruntime` for local OCR of scans and photographs.
 
 ```sh
-python -m app.workspace_pack --archive Avonbrook.zip --product ASSEMBLY_CODE --name "Avonbrook" --output Avonbrook.particulars
+python -m app.workspace_pack --archive Avonbrook.zip --product ASSEMBLY_CODE --name "Avonbrook" --output Avonbrook-reviewed.zip
 ```
 
-Select **Add workspace** and choose the generated file. The browser opens the
+Drop the generated ZIP onto the homepage. The browser opens the
 dashboard and saves a local copy in IndexedDB. Select a company and assembly under
 **On this device** to reopen it, or **Remove** to clear that copy. The
 material records, cited document text, reviewed translations, country report,

@@ -124,6 +124,43 @@ function readDeviceFile(slot, key) {
 }
 
 const staticURL = new URL("static/", scope).href;
+const readerAssets = new Map(CORE.filter(path => /^static\/[\w-]+\.(?:css|js)(?:\?|$)/.test(path)).map(path => {
+  const url = new URL(path, scope);
+  return [url.pathname, url.pathname + url.search];
+}));
+
+function currentDevicePage(html) {
+  // The importer supplies the head up to <title>. The title and sanitized
+  // body belong to the workspace and must round-trip byte for byte.
+  const title = html.indexOf("<title>");
+  if (title < 0 || title > html.indexOf("</head><body>")) return html;
+  const seen = new Set();
+  const before = {
+    "fr.js": "review-tools.css",
+    "sample.js": "flag-review.js",
+    "navigation.js": "review-tools.js",
+  };
+  const head = html.slice(0, title).replace(/<(?:script|link)\b[^>]*>/g, tag => {
+    const attr = /\b(?:src|href)="([^"]+)"/.exec(tag);
+    if (!attr) return tag;
+    // The importer writes scope-absolute paths for its own static assets.
+    const pathname = attr[1].split("?")[0];
+    const current = readerAssets.get(pathname);
+    if (!current) return tag;
+    const file = pathname.slice(pathname.lastIndexOf("/") + 1);
+    seen.add(file);
+    const refreshed = tag.replace(attr[1], () => current);
+    const extra = before[file];
+    if (!extra || seen.has(extra)) return refreshed;
+    const source = readerAssets.get(new URL("static/" + extra, scope).pathname);
+    if (!source) return refreshed;
+    return (extra.endsWith(".css")
+      ? '<link data-workspace-asset rel="stylesheet" href="' + source + '">'
+      : '<script data-workspace-asset defer src="' + source + '"></script>') + refreshed;
+  });
+  return head + html.slice(title);
+}
+
 const trustedScripts = CORE.filter(path => /^static\/[a-z0-9-]+\.js(?:\?|$)/i.test(path))
   .map(path => new URL(path.split("?")[0], scope).href);
 const deviceCsp = [
@@ -158,7 +195,7 @@ async function devicePage(request, relative) {
     "Content-Security-Policy": deviceCsp,
   };
   if (format) headers["Content-Disposition"] = 'attachment; filename="particulars-dossier.' + format + '"';
-  return new Response(body, {headers});
+  return new Response(html ? currentDevicePage(body) : body, {headers});
 }
 
 self.addEventListener("fetch", event => {

@@ -1,6 +1,7 @@
 .entry-page { min-height: 100vh; background: var(--paper) }
 .entry-page .entry-header { display: flex; min-height: 64px; padding: 12px max(5vw,18px); justify-content: space-between; align-items: center }
 .entry-header .brand { display: inline-flex; margin: 0; color: var(--ink) }
+.entry-brand-mark { flex: none; width: 30px; height: 30px }
 .entry-header .wordmark > span { color: var(--brass) }
 .entry-main { max-width: 1300px; width: 100%; margin: 0 auto; padding: clamp(25px,4.5vw,72px) max(5vw,18px) 48px }
 .entry-hero { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); align-items: center; gap: clamp(22px,4.5vw,72px) }
@@ -9,14 +10,24 @@
 .entry-copy h1 { margin: 0 0 18px; font-size: clamp(48px,6.8vw,94px); font-weight: 570; letter-spacing: -.063em; line-height: 1 }
 .entry-lead { max-width: 28ch; font-size: clamp(21px,2.4vw,34px); letter-spacing: -.034em; line-height: 1.13; font-weight: 510 }
 .entry-detail { max-width: 50ch; color: var(--muted); margin-top: 16px }
-.entry-actions { gap: 8px; flex-wrap: wrap; margin-top: 23px }
-.entry-actions .button { min-height: 44px; padding: 11px 18px; font-size: 14px }
-.entry-copy .file-note, .entry-help, .entry-forget { margin-top: 9px; font-size: 13px }
+.entry-intake { flex-direction: column; align-items: flex-start; width: min(100%, 430px); margin-top: 20px; gap: 8px }
+.entry-dropzone { width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 13px; padding: 15px; border: 1px dashed var(--brass); border-radius: 12px; background: var(--panel) }
+.entry-dropzone .upload-glyph { width: 23px; height: 23px; color: var(--brass) }
+.entry-dropzone strong, .entry-dropzone span { display: block }
+.entry-dropzone strong { font-size: 16px }
+.entry-dropzone span { margin-top: 2px; color: var(--muted); font-size: 12px }
+.entry-dropzone .button { min-height: 44px; padding: 10px 14px; font-size: 14px }
+.sample-zip { font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding-block: 3px }
+.entry-drop-hint { position: fixed; z-index: 30; inset: 8px; display: grid; place-items: end center; padding-bottom: 6vh; pointer-events: none; border: 3px dashed var(--brass); border-radius: 14px; background: color-mix(in srgb,var(--paper) 45%,transparent) }
+.entry-drop-hint span { padding: 10px 18px; border-radius: 24px; background: var(--ink); color: var(--panel); font-weight: 600 }
+.entry-help, .entry-forget { margin-top: 9px; font-size: 13px }
 .entry-help summary { width: fit-content; font-weight: 600 }
 .entry-help p { max-width: 55ch; margin: 9px 0 5px; color: var(--muted) }
 .entry-help a, .entry-forget { text-decoration: underline; text-underline-offset: 3px }
 .entry-forget { border: 0; background: none; color: var(--muted); padding: 4px 0 }
 .entry-status:not(:empty) { margin-top: 12px; max-width: 52ch; font-size: 14px; font-weight: 550 }
+.entry-status.is-error { color: #973d30 }
+[data-theme="dark"] .entry-status.is-error { color: #ffb5a3 }
 .entry-study { position: relative; display: grid; place-items: center; margin: 0; border: 1px solid var(--line); overflow: hidden; border-radius: 18px; background: #1b1b18; aspect-ratio: 1.25 }
 .entry-study img { width: 100%; height: 100%; object-fit: contain }
 .entry-study figcaption { position: absolute; inset: auto 16px 14px; display: flex; justify-content: space-between; gap: 12px; color: #f6ebd2; background: #171715dc; border-radius: 4px; padding: 3px 8px; font-size: 12px }
@@ -42,4 +53,26 @@
   .entry-study img { height: 100%; max-height: clamp(100px,30vw,180px) }
   .entry-study figcaption { inset: auto 6px 6px; font-size: 11px }
   .entry-main { padding-top: 23px }
+}
+@media(max-width: 410px) {
+  .entry-dropzone { gap: 8px; padding: 11px }
+  .entry-dropzone .upload-glyph { width: 19px }
+  .entry-dropzone .button { padding-inline: 10px }
+}
+
+.bracket-study { isolation: isolate; user-select: none }
+.bracket-study .bracket-poster { position: absolute; inset: 0; max-height: none }
+.bracket-stage { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: calc(100% - 32px); cursor: grab; touch-action: pan-y }
+.bracket-stage.is-turning { cursor: grabbing }
+.bracket-study[data-ready] .bracket-poster { visibility: hidden }
+.bracket-study figcaption { align-items: center; gap: 9px; bottom: 8px; background: transparent; line-height: 1.2 }
+.bracket-name { margin-right: auto; font-weight: 600 }
+.bracket-hint { color: #c8c7bf; font-size: 11px }
+.bracket-controls { display: flex; flex: none; gap: 3px }
+.bracket-controls button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0 0 3px; border: 1px solid #55554c; border-radius: 50%; color: #f9f5e8; background: #2d2d27; font: 24px/1 system-ui, sans-serif; cursor: pointer }
+.bracket-controls button:hover,.bracket-controls button:focus-visible { color: #1c1c18; background: #f3c655; border-color: #f3c655 }
+.bracket-stage[hidden], .bracket-controls[hidden], .bracket-hint[hidden] { display: none }
+@media(max-width:670px) {
+  .entry-study.bracket-study { height: clamp(200px,52vw,285px) }
+  .bracket-study figcaption { inset: auto 8px 7px }
 }

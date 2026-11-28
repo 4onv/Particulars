@@ -26,7 +26,7 @@ from .config import PROJECT_ROOT, load_config
 from .db import audit, connect, kv_get, kv_set, now, usd_cad_rate
 from .calc import run_calc
 from .bom_tables import inspect_bom_tables
-from .export import build_dossier, write_dossier_csv
+from .export import build_dossier, flag_inventory, write_dossier_csv
 from .evidence import RequestError, evidence_request, receive_response, verify_response
 from .evidence_assistant import assistant_context
 from .country_report import country_report
@@ -76,7 +76,8 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
                 "workspace_name": workspace_name, "workspace_key": workspace_key, "workspaces": workspaces,
                 "sample_vault": sample, "label_reading": label_reader(cfg.db_path, sample=sample),
-                "product_line": cfg.product_line, "open_flags": open_flags}
+                "product_line": cfg.product_line, "open_flags": open_flags,
+                "flag_inventory": flag_inventory(c) if public_demo else None}
 
     # ----------------------------- overview -----------------------------
     @app.get("/")
@@ -100,9 +101,12 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         demands = [dict(r) for r in c.execute(
             "SELECT c.*, d.path AS dpath FROM active_claims c JOIN docs d ON d.id = c.doc_id"
             " WHERE c.predicate IN ('demand_cusma','demand_dpp')")]
-        high_flags = [dict(r) for r in c.execute(
-            "SELECT * FROM flags WHERE status = 'open' AND severity IN ('high','medium')"
-            " ORDER BY CASE severity WHEN 'high' THEN 0 ELSE 1 END, id LIMIT 3")]
+        priority_query = "SELECT * FROM flags WHERE severity IN ('high','medium')"
+        if not public_demo:
+            priority_query += " AND status='open'"
+        high_flags = [dict(r) for r in c.execute(priority_query
+            + " ORDER BY CASE severity WHEN 'high' THEN 0 ELSE 1 END, id"
+            + ("" if public_demo else " LIMIT 3"))]
         document_count = c.execute("SELECT COUNT(*) AS n FROM docs").fetchone()["n"]
         ctx["country_report"] = country_report(c, cfg.product_line, inputs)
         c.close()
@@ -244,9 +248,11 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
 
     @app.post("/flag/{flag_id}/{action}")
     def flag_action(request: Request, flag_id: int, action: str):
-        if action not in ("acknowledge", "resolve", "reopen"):
+        statuses = {"acknowledge": "acknowledged", "confirm": "confirmed", "dismiss": "dismissed",
+                    "resolve": "resolved", "reopen": "open"}
+        if action not in statuses:
             return RedirectResponse("/flags", 303)
-        new_status = {"acknowledge": "acknowledged", "resolve": "resolved", "reopen": "open"}[action]
+        new_status = statuses[action]
         with closing(conn()) as c, c:
             c.execute("BEGIN IMMEDIATE")
             row = c.execute("SELECT status FROM flags WHERE id=?", (flag_id,)).fetchone()
@@ -254,11 +260,11 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 raise HTTPException(404, "Flag not found")
             if row["status"] != new_status:
                 c.execute("UPDATE flags SET status=?, resolved_at=? WHERE id=?",
-                          (new_status, now() if new_status != "open" else None, flag_id))
+                          (new_status, now() if new_status in ("resolved", "dismissed") else None, flag_id))
                 audit(c, "web-ui", f"flag:{new_status}", "flag", str(flag_id),
                       before={"status": row["status"]}, after={"status": new_status}, commit=False)
                 run_calc(c, cfg, rules, actor="web-ui", commit=False)
-        return back_to_review(request, "/flags")
+        return RedirectResponse(f"/flags?status={new_status}#flag-{flag_id}", 303)
 
     # ----------------------------- worksheet -----------------------------
     @app.get("/worksheet")
@@ -293,13 +299,15 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         c = conn()
         ctx = base_ctx(request, c)
         ctx["evidence_request"] = evidence_request(c, cfg.product_line)
-        where = "" if status == "all" else " WHERE f.status = ?"
+        if status not in ("open", "confirmed", "dismissed", "resolved", "acknowledged", "all"):
+            status = "open"
+        where = "" if public_demo or status == "all" else " WHERE f.status = ?"
         rows = [dict(r) for r in c.execute(
             "SELECT f.*, d.path AS evidence_path, CASE WHEN f.kind = 'BOM_MAPPING'"
             " THEN json_extract(NULLIF(d.meta_json,''), '$.bom_import_issues') END AS mapping_issues"
             " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
             + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
-            " WHEN 'low' THEN 2 ELSE 3 END, f.id", () if status == "all" else (status,))]
+            " WHEN 'low' THEN 2 ELSE 3 END, f.id", (status,) if where else ())]
         for finding in rows:
             for issue in json.loads(finding.pop("mapping_issues") or "[]"):
                 page, row = issue["page"], issue["header_row"]

@@ -8,7 +8,7 @@
     </summary>
     <nav class="workspace-options" aria-label="Public demo workspaces">
       {% for option in workspaces %}
-      <a rel="external" data-workspace-key="{{ option.key }}" href="/__workspaces__/{{ option.key }}"{% if option.key == workspace_key and not public_demo.device_pack %} aria-current="true"{% endif %}>
+      <a rel="external" data-workspace-key="{{ option.key }}" href="/__workspaces__/{{ option.key }}{% if option.key != 'avonbrook' %}#tour{% endif %}"{% if option.key == workspace_key and not public_demo.device_pack %} aria-current="true"{% endif %}>
         <strong{% if option.name_fr %} data-fr="{{ option.name_fr }}"{% else %} data-verbatim{% endif %}>{{ option.name }}</strong>
         {% if option.subtitle %}<small{% if option.subtitle_fr %} data-fr="{{ option.subtitle_fr }}"{% endif %}>{{ option.subtitle }}</small>{% endif %}
         {% if option.key == workspace_key and not public_demo.device_pack %}<span class="workspace-selected">Current</span>{% endif %}

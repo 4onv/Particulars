@@ -11,6 +11,7 @@
   const products = document.getElementById("product-select");
   const cancel = document.getElementById("cancel-analysis");
   const notice = document.getElementById("pack-status");
+  const dropHint = document.querySelector(".entry-drop-hint");
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const MB = 1024 * 1024;
   let db;
@@ -114,23 +115,6 @@
     throw new Error("worker");
   }
 
-  async function unpack(file) {
-    if (file.size > 64 * MB) throw new Error("size");
-    const stream = file.stream().pipeThrough(new DecompressionStream("gzip")).getReader();
-    const chunks = [];
-    let total = 0;
-    try {
-      while (true) {
-        const {done, value} = await stream.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > 240 * MB) throw new Error("size");
-        chunks.push(value);
-      }
-    } finally { await stream.cancel().catch(() => {}); }
-    return JSON.parse(await new Blob(chunks).text());
-  }
-
   function validPath(path) {
     if (!path || path.length > 1200) return false;
     try {
@@ -166,7 +150,7 @@
         if (raw.startsWith("#")) return url.hash;
         return activeReader.pathname + url.pathname.slice(reader.pathname.length) + url.hash;
       }
-      if ([site.pathname, site.pathname + "workspaces/bramhaven/", site.pathname + "workspaces/rivage/"].includes(url.pathname)) return url.pathname;
+      if ([site.pathname, site.pathname + "workspaces/bramhaven/", site.pathname + "workspaces/rivage/"].includes(url.pathname)) return url.pathname + (url.hash === "#tour" ? "#tour" : "");
     } catch { /* Invalid resource reference. */ }
     return null;
   }
@@ -231,16 +215,19 @@
     const {workspace, product, materials, documents} = pack;
     const meta = {workspace, product, materials, documents, slot, updated: Date.now()};
     await replaceFiles(slot, pack.files, meta);
-    location.assign(activeReader.href);
+    location.assign(activeReader.href + "#tour");
   }
 
   function showError(error) {
-    if (error.message === "worker") announce("Open this page in a current browser with local storage enabled, then try again.", "Ouvrez cette page dans un navigateur à jour avec le stockage local activé, puis réessayez.");
+    notice.classList.toggle("is-error", error.message !== "cancel");
+    if (error.message === "type") announce("Bad file type. Choose a ZIP file.", "Type de fichier non valide. Choisissez un fichier ZIP.");
+    else if (error.message === "count") announce("Choose one ZIP file at a time.", "Choisissez un seul fichier ZIP à la fois.");
+    else if (error.message === "worker") announce("Open this page in a current browser with local storage enabled, then try again.", "Ouvrez cette page dans un navigateur à jour avec le stockage local activé, puis réessayez.");
     else if (error.message === "size" || error.name === "QuotaExceededError") announce("This workspace exceeds the browser’s storage limit. Open it in the local tracker.", "Cet espace dépasse la capacité de stockage du navigateur. Ouvrez-le dans l’application locale.");
     else if (error.message === "mapping") announce("Use one mapping per line, in the form field = source heading.", "Inscrivez une correspondance par ligne sous la forme champ = en-tête source.");
     else if (error.message === "cancel") announce("Analysis cancelled.", "Analyse annulée.");
     else if (error.message === "runtime") announce("The analysis engine could not start. Reconnect, reload this page and try again.", "Le moteur d’analyse n’a pas démarré. Reconnectez-vous, rechargez la page et réessayez.");
-    else announce("This file could not be opened. Choose a .particulars file produced by the pack builder.", "Impossible d’ouvrir ce fichier. Choisissez un fichier .particulars créé avec l’outil du projet.");
+    else announce("This workspace could not be opened. Check the ZIP and try again.", "Impossible d’ouvrir cet espace. Vérifiez le ZIP, puis réessayez.");
   }
 
   function mappings(id) {
@@ -313,29 +300,75 @@
     } catch (error) { showError(error); }
   });
   cancel.addEventListener("click", () => analysis?.reject(new Error("cancel")));
-  pick.addEventListener("click", () => input.click());
-  input.addEventListener("change", async () => {
-    const file = input.files[0];
-    input.value = "";
-    if (!file || busy) return;
+  async function openFiles(files) {
+    if (busy || !files.length) return;
     setBusy(true);
-    announce("Reading the file on this device…", "Lecture du fichier sur cet appareil…");
+    notice.classList.remove("is-error");
     try {
+      if (files.some(file => !/\.zip$/i.test(file.name))) throw new Error("type");
+      if (files.length !== 1) throw new Error("count");
+      const [file] = files;
+      const header = await file.slice(0, 4).arrayBuffer();
+      // The ZIP local file header or the empty-archive end-of-directory record.
+      if (header.byteLength < 4 || ![0x04034b50, 0x06054b50].includes(new DataView(header).getUint32(0, true))) throw new Error("type");
       if (!window.DOMPurify?.isSupported || !window.indexedDB || !navigator.serviceWorker) throw new Error("worker");
       if (file.size > 256 * MB) throw new Error("size");
-      let pack = /\.zip$/i.test(file.name) ? await analyze(file) : await unpack(file);
-      if (pack instanceof Blob) pack = await unpack(pack);
-      await install(pack);
+      await install(await analyze(file));
     } catch (error) {
       if (error.message === "analysis") {
+        notice.classList.add("is-error");
         const headers = error.headers?.slice(0,12).join(", ");
-        if (error.code === "mapping_required") {
+        if (error.code === "bad_zip") showError(new Error("type"));
+        else if (error.code === "mapping_required") {
           announce("Map the assembly, part number and quantity under Optional import settings, then select the ZIP again." + (headers ? " Detected headings: " + headers : ""),
             "Indiquez l’assemblage, le numéro de pièce et la quantité dans les réglages d’import, puis sélectionnez à nouveau le ZIP." + (headers ? " En-têtes détectés : " + headers : ""));
         } else if (error.code === "runtime_unavailable") showError(new Error("runtime"));
         else announce("Could not analyze this archive. " + error.detail, "Impossible d’analyser cette archive. Vérifiez le ZIP et la nomenclature. " + error.detail);
       } else showError(error);
     } finally { setBusy(false); }
+  }
+  pick.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const files = Array.from(input.files);
+    input.value = "";
+    openFiles(files);
+  });
+
+  // Listen at the window so a file dropped on the illustration or header also opens.
+  const draggingFiles = event => Array.from(event.dataTransfer?.types || []).includes("Files");
+  let dragDepth = 0;
+  function leaveDropTarget() {
+    dragDepth = 0;
+    dropHint.hidden = true;
+  }
+  window.addEventListener("dragenter", event => {
+    if (!draggingFiles(event)) return;
+    event.preventDefault();
+    dragDepth++;
+    if (!busy) dropHint.hidden = false;
+  });
+  window.addEventListener("dragover", event => {
+    if (!draggingFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+  });
+  window.addEventListener("dragleave", event => {
+    if (!draggingFiles(event) || !dragDepth) return;
+    if (--dragDepth === 0) leaveDropTarget();
+  });
+  window.addEventListener("dragend", leaveDropTarget);
+  window.addEventListener("blur", leaveDropTarget);
+  window.addEventListener("drop", event => {
+    leaveDropTarget();
+    if (!draggingFiles(event)) return;
+    event.preventDefault();
+    if (busy) return;
+    document.querySelector("#intro[open]")?.close();
+    const files = Array.from(event.dataTransfer.files);
+    const target = document.getElementById("zip-intake");
+    target.scrollIntoView({block:"nearest"});
+    if (files.length) openFiles(files);
+    else showError(new Error("type"));
   });
   savedList.addEventListener("click", async event => {
     const action = event.target.closest("[data-remove], [data-slot]");
@@ -346,6 +379,10 @@
       if (action.dataset.slot) { await workerReady(); location.assign(action.href); return; }
       if (!confirm(document.documentElement.lang === "fr" ? "Retirer cette copie de ce navigateur ?" : "Remove this workspace from this browser?")) return;
       await replaceFiles(action.dataset.remove, {}, null);
+      try {
+        const prefix = "particulars.flags:" + new URL(action.dataset.remove + "/", reader).pathname + ":";
+        Object.keys(localStorage).filter(key => key.startsWith(prefix)).forEach(key => localStorage.removeItem(key));
+      } catch { /* The workspace can be removed when preferences storage is disabled. */ }
       library = library.filter(meta => meta.slot !== action.dataset.remove);
       showSaved();
     } catch (error) { showError(error); } finally { setBusy(false); }

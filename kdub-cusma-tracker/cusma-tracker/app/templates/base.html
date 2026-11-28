@@ -16,15 +16,18 @@
   {% endif %}
   <script data-workspace-asset src="/static/fr.js" defer></script>
   <script data-workspace-asset src="/static/preferences.js" defer></script>
+  <script data-workspace-asset src="/static/flag-review.js" defer></script>
   <script data-workspace-asset src="/static/sample.js" defer></script>
   <link data-workspace-asset rel="stylesheet" href="/static/style.css">
   <link data-workspace-asset rel="stylesheet" href="/static/evidence-request.css">
   <link data-workspace-asset rel="stylesheet" href="/static/preferences.css">
   <link data-workspace-asset rel="stylesheet" href="/static/evidence-assistant.css">
   <link data-workspace-asset rel="stylesheet" href="/static/country-report.css">
+  <link data-workspace-asset rel="stylesheet" href="/static/review-tools.css">
   <script data-workspace-asset defer src="/static/evidence-request.js"></script>
   <script data-workspace-asset defer src="/static/evidence-assistant-engine.js"></script>
   <script data-workspace-asset defer src="/static/evidence-assistant.js"></script>
+  <script data-workspace-asset defer src="/static/review-tools.js"></script>
   <script data-workspace-asset defer src="/static/navigation.js"></script>
   {% block extra_head %}{% endblock %}
   {% if path == '/' and sample_vault %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
@@ -55,6 +58,7 @@
       <details class="mobile-menu"><summary aria-label="Workspace navigation">{{ icon('menu-2') }}</summary>{{ navigation(path, open_flags) }}</details>
     </header>
     <main id="main" tabindex="-1" class="{{ 'dashboard' if path == '/' else 'record-page' }}">
+      {% if public_demo %}<span hidden data-flag-index="{{ flag_inventory|tojson|forceescape }}"></span>{% endif %}
       {% block content %}{% endblock %}
     </main>
     <footer><span>{{ icon('file-certificate') }} Evidence workspace</span><span>Estimates require human review against current trade rules.</span>

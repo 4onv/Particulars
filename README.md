@@ -7,9 +7,9 @@ supplier evidence, review decision and regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
-Choose **Add workspace** and select a company ZIP from your computer. The browser
+Drop a company ZIP anywhere on the homepage or select **Choose ZIP**. The browser
 indexes the archive and asks which assembly to analyze if it finds several.
-**Get a sample ZIP** downloads Rivage’s fictional records for trying the importer.
+**Download a sample ZIP** gives you Rivage’s fictional records to try the importer.
 Participants can use the original Avonbrook event ZIP in the same file picker.
 The organizer restricts redistribution of event data in the
 [K-Dub Hacks rules](https://kdubhacks.com/rules).
@@ -21,8 +21,10 @@ inspect its materials, read the cited document passage and see what to request.
 Both views count each distinct material in the current BOM once. The RVC worksheet
 uses costs and its own calculation basis.
 
-For a no-file demo, open [Bramhaven’s bracket](https://4onv.github.io/Particulars/workspaces/bramhaven/) or
-[Rivage Cycle Works’ 18 L pannier](https://4onv.github.io/Particulars/workspaces/rivage/).
+For a no-file demo, open [Bramhaven’s bracket](https://4onv.github.io/Particulars/workspaces/bramhaven/#tour) or
+[Rivage Cycle Works’ 18 L pannier](https://4onv.github.io/Particulars/workspaces/rivage/#tour).
+Opening a sample or importing a ZIP starts a short tour through that workspace’s own records.
+Choose **Exit tour** at any point. Use **Workspace tour** on the dashboard to start it again.
 Rivage keeps a French production table under a launch lot and stores supplier letters
 in a separate archive. Open **Documents**, find `tableau-operations.csv`, and select
 **Column mapping** to see how its headings become material records. In Rivage’s
@@ -72,7 +74,13 @@ estimate from **87.51% to 92.25%**.
 
 You can also mark the invoice **Needs supplier confirmation** and record a reviewer note
 on your device. To compare an actual conflict in the sample, open **Review flags** and
-choose **Compare conflicting sources** on the steel finding. Each excerpt opens its source.
+choose **Compare conflicting sources** on the steel finding. Open either citation and use
+**Next** or **Previous** to compare the original passages. **Close** returns you to the
+same review. Select **Back to this flag** to record your decision.
+
+Choose **Confirm issue** when the finding needs follow-up, or **Dismiss flag** if it
+doesn’t apply. A confirmed issue can be marked fixed, and a closed flag can be reopened.
+The public examples and imported workspaces save these decisions in the current browser.
 
 For an offline presentation in a supported browser, open **Export dossier** while connected
 and select **Save demo for offline use**. Wait for the confirmation before disconnecting.
@@ -97,7 +105,7 @@ the intro. Select **Skip intro** or press Escape to go straight to the dashboard
 The language setting changes how you read supplier evidence. Each source keeps
 its original wording for review and dossier citations.
 
-Use **On this device** to reopen a saved company and assembly, or choose **Add workspace**
+Use **On this device** to reopen a saved company and assembly, or select **Choose ZIP**
 again for another. The browser workspace supports document and claim drilldowns, the bilingual assistant,
 and dossier downloads. To edit claims or record an incoming supplier reply, run
 the FastAPI reviewer against the same source database and regenerate the file.

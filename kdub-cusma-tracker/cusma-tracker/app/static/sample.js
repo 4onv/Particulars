@@ -100,7 +100,9 @@
 
     const format = link?.dataset.dossierFormat;
     const review = format === "json" ? currentReview() : null;
-    if (!format || (!native && !review?.reason)) return;
+    const flags = window.ParticularsFlagReview;
+    const reviewedFlags = flags?.hasDecisions();
+    if (!format || (!native && !review?.reason && !reviewedFlags)) return;
     event.preventDefault();
     const status = document.querySelector("[data-download-status]");
     if (status) status.textContent = "Preparing your dossier…";
@@ -108,17 +110,24 @@
       const response = await fetch(link.href);
       if (!response.ok) throw new Error("Dossier unavailable");
       let content = await response.text();
-      if (review) {
-        const dossier = JSON.parse(content);
-        dossier.sample_review = review;
-        content = JSON.stringify(dossier, null, 2);
+      if (review || reviewedFlags) {
+        let dossier;
+        if (format === "json") dossier = JSON.parse(content);
+        else {
+          const json = await fetch(document.querySelector('[data-dossier-format="json"]').href);
+          if (!json.ok) throw new Error("Dossier unavailable");
+          dossier = await json.json();
+        }
+        if (review) dossier.sample_review = review;
+        if (reviewedFlags) flags.applyToDossier(dossier);
+        content = format === "json" ? JSON.stringify(dossier, null, 2) : flags.updateCsv(content, dossier.inputs);
       }
       if (native) native.postMessage(JSON.stringify({type: "share-dossier", format, content}));
       else {
-        const blob = URL.createObjectURL(new Blob([content], {type: "application/json"}));
+        const blob = URL.createObjectURL(new Blob([content], {type: format === "json" ? "application/json" : "text/csv;charset=utf-8"}));
         const download = document.createElement("a");
         download.href = blob;
-        download.download = "particulars-dossier.json";
+        download.download = "particulars-dossier." + format;
         document.body.append(download);
         download.click();
         download.remove();

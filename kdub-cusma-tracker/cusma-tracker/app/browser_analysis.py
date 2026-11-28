@@ -8,7 +8,7 @@ import shutil
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
-from .archive import unpack_vault
+from .archive import SNAPSHOT_ENTRY, unpack_vault
 from .bom_tables import inspect_bom_tables, validate_columns
 from .browser_routes import SnapshotClient
 from .calc import run_calc
@@ -65,10 +65,6 @@ def _prepare(archive, options, progress):
     try:
         scratch = Path(temp.name)
         room = scratch / "import"
-        with ZipFile(archive) as source:
-            entries = source.infolist()
-            if len(entries) > 10_000 or sum(e.file_size for e in entries) > 256 * 1024**2:
-                raise ValueError("This ZIP exceeds the browser limit of 10,000 entries or 256 MiB expanded.")
         progress("unpack", 0, 0)
         unpack_vault(archive, room)
         if not room.is_dir():
@@ -127,6 +123,16 @@ def analyze_archive(archive_path, options=None, progress=None):
     progress = progress or (lambda stage, current, total: None)
     try:
         archive = Path(archive_path)
+        with ZipFile(archive) as source:
+            entries = source.infolist()
+            if len(entries) > 10_000 or sum(e.file_size for e in entries) > 256 * 1024**2:
+                raise ValueError("This ZIP exceeds the browser limit of 10,000 entries or 256 MiB expanded.")
+            if len(entries) == 1 and entries[0].filename == SNAPSHOT_ENTRY:
+                with source.open(entries[0]) as stream:
+                    pack = json.load(stream)
+                if not isinstance(pack, dict) or pack.get("format") != "particulars-workspace" or pack.get("version") != 1:
+                    raise ValueError("The prepared workspace has an unsupported format.")
+                return {"type": "done", "pack": pack}
         temp, cfg, root = _prepare(archive, options, progress)
         profile = _profile(root, options)
         cfg.workspace_name = profile["name"] or str(options.get("archive_name") or archive.stem)[:300]
@@ -162,5 +168,7 @@ def analyze_archive(archive_path, options=None, progress=None):
                      for f in rendered.rglob("*") if f.is_file()}
         return {"type": "done", "pack": {"format": "particulars-workspace", "version": 1, "workspace": cfg.workspace_name,
                                          "product": selected, "materials": materials, "documents": documents, "files": files}}
-    except (BadZipFile, ValueError, OSError) as error:
+    except BadZipFile as error:
+        return {"type": "error", "code": "bad_zip", "message": str(error)}
+    except (ValueError, OSError) as error:
         return {"type": "error", "code": "invalid_archive", "message": str(error)}

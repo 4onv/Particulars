@@ -1,0 +1,15 @@
+<figure class="entry-study bracket-study" data-bracket-viewer>
+  <img class="bracket-poster" src="static/images/bracket-study.webp" width="560" height="420"
+       alt="Bent metal bracket with three mounting holes and a vertical slot"
+       data-fr-alt="Équerre en métal avec trois trous de fixation et une fente verticale" draggable="false">
+  <canvas class="bracket-stage" aria-hidden="true" hidden></canvas>
+  <figcaption>
+    <span class="bracket-name" data-fr="Équerre de fixation">Mounting bracket</span>
+    <span class="bracket-hint" data-fr="Faire glisser pour pivoter" hidden>Drag to rotate</span>
+    <div class="bracket-controls" role="group" aria-label="Rotate mounting bracket" data-fr-aria-label="Faire pivoter l’équerre" hidden>
+      <button type="button" data-turn="-1" aria-label="Turn bracket left" data-fr-aria-label="Tourner l’équerre à gauche">‹</button>
+      <button type="button" data-turn="1" aria-label="Turn bracket right" data-fr-aria-label="Tourner l’équerre à droite">›</button>
+    </div>
+  </figcaption>
+</figure>
+<script defer src="{{ asset('bracket-viewer.js') }}"></script>

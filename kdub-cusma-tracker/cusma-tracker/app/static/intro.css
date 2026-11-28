@@ -1,6 +1,7 @@
 /* A strip of white light opens across the silver body before the copy enters. */
 html.intro-pending, html.intro-pending body { background: #000 }
-.intro-pending .shell { visibility: hidden }
+.intro-pending :is(.shell, .entry-header, .entry-main) { visibility: hidden }
+:is(.intro-pending, .intro-active) .topbar .display-preferences { visibility: hidden }
 html.intro-active { overflow: hidden }
 .intro {
   --settle: cubic-bezier(.16,.82,.23,1);
@@ -58,15 +59,10 @@ html.intro-active { overflow: hidden }
   border-radius: 30px; min-height: 42px; padding: 9px 16px; font-size: 13px; animation: control-in .3s ease 1.55s both;
 }
 .skip-intro:focus-visible { animation: none }
-.intro > .display-preferences {
-  position: absolute; right: clamp(16px, 3vw, 50px); top: max(16px, env(safe-area-inset-top));
-  animation: control-in .3s ease 1.55s both;
-}
-.intro > .display-preferences:focus-within { animation: none }
 .intro.is-leaving::before { animation: backdrop-out var(--handoff) ease-in-out both }
 .intro.is-leaving .intro-light { animation: studio-out .30s ease-in-out both }
 .intro.is-leaving .phone-stage { animation: handset-out .29s ease-in-out both }
-.intro.is-leaving :is(.intro-copy, .skip-intro, .display-preferences) { animation: studio-out .24s ease-in both }
+.intro.is-leaving :is(.intro-copy, .skip-intro) { animation: studio-out .24s ease-in both }
 .intro.is-leaving .intro-name { animation: none }
 .intro.is-leaving .intro-name:not(.moving-brand) { animation: studio-out .35s ease both }
 .brand-in-flight :is(.brand,.mobile-brand) .wordmark { visibility: hidden }

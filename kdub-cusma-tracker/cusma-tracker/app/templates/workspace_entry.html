@@ -20,7 +20,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 {% set opening %}{% include 'intro.html' %}{% endset %}{{ opening|replace('/static/', 'static/')|safe }}
 <header class="topbar entry-header">
-  <a class="brand" href="./" aria-label="Particulars">{{ wordmark() }}</a>
+  <a class="brand" href="./" aria-label="Particulars"><img class="entry-brand-mark" src="static/mark.svg" alt="" width="30" height="30">{{ wordmark() }}</a>
   {% include 'display_preferences.html' %}
 </header>
 <main id="main" tabindex="-1" class="entry-main">
@@ -28,28 +28,32 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#181815">
     <script src="{{ asset('preference-bootstrap.js') }}"></script>
     <link rel="icon" href="static/mark.svg">
-    {% for sheet in ['style.css','evidence-request.css','preferences.css','evidence-assistant.css','country-report.css'] %}<link data-workspace-asset rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
-    {% for script in ['fr.js','preferences.js','sample.js','evidence-request.js','evidence-assistant-engine.js','evidence-assistant.js','navigation.js','workspace.js'] %}<script data-workspace-asset defer src="{{ asset(script) }}"></script>{% endfor %}
+    {% for sheet in ['style.css','evidence-request.css','preferences.css','evidence-assistant.css','country-report.css','review-tools.css'] %}<link data-workspace-asset rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
+    {% for script in ['fr.js','preferences.js','flag-review.js','sample.js','evidence-request.js','evidence-assistant-engine.js','evidence-assistant.js','review-tools.js','navigation.js','workspace.js'] %}<script data-workspace-asset defer src="{{ asset(script) }}"></script>{% endfor %}
   </template>
   <section class="entry-hero" aria-labelledby="entry-title">
     <div class="entry-copy">
       <p class="entry-caption" data-fr="Espaces d’entreprise">Company workspaces</p>
       <h1 id="entry-title" data-fr="Suivre l’origine des pièces">Trace your parts</h1>
       <p class="entry-lead" data-fr="D’où vient chaque pièce, et quel document le prouve ?">Where does each part come from, and which document proves it?</p>
-      <p class="entry-detail" data-fr="Ajoutez le ZIP d’Avonbrook ou celui de votre entreprise. Particulars y recherche la nomenclature, les factures et les déclarations, puis relie chaque matière à ses justificatifs.">Choose Avonbrook’s ZIP or your own company’s files. Particulars reads the bill of materials, invoices and declarations and links each material to its evidence.</p>
-      <div class="entry-actions js-only">
-        <button class="button primary" id="pick-pack" type="button" data-fr="Ajouter un espace">Add workspace</button>
-        <a class="button" download href="examples/rivage.zip" data-fr="Télécharger un ZIP fictif">Get a sample ZIP</a>
-        <input type="file" hidden id="pack-file" accept=".zip,.particulars">
+      <p class="entry-detail" data-fr="Regroupez votre nomenclature et vos documents fournisseurs dans un ZIP. Particulars relie chaque pièce aux factures et déclarations qui en indiquent l’origine.">Put your bill of materials and supplier records in one ZIP. Particulars links each part to the invoices and declarations that identify its origin.</p>
+      <div class="entry-intake js-only" id="zip-intake">
+        <div class="entry-dropzone" role="group" aria-labelledby="drop-title">
+          <svg class="upload-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <div><strong id="drop-title" data-fr="Déposez votre ZIP ici">Drop your ZIP here</strong>
+            <span data-fr="L’analyse se fait sur cet appareil.">Analysis runs on this device.</span></div>
+          <button class="button primary" id="pick-pack" type="button" aria-describedby="drop-title" data-fr="Choisir un ZIP">Choose ZIP</button>
+          <input type="file" hidden id="pack-file" accept=".zip">
+        </div>
+        <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
       </div>
       <div class="entry-selection" id="choose-product" hidden>
         <label for="product-select" data-fr="Choisissez l’assemblage à analyser">Choose the assembly to analyze</label>
         <select id="product-select"></select>
         <button class="button primary" id="analyze-product" type="button" data-fr="Analyser cet assemblage">Analyze assembly</button>
       </div>
-      <p id="pack-status" role="status" aria-live="polite" class="entry-status"></p>
+      <p id="pack-status" role="status" aria-live="polite" aria-atomic="true" class="entry-status"></p>
       <button class="entry-forget" id="cancel-analysis" hidden type="button" data-fr="Annuler l’analyse">Cancel analysis</button>
-      <p class="entry-detail file-note" data-fr="Les fichiers sont analysés et enregistrés dans ce navigateur. Les formats ZIP et .particulars sont acceptés.">Files are analyzed and saved in this browser. Choose a ZIP or a prepared .particulars file.</p>
       <noscript><p data-fr="Activez JavaScript pour ouvrir un fichier local ou choisissez un exemple public ci-dessous.">Enable JavaScript to open a local file, or choose a public example below.</p></noscript>
       <details class="entry-help"><summary data-fr="Que doit contenir mon ZIP ?">What belongs in the ZIP?</summary>
         <p data-fr="Ajoutez la nomenclature avec les identifiants de pièces et les quantités, puis les factures ou certificats fournisseurs. Vous pouvez garder votre structure de dossiers.">Include the bill of materials with part IDs and quantities, plus any supplier invoices or certificates. Keep your existing folder structure.</p>
@@ -70,10 +74,7 @@
         <p data-fr="Inscrivez une correspondance par ligne. Utilisez des correspondances vérifiées dans vos fichiers.">Enter one mapping per line. Use mappings you can verify in the company files.</p>
       </details>
     </div>
-    <figure class="entry-study">
-      <img src="static/images/bracket-study.webp" alt="" width="560" height="420">
-      <figcaption><span data-fr="Étude d’assemblage">Assembly study</span><span data-fr="Illustration">Illustration</span></figcaption>
-    </figure>
+    {% include 'bracket_viewer.html' %}
   </section>
   <section id="saved-area" hidden class="entry-samples" aria-labelledby="saved-title">
     <div class="entry-sample-intro"><h2 id="saved-title" data-fr="Sur cet appareil">On this device</h2>
@@ -85,10 +86,11 @@
       <p data-fr="Essayez le parcours avec des données fictives, sans fichier à importer.">Try the workflow with fictional records. No file needed.</p></div>
     <div class="entry-sample-list">
       {% for item in workspaces if item.key in ['bramhaven','rivage'] %}
-      <a href="workspaces/{{ item.key }}/"><span><strong data-verbatim>{{ item.name }}</strong><small data-fr="{{ item.subtitle_fr }}">{{ item.subtitle }}</small></span><span aria-hidden="true">↗</span></a>
+      <a href="workspaces/{{ item.key }}/#tour"><span><strong data-verbatim>{{ item.name }}</strong><small data-fr="{{ item.subtitle_fr }}">{{ item.subtitle }}</small></span><span aria-hidden="true">↗</span></a>
       {% endfor %}
     </div>
   </section>
 </main>
+<div class="entry-drop-hint" hidden aria-hidden="true"><span data-fr="Relâchez pour ouvrir votre ZIP">Release to open your ZIP</span></div>
 </body>
 </html>

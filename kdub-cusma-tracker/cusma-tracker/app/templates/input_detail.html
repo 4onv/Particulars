@@ -2,6 +2,7 @@
 {% from 'ui.html' import icon, badge, quantity, classification_rows, review_actions %}
 {% from 'request_link.html' import request_link %}
 {% from 'reading.html' import guide, label_attrs with context %}
+{% from 'flag_state.html' import flag_badge %}
 {% from 'evidence_assistant.html' import assistant with context %}
 {% block content %}
 <a class="back-link" href="/#materials">{{ icon('arrow-left') }} Material inputs</a>
@@ -54,7 +55,7 @@
   {{ classification_rows(hs, public_demo, label_attrs) }}
 </section>
 <section class="panel"><h2>Linked flags</h2>
-  {% for f in flags %}<a class="compact-row" href="/flags?status=all#flag-{{ f.id }}"><span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small>{{ f.message }}</small></span>{{ badge(f.status) }}{{ icon('chevron-right') }}</a>
+  {% for f in flags %}<a class="compact-row" href="/flags?status=all#flag-{{ f.id }}"><span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small>{{ f.message }}</small></span>{{ flag_badge(f.id, f.status) }}{{ icon('chevron-right') }}</a>
   {% else %}<p class="empty">No flags recorded for this input.</p>{% endfor %}
 </section>
 {% endblock %}

@@ -1,2 +1,3 @@
 # Browser workspaces can contain original company documents.
 *.particulars
+*-reviewed.zip

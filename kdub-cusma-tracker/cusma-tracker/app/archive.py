@@ -4,6 +4,9 @@ import shutil
 from zipfile import ZipFile
 
 
+SNAPSHOT_ENTRY = "particulars-workspace.json"
+
+
 def unpack_vault(archive: Path, vault: Path):
     """Only write regular files beneath this temporary vault, on Windows or POSIX."""
     with ZipFile(archive) as room:

@@ -129,6 +129,22 @@ def test_citations_belong_to_the_source_page(env, client):
     assert mark not in client.get(f"/doc/{other_doc}?claim={claim['id']}").text
 
 
+def test_flag_review_is_reversible_and_does_not_assign_origin(env, client):
+    conn, _ = env
+    flag = conn.execute("SELECT id FROM flags WHERE kind='CONFLICT_ORIGIN'").fetchone()[0]
+    for action, status in [("confirm", "confirmed"), ("resolve", "resolved"), ("reopen", "open"),
+                           ("dismiss", "dismissed"), ("reopen", "open")]:
+        location = f"/flags?status={status}#flag-{flag}"
+        assert client.post(f"/flag/{flag}/{action}").headers["location"] == location
+        assert f'id="flag-{flag}"' in client.get(location).text
+        assert client.post("/pipeline/rebuild").status_code == 303
+        dossier = client.get("/export/latest/json").json()
+        finding = next(f for f in dossier["flags"] if f["id"] == flag)
+        material = next(i for i in dossier["inputs"] if i["component"] == finding["subject_ref"])
+        assert finding["status"] == status and material["origin_status"] == "conflict"
+        assert dossier["rvc_snapshot"]["open_flags"] == sum(f["status"] == "open" for f in dossier["flags"])
+
+
 def test_failed_recalculation_rolls_back_the_decision(env, client, monkeypatch):
     conn, _ = env
     claim = boltamer_claim(conn)

@@ -23,9 +23,9 @@ floor from **87.51% to 92.25%** at the assumed 1.00 CAD per USD. The worksheet, 
 and JSON dossier update with the decision. Use **Undo decision** to return the claim
 to proposed.
 
-The opening animation plays on the first overview visit in a browser tab. **Skip intro**
-and Escape open the dashboard immediately. **Replay intro** starts it again. The web
-workspace adapts to a phone and respects the system's reduced-motion preference.
+The opening animation plays when you open or refresh the homepage. Following links
+within the workspace goes directly to the content. **Skip intro** and Escape open the
+dashboard immediately. With reduced motion enabled, the dashboard opens directly.
 The bracket image is an illustration. The evidence viewer shows the stored source text.
 
 ### Public sample on GitHub Pages

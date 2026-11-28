@@ -1,13 +1,16 @@
 @font-face {
-  font-family: "Instrument Sans"; font-weight: 400 700; font-style: normal;
-  src: url("vendor/instrument-sans-latin.woff2") format("woff2"); font-display: swap;
+  font-family: "Particulars Display";
+  src: url("vendor/inter-display-latin.woff2") format("woff2");
+  font-style: normal; font-weight: 100 900; font-display: swap;
 }
 :root {
   --ink: #20211d; --muted: #63655d; --paper: #f5f5ef; --panel: #fff;
   --line: #dedfd5; --black: #191a16; --gold: #f3c750; --brass: #80601a;
   --tint: #fbf1ce; --radius: 16px; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --verified: #55431e; --declared: #e4ae32; --conflict: #9c7643; --unknown: #d9dad1;
-  color-scheme: light; font-family: "Instrument Sans", "Segoe UI", sans-serif;
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Particulars Display", "Helvetica Neue", sans-serif;
+  font-optical-sizing: auto; -webkit-font-smoothing: antialiased;
   font-size: 15px; line-height: 1.45; color: var(--ink); background: var(--paper);
   font-variant-numeric: tabular-nums;
 }
@@ -18,8 +21,8 @@ button, input, select { font: inherit; color: inherit }
 a { color: inherit; text-decoration: none }
 :focus-visible { outline: 3px solid #99700b; outline-offset: 3px }
 h1, h2, h3, p, dl, dd { margin: 0 }
-h1 { font-size: clamp(32px, 3.25vw, 50px); line-height: 1.04; font-weight: 600; letter-spacing: -.058em }
-h2 { font-size: clamp(19px, 1.6vw, 25px); font-weight: 600; letter-spacing: -.042em; line-height: 1.18 }
+h1 { font-size: clamp(32px, 3.25vw, 50px); line-height: 1.04; font-weight: 600; letter-spacing: -.043em }
+h2 { font-size: clamp(19px, 1.6vw, 25px); font-weight: 600; letter-spacing: -.029em; line-height: 1.18 }
 h3 { font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em }
 .icon { width: 1.2em; height: 1.2em; flex: 0 0 auto; display: inline-block; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
 [hidden] { display: none !important }
@@ -32,7 +35,7 @@ h3 { font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -.02e
 .brand, .mobile-brand { display: inline-flex; align-items: center; gap: 9px; line-height: 1; width: fit-content }
 .brand { margin: 0 7px 52px }
 .brand > .icon { color: var(--gold); font-size: 25px; stroke-width: 2.2 }
-.wordmark { font-size: 25px; font-weight: 700; letter-spacing: -.07em; white-space: nowrap }
+.wordmark { font-size: 25px; font-weight: 650; letter-spacing: -.043em; white-space: nowrap }
 .wordmark > span { color: var(--gold) }
 .nav-caption { color: #a3a397; font-size: 12px; font-weight: 500; margin: 0 12px 10px }
 .nav-link { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 11px; border-radius: 8px; color: #cccdc3; font-size: 14px; font-weight: 500 }
@@ -159,6 +162,7 @@ summary { list-style: none }summary::-webkit-details-marker { display: none }
 .rebuild { margin-top: 15px }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-block: 14px; color: var(--muted); font-size: 11px }
 footer > span:first-child { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0 }
+footer a { text-decoration: underline; text-underline-offset: 2px }
 
 /* Record pages share the dashboard's navigation, disclosure rows and review states. */
 .record-page { max-width: 1450px }

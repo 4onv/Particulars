@@ -9,7 +9,12 @@ line on a supplier invoice, record an origin decision and export the updated evi
 Approve or reject it to see the dashboard, worksheet and downloads reflect that choice.
 Anyone can explore the fictional vault independently.
 
-![The Particulars opening sequence with the live product on a rotating phone](docs/particulars-intro.gif)
+![Particulars opening with the BRK-2200 dashboard on a silver iPhone 17 Pro Max](docs/particulars-intro.jpg)
+
+The opening uses an [iPhone 17 Pro Max model by MajdyModels](https://sketchfab.com/3d-models/iphone-17-pro-max-87fc1df741384124a8ce0226d2b2058d),
+adapted with a silver finish and the sample dashboard. A rendered turntable plays one rotation.
+[Download the adapted 3D model](https://4onv.github.io/Particulars/static/images/iphone-17-pro-max.glb) ·
+[Model credit and CC BY 4.0 license](kdub-cusma-tracker/cusma-tracker/app/static/images/iphone-17-pro-max-CREDITS.txt).
 
 ## Run the workspace
 
@@ -23,7 +28,8 @@ python -m app serve
 ```
 
 Open [the local dashboard](http://127.0.0.1:8000). The default configuration uses the
-included synthetic vault and runs offline. **Replay intro** shows the opening again.
+included synthetic vault and runs offline. Opening or refreshing the homepage starts
+the intro. Select **Skip intro** or press Escape to go straight to the dashboard.
 
 ![The origin dashboard showing the bracket, scenario estimates and material evidence](docs/particulars-dashboard.jpg)
 

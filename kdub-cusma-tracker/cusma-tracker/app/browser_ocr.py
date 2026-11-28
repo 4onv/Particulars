@@ -18,7 +18,8 @@ def plan(conn):
     tasks = []
     total = 0
     for row in conn.execute("SELECT id, kind, path, size_bytes, meta_json FROM docs"
-                            " WHERE duplicate_of IS NULL AND kind IN ('img','pdf') ORDER BY id"):
+                            " WHERE duplicate_of IS NULL AND kind IN ('img','pdf')"
+                            " ORDER BY CASE kind WHEN 'pdf' THEN 0 ELSE 1 END, id"):
         meta = json.loads(row["meta_json"] or "{}")
         if meta.get("sensitive"):
             continue
@@ -116,14 +117,14 @@ def save(db_path, results):
     with closing(connect(db_path)) as conn:
         eligible = plan(conn)
         allowed = {(task["id"], task["page"]) for task in eligible["tasks"]}
-        counts = {"total": eligible["total"], "read": 0, "blank": 0, "failed": 0, "skipped": 0}
+        counts = {"total": eligible["total"], "read": 0, "blank": 0, "failed": 0, "timed_out": 0, "skipped": 0}
         for result in results:
             doc_id, page = result["id"], result["page"]
             if (doc_id, page) not in allowed:
                 continue
             allowed.remove((doc_id, page))
             state = result["state"]
-            if state not in ("read", "blank", "failed", "skipped"):
+            if state not in ("read", "blank", "failed", "timed_out", "skipped"):
                 continue
             if state == "read":
                 row = conn.execute("SELECT meta_json FROM docs WHERE id=?", (doc_id,)).fetchone()
@@ -141,7 +142,7 @@ def save(db_path, results):
                     conn.execute("UPDATE docs SET meta_json=?, pages=?, language=? WHERE id=?",
                                  (json.dumps(meta, ensure_ascii=False), len(pages), detect_language("\n".join(pages)), doc_id))
             counts[state] += 1
-        counts["skipped"] += counts["total"] - sum(counts[s] for s in ("read", "blank", "failed", "skipped"))
+        counts["skipped"] = counts["total"] - sum(counts[s] for s in ("read", "blank", "failed", "timed_out"))
         kv_set(conn, "browser_ocr_report", json.dumps(counts), commit=False)
         conn.commit()
         return counts

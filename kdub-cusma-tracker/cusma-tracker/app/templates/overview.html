@@ -48,10 +48,11 @@
 {% if scan_report %}
 <section class="panel scan-report"><h2 data-fr="Lecture des pages numérisées">Scanned page coverage</h2>
   <p data-fr="Texte reconnu sur {{ scan_report.read }} des {{ scan_report.total }} pages candidates. Consultez le document original avant de vous fier à une transcription.">Text was recognized on {{ scan_report.read }} of {{ scan_report.total }} candidate pages. Check the original document before relying on a transcription.</p>
-  {% if scan_report.blank or scan_report.skipped or scan_report.failed %}<dl class="facts">
+  {% if scan_report.blank or scan_report.skipped or scan_report.failed or scan_report.timed_out %}<dl class="facts">
     <div><dt data-fr="Aucun texte détecté">No text detected</dt><dd>{{ scan_report.blank }}</dd></div>
     <div><dt data-fr="Pages ignorées">Skipped pages</dt><dd>{{ scan_report.skipped }}</dd></div>
     <div><dt data-fr="Échecs de lecture">Read failures</dt><dd>{{ scan_report.failed }}</dd></div>
+    {% if scan_report.timed_out %}<div><dt data-fr="Limite de temps atteinte">Timed out</dt><dd>{{ scan_report.timed_out }}</dd></div>{% endif %}
   </dl>{% endif %}</section>
 {% endif %}
 {% include 'country_report.html' %}

@@ -65,7 +65,9 @@ worker reads CSV/TSV, XLSX, DOCX, emails, text and PDF text layers. Before choos
 a source ZIP, enable **Read scanned documents with OCR** to have the browser
 recognize English and French text on JPEGs, PNGs and PDF pages containing one
 visible, uncropped JPEG scan. Cropped images, overlays and other PDF image formats
-remain available for manual review. Each import attempts up to 64 candidate pages.
+remain available for manual review. Each import attempts up to 64 candidate pages
+within a five-minute recognition budget, starting with scanned PDFs. The report
+identifies timeouts and pages that still need review.
 The recognition engine and language data download on demand. Document processing
 runs on the device. The dashboard reports scan coverage. Files that still
 need a readable copy remain visible in the review queue.

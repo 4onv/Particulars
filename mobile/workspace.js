@@ -26,7 +26,7 @@ export function inWorkspace(address, workspace) {
 export function workspaceMessage(raw) {
   try {
     const msg = JSON.parse(raw);
-    if (msg?.type === "preferences" && ["en", "fr"].includes(msg.language) &&
+    if (msg?.type === "preferences" && ["en", "fr", "es"].includes(msg.language) &&
         ["light", "dark"].includes(msg.theme)) {
       return { type: "preferences", language: msg.language, theme: msg.theme };
     }

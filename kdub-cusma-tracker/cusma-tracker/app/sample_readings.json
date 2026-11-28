@@ -1,176 +1,234 @@
 {
   "067acf982b9b1a9ea19196ee8bb982beb4801492cf81b55da81a589a9ced2528": {
-    "fr": "Date : 2026-02-26"
+    "fr": "Date : 2026-02-26",
+    "es": "Fecha: 2026-02-26\n"
   },
   "0f87cdf79f8c77d0522492f26f18530454ad220ef16e18e989e76371360907a9": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nBRAMHAVEN PRECISION (EXAMPLE) INC. - PROFIL DE L’ENTREPRISE 2026\n=========================================================\n\nPrésentation : Bramhaven Precision (Example) Inc. compte 40 personnes. Notre atelier\nd’usinage de précision et de fabrication de Brantford, en Ontario, dessert les secteurs\nde l’équipement et de l’automobile en Amérique du Nord et en Europe.\n\nSavoir-faire : usinage CNC, découpe au laser, pliage sur presse, soudage MIG/TIG,\nsoudage d’assemblages en acier et en aluminium, thermolaquage sous-traité,\nassemblage et aide à la conception.\n\nPOURQUOI CHOISIR BRAMHAVEN ?\n\n* Fabrication 100 % canadienne. Pour chaque support Bramhaven, l’acier, l’aluminium,\n  la quincaillerie et le revêtement proviennent de matériaux canadiens transformés\n  dans notre usine de Brantford.\n* Système de gestion de la qualité certifié ISO 9001:2015.\n* Chaîne d’approvisionnement nationale entièrement documentée.\n* Tous les matériaux sont achetés auprès de fournisseurs canadiens.\n\nNos gammes de produits comprennent le support de fixation de montant BRK-2200.\nCoordonnées : sales@bramhaven.example | 519-555-0100\n\n---\nDONNÉES FICTIVES – entreprise inventée pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nBRAMHAVEN PRECISION (EXAMPLE) INC. - PROFIL DE L’ENTREPRISE 2026\n=========================================================\n\nPrésentation : Bramhaven Precision (Example) Inc. compte 40 personnes. Notre atelier\nd’usinage de précision et de fabrication de Brantford, en Ontario, dessert les secteurs\nde l’équipement et de l’automobile en Amérique du Nord et en Europe.\n\nSavoir-faire : usinage CNC, découpe au laser, pliage sur presse, soudage MIG/TIG,\nsoudage d’assemblages en acier et en aluminium, thermolaquage sous-traité,\nassemblage et aide à la conception.\n\nPOURQUOI CHOISIR BRAMHAVEN ?\n\n* Fabrication 100 % canadienne. Pour chaque support Bramhaven, l’acier, l’aluminium,\n  la quincaillerie et le revêtement proviennent de matériaux canadiens transformés\n  dans notre usine de Brantford.\n* Système de gestion de la qualité certifié ISO 9001:2015.\n* Chaîne d’approvisionnement nationale entièrement documentée.\n* Tous les matériaux sont achetés auprès de fournisseurs canadiens.\n\nNos gammes de produits comprennent le support de fixation de montant BRK-2200.\nCoordonnées : sales@bramhaven.example | 519-555-0100\n\n---\nDONNÉES FICTIVES – entreprise inventée pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nBRAMHAVEN PRECISION (EXAMPLE) INC. - PERFIL DE LA EMPRESA 2026\n=========================================================\n\nBramhaven Precision (Example) Inc. tiene 40 empleados. Desde nuestro taller de maquinado de precisión y fabricación en Brantford, Ontario, atendemos a fabricantes de equipos y empresas automotrices de América del Norte y Europa.\n\nCapacidades: maquinado CNC, corte láser, doblado en prensa, soldadura MIG/TIG, ensambles soldados de acero y aluminio, recubrimiento en polvo subcontratado, ensamble y apoyo en el diseño.\n\n¿POR QUÉ ELEGIR BRAMHAVEN?\n\n* Fabricación 100 % canadiense. Cada soporte Bramhaven, incluidos el acero, el aluminio, los herrajes y el acabado, está hecho con materiales canadienses en nuestra planta de Brantford.\n* Sistema de gestión de calidad certificado según ISO 9001:2015.\n* Cadena de suministro nacional completamente documentada.\n* Todos los materiales se compran a proveedores canadienses.\n\nNuestra línea de productos incluye el soporte de montaje para montante BRK-2200.\nContacto: sales@bramhaven.example | 519-555-0100\n\n---\nDATOS FICTICIOS: empresa inventada para probar el procesamiento de datos.\n\n"
   },
   "13681d7aa6d643782a61a7b87eb083bd9820de3954d70d93b3dad4fba0502cfb": {
-    "en": "Raw material: aluminum melted and poured in Shawinigan (Québec)"
+    "en": "Raw material: aluminum melted and poured in Shawinigan (Québec)",
+    "es": "Materia prima: aluminio fundido y colado en Shawinigan (Québec)\n"
   },
   "1a029369d9102df5c2937e0003c9bbc27aab2c69cfa94cf03fb59525c4e64fe4": {
-    "fr": "Date : 2026-03-21"
+    "fr": "Date : 2026-03-21",
+    "es": "Fecha: 2026-03-21\n"
   },
   "1fa97b088cd752a763a58860f49e2b4dbb98777ba424c5f2de565d017dd20d55": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nNº de facture : NL-26-1107                        Date : 2026-02-26\nFacturer à : Bramhaven Precision (Example) Inc., Brantford, Ontario\nVotre bon de commande : PO-26-0211\n\nQté        Description                              Prix unitaire      Montant\n40 SH      Tôle laminée à chaud 4.76mm 44W              $128.40         $5,136.00\nSpécification du matériau : CSA G40.21-44W\nNº de coulée : 552301 (rapport d’essai de l’usine en pièce jointe)\n\nPays d’origine : Canada\nLaminé et transformé à notre usine de Hamilton.\n\nConditions : net 30. Devise : CAD. Total : $5,136.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nNº de facture : NL-26-1107                        Date : 2026-02-26\nFacturer à : Bramhaven Precision (Example) Inc., Brantford, Ontario\nVotre bon de commande : PO-26-0211\n\nQté        Description                              Prix unitaire      Montant\n40 SH      Tôle laminée à chaud 4.76mm 44W              $128.40         $5,136.00\nSpécification du matériau : CSA G40.21-44W\nNº de coulée : 552301 (rapport d’essai de l’usine en pièce jointe)\n\nPays d’origine : Canada\nLaminé et transformé à notre usine de Hamilton.\n\nConditions : net 30. Devise : CAD. Total : $5,136.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nFactura n.º NL-26-1107                         Fecha: 2026-02-26\nFacturar a: Bramhaven Precision (Example) Inc., Brantford, Ontario\nSu orden de compra: PO-26-0211\n\nCant.      Descripción                             Precio unitario    Importe\n40 SH      Lámina laminada en caliente 4.76mm 44W       $128.40        $5,136.00\nEspecificación del material: CSA G40.21-44W\nN.º de colada: 552301 (se adjunta el informe de ensayo de la acería)\n\nPaís de origen: Canadá\nLaminado y procesado en nuestra planta de Hamilton.\n\nCondiciones: neto a 30 días. Moneda: CAD. Total: $5,136.00\n---\nDATOS FICTICIOS: factura creada para probar el procesamiento de datos.\n\n"
   },
   "20cbfaf3baf785c9d563ae6ee3ccadd002ca0f54df0044dfe53fe0810822632d": {
-    "en": "Origin: aluminum melted and poured in Shawinigan (Québec), Canada"
+    "en": "Origin: aluminum melted and poured in Shawinigan (Québec), Canada",
+    "es": "Origen: aluminio fundido y colado en Shawinigan (Québec), Canadá\n"
   },
   "24159ae91ad3deccc3fb34445b4fcd4ce930e8ec8ef792cd8da5574a434d2596": {
-    "fr": "Nº de facture : NL-25-0416"
+    "fr": "Nº de facture : NL-25-0416",
+    "es": "Factura n.º NL-25-0416\n"
   },
   "3306b0f758e5208bcf93fddc647617f50aa8be852f540bf04c212ae289bfad75": {
-    "fr": "* Système de gestion de la qualité certifié ISO 9001:2015."
+    "fr": "* Système de gestion de la qualité certifié ISO 9001:2015.",
+    "es": "* Sistema de gestión de calidad certificado según ISO 9001:2015.\n"
   },
   "34ca1cc4fad433344efdf61c589769bf6ac09817f1b361ef64c5a81989e0ea28": {
-    "fr": "Devise : CAD"
+    "fr": "Devise : CAD",
+    "es": "Moneda: CAD\n"
   },
   "3629653db47ac9d3e2ff52c4a8796fbee7ffc5ccfbd2ef0296963e7bf5d9ddd2": {
-    "en": "Country of origin: Canada"
+    "en": "Country of origin: Canada",
+    "es": "País de origen: Canadá\n"
   },
   "388fbd9307156fec44f72d4764150816240edf10435ee4ad017116faeda50e2e": {
-    "en": "Invoice No. MV-26-0231"
+    "en": "Invoice No. MV-26-0231",
+    "es": "Factura n.º MV-26-0231\n"
   },
   "3dac9a363b238f69cf0e6657c02bba84eb014e32da1e9a6112b512dbbc80b391": {
-    "fr": "Date : 2025-01-22"
+    "fr": "Date : 2025-01-22",
+    "es": "Fecha: 2025-01-22\n"
   },
   "48db4fa6c0d739f8922fa5418b1483d009275c625997c5e6a5195224d42f6efb": {
-    "fr": "date : 2022-08-10"
+    "fr": "date : 2022-08-10",
+    "es": "fecha: 2022-08-10\n"
   },
   "5100e76167f2afe33eb56da5884214bea70177052bb5556b19ad79f0317e4012": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nRAPPORT D’ESSAI EN USINE – EN 10204 TYPE 3.1\nNorthline Steel Service (Example) Inc., Hamilton, Ontario\n\nNº de rapport : NL-MTR-26-0093          Date : 2026-02-26          Nº de coulée : 552301\nRéférence de la facture : NL-26-1107\nProduit : tôle d’acier laminée à chaud 4.76 mm, CSA G40.21-44W\nComposition chimique : C 0.18%  Mn 1.10%  P 0.012%  S 0.006%\nCaractéristiques mécaniques : limite d’élasticité 315 MPa. Résistance à la traction : 465 MPa.\n\nORIGINE DE L’ACIER :\nFondu et coulé à : Gary, Indiana, USA\nLaminé à chaud à : Hamilton, Ontario, Canada\nPays d’origine (selon le certificat d’usine) : USA\n\n---\nDONNÉES FICTIVES – rapport d’essai en usine créé pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nRAPPORT D’ESSAI EN USINE – EN 10204 TYPE 3.1\nNorthline Steel Service (Example) Inc., Hamilton, Ontario\n\nNº de rapport : NL-MTR-26-0093          Date : 2026-02-26          Nº de coulée : 552301\nRéférence de la facture : NL-26-1107\nProduit : tôle d’acier laminée à chaud 4.76 mm, CSA G40.21-44W\nComposition chimique : C 0.18%  Mn 1.10%  P 0.012%  S 0.006%\nCaractéristiques mécaniques : limite d’élasticité 315 MPa. Résistance à la traction : 465 MPa.\n\nORIGINE DE L’ACIER :\nFondu et coulé à : Gary, Indiana, USA\nLaminé à chaud à : Hamilton, Ontario, Canada\nPays d’origine (selon le certificat d’usine) : USA\n\n---\nDONNÉES FICTIVES – rapport d’essai en usine créé pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nINFORME DE ENSAYO DE LA ACERÍA – EN 10204 TIPO 3.1\nNorthline Steel Service (Example) Inc., Hamilton, Ontario\n\nInforme n.º NL-MTR-26-0093           Fecha: 2026-02-26           N.º de colada: 552301\nReferencia de factura: NL-26-1107\nProducto: lámina de acero laminada en caliente de 4.76 mm, CSA G40.21-44W\nComposición química: C 0.18%  Mn 1.10%  P 0.012%  S 0.006%\nPropiedades mecánicas: límite de fluencia 315 MPa. Resistencia a la tracción: 465 MPa.\n\nORIGEN DEL ACERO:\nFundido y colado en: Gary, Indiana, USA\nLaminado en caliente en: Hamilton, Ontario, Canadá\nPaís de origen (según el certificado de la acería): USA\n\n---\nDATOS FICTICIOS: informe de ensayo de acería creado para probar el procesamiento de datos.\n\n"
   },
   "553f38a6be4ad08793915e5b3cdc643eff91e73e8817b9a45cc2abc8794b2860": {
-    "en": "Currency: CAD"
+    "en": "Currency: CAD",
+    "es": "Moneda: CAD\n"
   },
   "5b04f3df378ced8c8c702f2bdeb97221f5a34a5ca9991356e518421860457aea": {
-    "fr": "De : k.sommer@eurohandel.example\nÀ : sales@bramhaven.example\nObjet : Données du passeport numérique de produit pour les commandes de BRK-2200 à partir de janvier 2027\nDate : Wed, 18 Nov 2026 03:41:12 +0100\n\nBonjour,\n\nSelon les nouvelles exigences de l’UE sur le passeport numérique de produit, il nous faudra\ndes données sur les assemblages BRK-2200 que nous distribuons. Veuillez nous transmettre :\n\n- la composition des matériaux\n- le pays d’origine\n- les renseignements sur la chaîne d’approvisionnement\n- les documents relatifs à l’environnement ou à la réparation dont vous disposez\n\nPourriez-vous nous transmettre l’ensemble des données avant la fin de l’année ?\n\nCordialement,\nKatrin Sommer\nEurohandel Industriebedarf GmbH (Example), Bremen\n"
+    "fr": "De : k.sommer@eurohandel.example\nÀ : sales@bramhaven.example\nObjet : Données du passeport numérique de produit pour les commandes de BRK-2200 à partir de janvier 2027\nDate : Wed, 18 Nov 2026 03:41:12 +0100\n\nBonjour,\n\nSelon les nouvelles exigences de l’UE sur le passeport numérique de produit, il nous faudra\ndes données sur les assemblages BRK-2200 que nous distribuons. Veuillez nous transmettre :\n\n- la composition des matériaux\n- le pays d’origine\n- les renseignements sur la chaîne d’approvisionnement\n- les documents relatifs à l’environnement ou à la réparation dont vous disposez\n\nPourriez-vous nous transmettre l’ensemble des données avant la fin de l’année ?\n\nCordialement,\nKatrin Sommer\nEurohandel Industriebedarf GmbH (Example), Bremen\n",
+    "es": "De: k.sommer@eurohandel.example\nPara: sales@bramhaven.example\nAsunto: Datos del pasaporte digital de producto (DPP) para pedidos de BRK-2200 a partir de enero de 2027\nFecha: Wed, 18 Nov 2026 03:41:12 +0100\n\nHola:\n\nDebido a los nuevos requisitos de la UE sobre el pasaporte digital de producto, necesitaremos los datos de los ensambles BRK-2200 que distribuimos. Les pedimos que nos envíen:\n\n- la composición de los materiales\n- el país de origen\n- información sobre la cadena de proveedores\n- cualquier documentación ambiental o de reparación que tengan\n\n¿Podrían enviarnos el paquete de datos completo antes de fin de año?\n\nSaludos cordiales,\nKatrin Sommer\nEurohandel Industriebedarf GmbH (Example), Bremen\n\n"
   },
   "612795d7ae57dff8a9ee67b9b1ee6aa95586d9758801c3a0db70bf177a552203": {
-    "fr": "Nº de coulée : 552301"
+    "fr": "Nº de coulée : 552301",
+    "es": "N.º de colada: 552301\n"
   },
   "65659adaf20c40328b84f82f30a9018e91fee3ab40748b3533c4c601fa28ca07": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nPACIFICA COMPONENTS (EXAMPLE) LTD. - DISTRIBUTION\nUnit 7 Meridian Business Park\norders@pacificacomp.example\n\nNº de facture : PC-26-0091                        Date : 2026-03-21\nObjet : Votre bon de commande PO-26-0304\n\nQté          Description                                    Prix unitaire      Montant\n2,000 EA     Patin isolant en caoutchouc d’une dureté de 40A               $2.50         $5,000.00\n\nPays d’origine : voir la pièce jointe A-1 (déclaration du pays d’origine)\nRemarque : marchandises expédiées depuis l’entrepôt de distribution régional.\n\nConditions : net 30. Devise : CAD. Total : $5,000.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nPACIFICA COMPONENTS (EXAMPLE) LTD. - DISTRIBUTION\nUnit 7 Meridian Business Park\norders@pacificacomp.example\n\nNº de facture : PC-26-0091                        Date : 2026-03-21\nObjet : Votre bon de commande PO-26-0304\n\nQté          Description                                    Prix unitaire      Montant\n2,000 EA     Patin isolant en caoutchouc d’une dureté de 40A               $2.50         $5,000.00\n\nPays d’origine : voir la pièce jointe A-1 (déclaration du pays d’origine)\nRemarque : marchandises expédiées depuis l’entrepôt de distribution régional.\n\nConditions : net 30. Devise : CAD. Total : $5,000.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nPACIFICA COMPONENTS (EXAMPLE) LTD. - DISTRIBUCIÓN\nUnit 7 Meridian Business Park\norders@pacificacomp.example\n\nFactura n.º PC-26-0091                     Fecha: 2026-03-21\nReferencia: su orden de compra PO-26-0304\n\nCant.        Descripción                                  Precio unitario    Importe\n2,000 EA     Almohadilla aislante de caucho, dureza 40A            $2.50       $5,000.00\n\nPaís de origen: véase el anexo A-1 (declaración del país de origen)\nNota: mercancía enviada desde el almacén regional de distribución.\n\nCondiciones: neto a 30 días. Moneda: CAD. Total: $5,000.00\n---\nDATOS FICTICIOS: factura creada para probar el procesamiento de datos.\n\n"
   },
   "6aba51c9c805c29b4ad6f4812b21f64d406645d0eedc43dba48cded21c159e76": {
-    "fr": "Pays d’origine : voir la pièce jointe A-1 (déclaration du pays d’origine)"
+    "fr": "Pays d’origine : voir la pièce jointe A-1 (déclaration du pays d’origine)",
+    "es": "País de origen: véase el anexo A-1 (declaración del país de origen)\n"
   },
   "6b0c7fbd330633d04ec7cfaa4b2891958fad119e28d03e62997c5ff82a037621": {
-    "fr": "Réponse fictive du fournisseur · Démonstration publique de Particulars\nPacifica Components (Example) Ltd.\nPièce jointe A-1 · Facture PC-26-0091\n\nLe pays d’origine du patin isolant en caoutchouc PC-ISOPAD-40A est le Canada (CA)."
+    "fr": "Réponse fictive du fournisseur · Démonstration publique de Particulars\nPacifica Components (Example) Ltd.\nPièce jointe A-1 · Facture PC-26-0091\n\nLe pays d’origine du patin isolant en caoutchouc PC-ISOPAD-40A est le Canada (CA).",
+    "es": "Respuesta ficticia del proveedor · Demostración pública de Particulars\nPacifica Components (Example) Ltd.\nAnexo A-1 · Factura PC-26-0091\n\nEl país de origen de la almohadilla aislante de caucho PC-ISOPAD-40A es Canadá (CA).\n"
   },
   "6b7fda5affbad53c97ffa7bd14d282acee6c715959fa5380f453c0a6d346a404": {
-    "fr": "trouve. J’ignore donc si ces produits viennent des États-Unis ou d’outre-mer."
+    "fr": "trouve. J’ignore donc si ces produits viennent des États-Unis ou d’outre-mer.",
+    "es": "encontrar. Así que, sinceramente, desconozco si estos productos vienen de Estados Unidos o de ultramar.\n"
   },
   "7600c866ee8459a1e4b11389a1d68b6e401e0c834c529275cc889f3d24e67a2f": {
-    "fr": "Nº de facture : NL-26-1107"
+    "fr": "Nº de facture : NL-26-1107",
+    "es": "Factura n.º NL-26-1107\n"
   },
   "76e9b6ec648c2d3d83feadf4f21cfce5b6ce766e343d8f8817e025e30737ee5a": {
-    "fr": "Total : $5,136.00"
+    "fr": "Total : $5,136.00",
+    "es": "Total: $5,136.00\n"
   },
   "7849ed3f359dedd6de0bad326d343a6100627c9ed7210d5f19fc4c0e652fe8c8": {
-    "fr": "De : r.okafor@atlas-mh.example\nÀ : purchasing@bramhaven.example\nCc : broker@glc-customs.example\nObjet : Demande de certification au titre de l’ACEUM – commande AM-26-3312 (240 × BRK-2200)\nDate : Thu, 12 Nov 2026 09:14:21 -0500\n\nBonjour Marcus,\n\nNotre courtier en douane demande une certification d’origine au titre de l’ACEUM pour\nla commande AM-26-3312 (240 supports de fixation de montant BRK-2200). Pour déposer\nla déclaration, il lui faudra :\n\n- le pays d’origine de chaque matériau ou composant\n- une déclaration de la teneur en valeur régionale de l’assemblage\n- le classement tarifaire HTS du support fini\n\nCompte tenu de la situation tarifaire actuelle, nous ne pouvons demander le\ntraitement préférentiel que si les justificatifs sont en règle. Pouvez-vous nous les envoyer d’ici\nle 27 novembre ?\n\nMerci,\nRob Okafor - Atlas Material Handling Corp (Example), Toledo OH\n"
+    "fr": "De : r.okafor@atlas-mh.example\nÀ : purchasing@bramhaven.example\nCc : broker@glc-customs.example\nObjet : Demande de certification au titre de l’ACEUM – commande AM-26-3312 (240 × BRK-2200)\nDate : Thu, 12 Nov 2026 09:14:21 -0500\n\nBonjour Marcus,\n\nNotre courtier en douane demande une certification d’origine au titre de l’ACEUM pour\nla commande AM-26-3312 (240 supports de fixation de montant BRK-2200). Pour déposer\nla déclaration, il lui faudra :\n\n- le pays d’origine de chaque matériau ou composant\n- une déclaration de la teneur en valeur régionale de l’assemblage\n- le classement tarifaire HTS du support fini\n\nCompte tenu de la situation tarifaire actuelle, nous ne pouvons demander le\ntraitement préférentiel que si les justificatifs sont en règle. Pouvez-vous nous les envoyer d’ici\nle 27 novembre ?\n\nMerci,\nRob Okafor - Atlas Material Handling Corp (Example), Toledo OH\n",
+    "es": "De: r.okafor@atlas-mh.example\nPara: purchasing@bramhaven.example\nCc: broker@glc-customs.example\nAsunto: Solicitud de certificación del T-MEC (USMCA/CUSMA) – orden de compra AM-26-3312 (240 × BRK-2200)\nFecha: Thu, 12 Nov 2026 09:14:21 -0500\n\nHola, Marcus:\n\nNuestro agente aduanal requiere una certificación de origen del T-MEC (USMCA/CUSMA) para la orden de compra AM-26-3312 (240 soportes de montaje para montante BRK-2200). Para presentar la declaración de importación necesitará:\n\n- el país de origen de cada material o componente\n- una declaración del valor de contenido regional del ensamble\n- la clasificación arancelaria HTS del soporte terminado\n\nDada la situación arancelaria actual, solo podemos solicitar trato preferencial si la documentación de respaldo está en orden. ¿Puedes enviarla a más tardar el 27 de noviembre?\n\nGracias,\nRob Okafor - Atlas Material Handling Corp (Example), Toledo OH\n\n"
   },
   "7a56332fc9d634bdd706afb1e82e23c4e477c7e7b8becdc00ba0df5c61c2142a": {
-    "en": "Issue date : 2026-03-14"
+    "en": "Issue date : 2026-03-14",
+    "es": "Fecha de emisión: 2026-03-14\n"
   },
   "7b2ff8c8f35c9c3f41d13892a3bb193d3df69a98832df1f811d2415880db5462": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nBOLTAMER FASTENERS (EXAMPLE) LLC\n4020 Foundry Parkway, Dayton, Ohio 45404, USA\n\nNº de facture : BA-26-0582                        Date : 2026-03-05\nLivrer à : Bramhaven Precision (Example) Inc., Brantford, ON, Canada\nVotre bon de commande : PO-26-0299\n\nQté          Description                                    Prix unitaire      Montant\n100 KITS     M10x40 boulon hexagonal et écrou, finition à l’oxyde noir               $6.75         $675.00\n\nPays d’origine : U.S.A.\nProduit des États-Unis. FOB Dayton, Ohio.\nConditions : net 15. Devise : USD. Total : $675.00 USD\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nBOLTAMER FASTENERS (EXAMPLE) LLC\n4020 Foundry Parkway, Dayton, Ohio 45404, USA\n\nNº de facture : BA-26-0582                        Date : 2026-03-05\nLivrer à : Bramhaven Precision (Example) Inc., Brantford, ON, Canada\nVotre bon de commande : PO-26-0299\n\nQté          Description                                    Prix unitaire      Montant\n100 KITS     M10x40 boulon hexagonal et écrou, finition à l’oxyde noir               $6.75         $675.00\n\nPays d’origine : U.S.A.\nProduit des États-Unis. FOB Dayton, Ohio.\nConditions : net 15. Devise : USD. Total : $675.00 USD\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nBOLTAMER FASTENERS (EXAMPLE) LLC\n4020 Foundry Parkway, Dayton, Ohio 45404, USA\n\nFactura n.º BA-26-0582                         Fecha: 2026-03-05\nEnviar a: Bramhaven Precision (Example) Inc., Brantford, ON, Canadá\nSu orden de compra: PO-26-0299\n\nCant.       Descripción                                          Precio unitario    Importe\n100 KITS    Tornillo hexagonal M10x40 con tuerca, acabado en óxido negro    $6.75        $675.00\n\nPaís de origen: U.S.A.\nProducto de Estados Unidos. FOB Dayton, Ohio.\nCondiciones: neto a 15 días. Moneda: USD. Total: $675.00 USD\n---\nDATOS FICTICIOS: factura creada para probar el procesamiento de datos.\n\n"
   },
   "8313dd53441c65ac10149d69c49f185ac6e7eab8746a424284e343dae59e7f41": {
-    "fr": "Fondu et coulé à : Gary, Indiana, USA"
+    "fr": "Fondu et coulé à : Gary, Indiana, USA",
+    "es": "Fundido y colado en: Gary, Indiana, USA\n"
   },
   "85a2524beb9d0b1dafe4d75a982a317eed358f12c921dfb25ddcb4433564f92d": {
-    "fr": "Notre courtier en douane demande une certification d’origine au titre de l’ACEUM pour"
+    "fr": "Notre courtier en douane demande une certification d’origine au titre de l’ACEUM pour",
+    "es": "Nuestro agente aduanal requiere una certificación de origen del T-MEC (USMCA/CUSMA) para\n"
   },
   "8cb8abfc9e1890aca9791e3dcf008158052a06497a8ccc410bbb42b9463a4cfd": {
-    "fr": "Total : $675.00"
+    "fr": "Total : $675.00",
+    "es": "Total: $675.00\n"
   },
   "8d69f2c3d9b7f3a4f84056a2b1b9069b108a5b03ee3817ecae6e7c461b84fc29": {
-    "fr": "Pays d’origine : U.S.A."
+    "fr": "Pays d’origine : U.S.A.",
+    "es": "País de origen: U.S.A.\n"
   },
   "9318d04f0de4129de737bfa2aea015546126248eb910adb0202761e7005573f4": {
-    "fr": "De : marcus.diaz@bramhaven.example\nÀ : purchasing@bramhaven.example\nObjet : D’où viennent réellement les patins de Pacifica ?\nDate : Wed, 30 Sep 2026 14:02:11 -0400\n\nBonjour à tous,\n\nJe reviens aux patins isolants (ligne de nomenclature PC-ISOPAD-40A). Nous sommes passés\nchez Pacifica Components au printemps. Il me semble que les anciens patins venaient\nd’un atelier de Brampton. J’ai demandé deux fois les justificatifs d’origine\nà Pacifica. La facture indique seulement « voir la pièce jointe A-1 », que personne ne\ntrouve. J’ignore donc si ces produits viennent des États-Unis ou d’outre-mer.\n\nAutre point : notre profil indique « fabrication 100 % canadienne ». C’était\nvrai quand nous achetions de la quincaillerie canadienne, mais nous sommes clients de Boltamer\n(Ohio) depuis l’an dernier. Cette affirmation est-elle toujours exacte ? Notre site\nindique la même chose.\n\n- Marcus\n"
+    "fr": "De : marcus.diaz@bramhaven.example\nÀ : purchasing@bramhaven.example\nObjet : D’où viennent réellement les patins de Pacifica ?\nDate : Wed, 30 Sep 2026 14:02:11 -0400\n\nBonjour à tous,\n\nJe reviens aux patins isolants (ligne de nomenclature PC-ISOPAD-40A). Nous sommes passés\nchez Pacifica Components au printemps. Il me semble que les anciens patins venaient\nd’un atelier de Brampton. J’ai demandé deux fois les justificatifs d’origine\nà Pacifica. La facture indique seulement « voir la pièce jointe A-1 », que personne ne\ntrouve. J’ignore donc si ces produits viennent des États-Unis ou d’outre-mer.\n\nAutre point : notre profil indique « fabrication 100 % canadienne ». C’était\nvrai quand nous achetions de la quincaillerie canadienne, mais nous sommes clients de Boltamer\n(Ohio) depuis l’an dernier. Cette affirmation est-elle toujours exacte ? Notre site\nindique la même chose.\n\n- Marcus\n",
+    "es": "De: marcus.diaz@bramhaven.example\nPara: purchasing@bramhaven.example\nAsunto: ¿De dónde vienen realmente las almohadillas de Pacifica?\nFecha: Wed, 30 Sep 2026 14:02:11 -0400\n\nEquipo:\n\nRetomo el tema de las almohadillas aislantes (línea PC-ISOPAD-40A de la lista de materiales). En primavera cambiamos a Pacifica Components. Si mal no recuerdo, ¿las anteriores venían de un taller de Brampton? Ya le pedí dos veces a Pacifica los documentos de origen. Su factura solo dice «véase el anexo A-1», que nadie puede encontrar. Así que, sinceramente, desconozco si estos productos vienen de Estados Unidos o de ultramar.\n\nOtro punto: en el perfil de la empresa decimos «fabricación 100 % canadiense». Eso era cierto cuando comprábamos elementos de fijación nacionales, pero desde el año pasado compramos a Boltamer (Ohio). ¿Sigue siendo válida esa afirmación? El sitio web dice lo mismo.\n\n- Marcus\n\n"
   },
   "93fdbdf3be9e95fb6bdac5d189cd71d073c55fdda848397bbb53f209ec2369da": {
-    "fr": "Nº de facture : PC-26-0091"
+    "fr": "Nº de facture : PC-26-0091",
+    "es": "Factura n.º PC-26-0091\n"
   },
   "95a9965ab7d80b6c37c2997498e60bdc357369251d96e1e3bcf3d6018859dba7": {
-    "en": "[MOCK / FAKE DATA - synthetic test fixture]\n[SCANNED COPY - OCR TEXT, PAGE SKEW, DEGRADED READ QUALITY]\n\nINVOICE\nLes Metaux Viger (Exemple) Inc.\n2100, rue des Tdiers, Saint-Jean-sur-Richelieu (Qu6bec) J3B 9Z9\n\nInvoice No. [OCR] MV-26-023l                              Date: 2O26-O3-l4\nCustomer: Bramhaven Precisi0n WOrks (Example) Inc., BrantfOrd (OntariO)\nYour purchase order: PO-26-0207\n\nP1ace a1uminium 6O6l-T6 6,35 mm      24      184,OO $ CAD     4 4l6,OO $ CAD\n\nCountry of origin [OCR]: Can ada\nTotal [OCR]: 4 4l6,OO $ CAD\n"
+    "en": "[MOCK / FAKE DATA - synthetic test fixture]\n[SCANNED COPY - OCR TEXT, PAGE SKEW, DEGRADED READ QUALITY]\n\nINVOICE\nLes Metaux Viger (Exemple) Inc.\n2100, rue des Tdiers, Saint-Jean-sur-Richelieu (Qu6bec) J3B 9Z9\n\nInvoice No. [OCR] MV-26-023l                              Date: 2O26-O3-l4\nCustomer: Bramhaven Precisi0n WOrks (Example) Inc., BrantfOrd (OntariO)\nYour purchase order: PO-26-0207\n\nP1ace a1uminium 6O6l-T6 6,35 mm      24      184,OO $ CAD     4 4l6,OO $ CAD\n\nCountry of origin [OCR]: Can ada\nTotal [OCR]: 4 4l6,OO $ CAD\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba]\n[COPIA ESCANEADA: TEXTO OCR, PÁGINA INCLINADA, BAJA CALIDAD DE LECTURA]\n\nFACTURA\nLes Metaux Viger (Exemple) Inc.\n2100, rue des Tdiers, Saint-Jean-sur-Richelieu (Qu6bec) J3B 9Z9\n\nFactura n.º [OCR] MV-26-023l                              Fecha: 2O26-O3-l4\nCliente: Bramhaven Precisi0n WOrks (Example) Inc., BrantfOrd (OntariO)\nSu orden de compra: PO-26-0207\n\nP1ace a1uminium 6O6l-T6 6,35 mm      24      184,OO $ CAD     4 4l6,OO $ CAD\n\nPaís de origen [OCR]: Can ada\nTotal [OCR]: 4 4l6,OO $ CAD\n\n"
   },
   "97e634f4358addeba2b3d11f1eb718e92d0b0c4b6ba46d43fc4739f5a2a76206": {
-    "fr": "Nº de certificat : QMS-CA-2022-3391"
+    "fr": "Nº de certificat : QMS-CA-2022-3391",
+    "es": "Certificado n.º QMS-CA-2022-3391\n"
   },
   "99e8b1b58ff771b030db24f79f7f537b0fcf2da3d299fcba308f9838e38bb6f4": {
-    "fr": "Nº de rapport : NL-MTR-26-0093"
+    "fr": "Nº de rapport : NL-MTR-26-0093",
+    "es": "Informe n.º NL-MTR-26-0093\n"
   },
   "a0f16009bbc7b2ac1b45185ba4f9eabf6c9f9d7f48a230d2d2583f374a95ebd5": {
-    "fr": "Nº de facture : BA-26-0582"
+    "fr": "Nº de facture : BA-26-0582",
+    "es": "Factura n.º BA-26-0582\n"
   },
   "a3d105edffe8ef4515b152803b59b21c88a559f9b5061b55c4811cd27cf092db": {
-    "fr": "Date de délivrance : 2022-08-10"
+    "fr": "Date de délivrance : 2022-08-10",
+    "es": "Fecha de emisión: 2022-08-10\n"
   },
   "a572c99ff71b70f32726231aa074dc8658998508867ea9d951c4b7b820f695e6": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nNº de facture : NL-25-0416                        Date : 2025-01-22\nFacturer à : Bramhaven Precision (Example) Inc., Brantford, Ontario\nVotre bon de commande : PO-25-0088\n\nQté        Description                              Prix unitaire      Montant\n40 SH      Tôle laminée à chaud 4.76mm 44W              $119.30         $4,772.00\n\nPays d’origine : Canada\nConditions : net 30. Devise : CAD. Total : $4,772.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nNº de facture : NL-25-0416                        Date : 2025-01-22\nFacturer à : Bramhaven Precision (Example) Inc., Brantford, Ontario\nVotre bon de commande : PO-25-0088\n\nQté        Description                              Prix unitaire      Montant\n40 SH      Tôle laminée à chaud 4.76mm 44W              $119.30         $4,772.00\n\nPays d’origine : Canada\nConditions : net 30. Devise : CAD. Total : $4,772.00\n---\nDONNÉES FICTIVES – facture créée pour tester le traitement des données.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nNORTHLINE STEEL SERVICE (EXAMPLE) INC.\n88 Wharf Road, Hamilton, Ontario\n\nFactura n.º NL-25-0416                     Fecha: 2025-01-22\nFacturar a: Bramhaven Precision (Example) Inc., Brantford, Ontario\nSu orden de compra: PO-25-0088\n\nCant.      Descripción                              Precio unitario    Importe\n40 SH      Lámina laminada en caliente 4.76mm 44W         $119.30        $4,772.00\n\nPaís de origen: Canadá\nCondiciones: neto a 30 días. Moneda: CAD. Total: $4,772.00\n---\nDATOS FICTICIOS: factura creada para probar el procesamiento de datos.\n\n"
   },
   "a744ca90f25d0ef634a98aafed778a8bff95693f76e6213f3da3c9d15cbbb2ab": {
-    "en": "Date: 2026-03-14"
+    "en": "Date: 2026-03-14",
+    "es": "Fecha: 2026-03-14\n"
   },
   "a8b3db401a1af54988c2807aec105e210ab89aac028ec17f9383b68f44ddb350": {
-    "fr": "Devise : USD"
+    "fr": "Devise : USD",
+    "es": "Moneda: USD\n"
   },
   "b0a91528930e0ffd268669a57c31bc381646245c62aacb0af3b1614d1f2fcbc9": {
-    "fr": "Date d’expiration : 2025-08-09"
+    "fr": "Date d’expiration : 2025-08-09",
+    "es": "Fecha de vencimiento: 2025-08-09\n"
   },
   "b4cdab20aa59e7dcc3a5a9020c487270e16c51db927dcaf91e0f051a6186827b": {
-    "fr": "* Fabrication 100 % canadienne. Pour chaque support Bramhaven, l’acier, l’aluminium,"
+    "fr": "* Fabrication 100 % canadienne. Pour chaque support Bramhaven, l’acier, l’aluminium,",
+    "es": "* Fabricación 100 % canadiense. Cada soporte Bramhaven, incluidos el acero, el aluminio,\n"
   },
   "b5d41ed1e6bba4d3d22625c10f218d7eda2de9430e61e09b1ed3958d9c06ff1b": {
-    "fr": "Objet : Données du passeport numérique de produit pour les commandes de BRK-2200 à partir de janvier 2027"
+    "fr": "Objet : Données du passeport numérique de produit pour les commandes de BRK-2200 à partir de janvier 2027",
+    "es": "Asunto: Datos del pasaporte digital de producto (DPP) para pedidos de BRK-2200 a partir de enero de 2027\n"
   },
   "b60461816d6b287a8f30280d0d623873482fa0ad78902f2ac827e99d608da474": {
-    "en": "[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]\n\nINVOICE\nLes Métaux Viger (Exemple) Inc.\n2100, rue des Tôliers, Saint-Jean-sur-Richelieu (Québec) J3B 9Z9\nTel.: 450-555-0231 — facturation@metauxviger.example\n\nInvoice No. MV-26-0231                              Date: 2026-03-14\nCustomer: Bramhaven Precision (Example) Inc., Brantford (Ontario)\nYour purchase order: PO-26-0207\n\nDescription                            Qty     Unit price      Amount\nAluminum plate 6061-T6 6,35 mm       24      184,00 $ CAD       4 416,00 $ CAD\n(ASTM B209 standard — lot L-26-0119)\n\nCountry of origin: Canada\nRaw material: aluminum melted and poured in Shawinigan (Québec)\nPayment terms: Net 30 days — Currency: CAD\nGST 100000002 RT0001 (example)\nTotal : 4 416,00 $ CAD. Thank you for your business.\n---\nMOCK/FAKE - fictional invoice created for pipeline testing.\n"
+    "en": "[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]\n\nINVOICE\nLes Métaux Viger (Exemple) Inc.\n2100, rue des Tôliers, Saint-Jean-sur-Richelieu (Québec) J3B 9Z9\nTel.: 450-555-0231 — facturation@metauxviger.example\n\nInvoice No. MV-26-0231                              Date: 2026-03-14\nCustomer: Bramhaven Precision (Example) Inc., Brantford (Ontario)\nYour purchase order: PO-26-0207\n\nDescription                            Qty     Unit price      Amount\nAluminum plate 6061-T6 6,35 mm       24      184,00 $ CAD       4 416,00 $ CAD\n(ASTM B209 standard — lot L-26-0119)\n\nCountry of origin: Canada\nRaw material: aluminum melted and poured in Shawinigan (Québec)\nPayment terms: Net 30 days — Currency: CAD\nGST 100000002 RT0001 (example)\nTotal : 4 416,00 $ CAD. Thank you for your business.\n---\nMOCK/FAKE - fictional invoice created for pipeline testing.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nFACTURA\nLes Métaux Viger (Exemple) Inc.\n2100, rue des Tôliers, Saint-Jean-sur-Richelieu (Québec) J3B 9Z9\nTel.: 450-555-0231 — facturation@metauxviger.example\n\nFactura n.º MV-26-0231                              Fecha: 2026-03-14\nCliente: Bramhaven Precision (Example) Inc., Brantford (Ontario)\nSu orden de compra: PO-26-0207\n\nDescripción                              Cant.      Precio unitario      Importe\nPlaca de aluminio 6061-T6 de 6,35 mm       24         184,00 $ CAD       4 416,00 $ CAD\n(Norma ASTM B209 — lote L-26-0119)\n\nPaís de origen: Canadá\nMateria prima: aluminio fundido y colado en Shawinigan (Québec)\nCondiciones de pago: neto a 30 días — Moneda: CAD\nGST 100000002 RT0001 (ejemplo)\nTotal: 4 416,00 $ CAD. Gracias por su preferencia.\n---\nDATOS FICTICIOS: factura creada para probar el procesamiento de datos.\n\n"
   },
   "b8298e0270bb84062454c7f6c862892926d576a4df7c21ff7c3c918aa38ab59c": {
-    "fr": "Pays d’origine (selon le certificat d’usine) : USA"
+    "fr": "Pays d’origine (selon le certificat d’usine) : USA",
+    "es": "País de origen (según el certificado de la acería): USA\n"
   },
   "c1a1c887bbb6985321618b78fe51c9424652e6cba84c1d393f57e42051d7e053": {
-    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nCERTIFICAT D’ENREGISTREMENT – SYSTÈME DE GESTION DE LA QUALITÉ\nQMS Certifications Inc. (Example), Toronto, Ontario\n\nNº de certificat : QMS-CA-2022-3391\n\nNous certifions que\n\nBramhaven Precision (Example) Inc.\nBrantford, Ontario\n\nsatisfait aux exigences de la norme ISO 9001:2015 pour les activités suivantes :\nusinage de précision et fabrication de supports métalliques et d’assemblages soudés.\n\nDate de délivrance : 2022-08-10\nDate d’expiration : 2025-08-09\n\n(copie papier numérisée à des fins d’archivage)\n---\nDONNÉES FICTIVES – certificat créé pour tester le traitement des données.\nAucun organisme de certification ni aucune entreprise réelle n’y figure.\n"
+    "fr": "[DONNÉES FICTIVES – jeu de données d’essai, distinct du dossier du concours K-Dub Hacks]\n\nCERTIFICAT D’ENREGISTREMENT – SYSTÈME DE GESTION DE LA QUALITÉ\nQMS Certifications Inc. (Example), Toronto, Ontario\n\nNº de certificat : QMS-CA-2022-3391\n\nNous certifions que\n\nBramhaven Precision (Example) Inc.\nBrantford, Ontario\n\nsatisfait aux exigences de la norme ISO 9001:2015 pour les activités suivantes :\nusinage de précision et fabrication de supports métalliques et d’assemblages soudés.\n\nDate de délivrance : 2022-08-10\nDate d’expiration : 2025-08-09\n\n(copie papier numérisée à des fins d’archivage)\n---\nDONNÉES FICTIVES – certificat créé pour tester le traitement des données.\nAucun organisme de certification ni aucune entreprise réelle n’y figure.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nCERTIFICADO DE REGISTRO DEL SISTEMA DE GESTIÓN DE CALIDAD\nQMS Certifications Inc. (Example), Toronto, Ontario\n\nCertificado n.º QMS-CA-2022-3391\n\nSe certifica que\n\nBramhaven Precision (Example) Inc.\nBrantford, Ontario\n\ncumple los requisitos de la norma ISO 9001:2015 para las siguientes actividades:\nmaquinado de precisión y fabricación de soportes metálicos y ensambles soldados.\n\nFecha de emisión: 2022-08-10\nFecha de vencimiento: 2025-08-09\n\n(copia impresa escaneada para archivo)\n---\nDATOS FICTICIOS: certificado creado para probar el procesamiento de datos.\nNo se menciona a ningún organismo de certificación ni a ninguna empresa real.\n\n"
   },
   "c1c3193736cc95621075ac34388527d77241b9b2ea63ed0d4c8c5dde4ab818d3": {
-    "fr": "Total : $5,000.00"
+    "fr": "Total : $5,000.00",
+    "es": "Total: $5,000.00\n"
   },
   "c75210a7e6af8823d1b651eb4f2fd19457f48c6389ae99eb86870c1f556f836d": {
-    "fr": "Pays d’origine : Canada"
+    "fr": "Pays d’origine : Canada",
+    "es": "País de origen: Canadá\n"
   },
   "cc463fc5920e3df805dc3e9e1f70c2518ec313ad0c3c636e59a92303de6061ea": {
-    "fr": "Pièce jointe A-1"
+    "fr": "Pièce jointe A-1",
+    "es": "Anexo A-1\n"
   },
   "cf17545f9a4fd7fba0e82672ae6086d6866b58d1acb00e91e64a187f1e98ef77": {
-    "fr": "Date : 2026-03-05"
+    "fr": "Date : 2026-03-05",
+    "es": "Fecha: 2026-03-05\n"
   },
   "d3865da8f66fc0f175218fff3aff8e57e79330e71eeef039184641d3d7af8df2": {
-    "fr": "BRAMHAVEN PRECISION (EXAMPLE) INC. - PROFIL DE L’ENTREPRISE 2026"
+    "fr": "BRAMHAVEN PRECISION (EXAMPLE) INC. - PROFIL DE L’ENTREPRISE 2026",
+    "es": "BRAMHAVEN PRECISION (EXAMPLE) INC. - PERFIL DE LA EMPRESA 2026\n"
   },
   "d71ff36d66f48def3186c20a633f997df9af76574ebcbafecfac78c69c53f31d": {
-    "en": "Invoice No. [OCR] MV-26-023l"
+    "en": "Invoice No. [OCR] MV-26-023l",
+    "es": "Factura n.º [OCR] MV-26-023l\n"
   },
   "de48e9835c55c4b69742b864cbcf4d395a477ae3794e8401dc872df3c6d981b5": {
-    "en": "Country of origin [OCR]: Can ada"
+    "en": "Country of origin [OCR]: Can ada",
+    "es": "País de origen [OCR]: Can ada\n"
   },
   "ead7891259b6429cdb097b3045168d70acc42a2abbeb33044cb37c141a2be858": {
-    "fr": "* Tous les matériaux sont achetés auprès de fournisseurs canadiens."
+    "fr": "* Tous les matériaux sont achetés auprès de fournisseurs canadiens.",
+    "es": "* Todos los materiales se compran a proveedores canadienses.\n"
   },
   "ec95f52042f50198efc68f6117d2d1004c2722a7bbcbb161b56eb532be647849": {
-    "fr": "Le pays d’origine du patin isolant en caoutchouc PC-ISOPAD-40A est le Canada (CA)."
+    "fr": "Le pays d’origine du patin isolant en caoutchouc PC-ISOPAD-40A est le Canada (CA).",
+    "es": "El país de origen de la almohadilla aislante de caucho PC-ISOPAD-40A es Canadá (CA).\n"
   },
   "f3972605244bbb2ebabf21fb0f025b06cc236abd04f3d48d74284ecb8903e62a": {
-    "en": "[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]\n\nMILL CERTIFICATE / MATERIAL CERTIFICATE — EN 10204 TYPE 3.1\nLes Métaux Viger (Exemple) Inc., Saint-Jean-sur-Richelieu (Québec)\n\nCertificate No. L-26-0119                  Issue date : 2026-03-14\nInvoice ref. : MV-26-0231\nCustomer: Bramhaven Precision (Example) Inc., Brantford (Ontario)\n\nMaterial: Aluminum plate 6061-T6\nThickness: 6,35 mm — Dimensions : 1220 mm x 2440 mm\nQuantity: 24 plates — Standard: ASTM B209 — Heat No. 4471-L\nChemical composition: Si 0,60 % — Fe 0,35 % — Cu 0,28 % — Mg 1,10 % — Cr 0,18 %\n\nOrigin: aluminum melted and poured in Shawinigan (Québec), Canada\nCountry of origin: Canada\n\nSigned: Claire Beauvais, Director of Quality Assurance\n---\nMOCK/FAKE - fictional certificate created for pipeline testing.\n"
+    "en": "[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]\n\nMILL CERTIFICATE / MATERIAL CERTIFICATE — EN 10204 TYPE 3.1\nLes Métaux Viger (Exemple) Inc., Saint-Jean-sur-Richelieu (Québec)\n\nCertificate No. L-26-0119                  Issue date : 2026-03-14\nInvoice ref. : MV-26-0231\nCustomer: Bramhaven Precision (Example) Inc., Brantford (Ontario)\n\nMaterial: Aluminum plate 6061-T6\nThickness: 6,35 mm — Dimensions : 1220 mm x 2440 mm\nQuantity: 24 plates — Standard: ASTM B209 — Heat No. 4471-L\nChemical composition: Si 0,60 % — Fe 0,35 % — Cu 0,28 % — Mg 1,10 % — Cr 0,18 %\n\nOrigin: aluminum melted and poured in Shawinigan (Québec), Canada\nCountry of origin: Canada\n\nSigned: Claire Beauvais, Director of Quality Assurance\n---\nMOCK/FAKE - fictional certificate created for pipeline testing.\n",
+    "es": "[DATOS FICTICIOS: conjunto sintético de prueba ajeno a los archivos del concurso K-Dub Hacks]\n\nCERTIFICADO DE FÁBRICA / CERTIFICADO DE MATERIAL — EN 10204 TIPO 3.1\nLes Métaux Viger (Exemple) Inc., Saint-Jean-sur-Richelieu (Québec)\n\nCertificado n.º L-26-0119                  Fecha de emisión: 2026-03-14\nReferencia de factura: MV-26-0231\nCliente: Bramhaven Precision (Example) Inc., Brantford (Ontario)\n\nMaterial: placa de aluminio 6061-T6\nEspesor: 6,35 mm — Dimensiones: 1220 mm x 2440 mm\nCantidad: 24 placas — Norma: ASTM B209 — N.º de colada: 4471-L\nComposición química: Si 0,60 % — Fe 0,35 % — Cu 0,28 % — Mg 1,10 % — Cr 0,18 %\n\nOrigen: aluminio fundido y colado en Shawinigan (Québec), Canadá\nPaís de origen: Canadá\n\nFirmado: Claire Beauvais, directora de aseguramiento de la calidad\n---\nDATOS FICTICIOS: certificado creado para probar el procesamiento de datos.\n\n"
   },
   "fae9293c3f8e39dbcafdd53fb163d54cc3534d1ccdc6b4f21a76f63f6ecd2559": {
-    "fr": "Autre point : notre profil indique « fabrication 100 % canadienne ». C’était"
+    "fr": "Autre point : notre profil indique « fabrication 100 % canadienne ». C’était",
+    "es": "Otro punto: en el perfil de la empresa decimos «fabricación 100 % canadiense». Eso era\n"
   },
   "fb236539d3566177e2a34792de4fd86b4dc30d6ab6f2d3cf053520c7f47b08f4": {
-    "fr": "Total : $4,772.00"
+    "fr": "Total : $4,772.00",
+    "es": "Total: $4,772.00"
   }
 }

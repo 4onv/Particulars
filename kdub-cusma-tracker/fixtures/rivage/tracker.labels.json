@@ -1,6 +1,19 @@
 {
-  "18 L Commuter Pannier": {"en": "18 L commuter pannier", "fr": "Sacoche de vélo de 18 L"},
-  "Toile de nylon enduite": {"en": "Coated nylon fabric"},
-  "Sangle tissée de 25 mm": {"en": "25 mm woven webbing"},
-  "Boucle à ouverture latérale": {"en": "Side-release buckle"}
+  "18 L Commuter Pannier": {
+    "en": "18 L commuter pannier",
+    "fr": "Sacoche de vélo de 18 L",
+    "es": "Alforja urbana de 18 L"
+  },
+  "Toile de nylon enduite": {
+    "en": "Coated nylon fabric",
+    "es": "Tela de nailon recubierta"
+  },
+  "Sangle tissée de 25 mm": {
+    "en": "25 mm woven webbing",
+    "es": "Cinta tejida de 25 mm"
+  },
+  "Boucle à ouverture latérale": {
+    "en": "Side-release buckle",
+    "es": "Hebilla de liberación lateral"
+  }
 }

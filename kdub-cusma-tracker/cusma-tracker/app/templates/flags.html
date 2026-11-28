@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge %}
 {% from 'request_link.html' import request_link %}
-{% from 'flag_state.html' import flag_badge, finding_label, state_labels %}
+{% from 'flag_state.html' import flag_badge, finding_label, state_labels, history_labels %}
 {% set guides = {
-  'open': ('Confirm an issue that needs follow-up. Dismiss a finding that doesn’t apply. The material’s origin still needs supporting evidence.', 'Confirmez un problème à suivre. Si le signalement ne s’applique pas, écartez-le. Seuls les justificatifs peuvent établir l’origine d’une matière.'),
-  'confirmed': ('Once the evidence gap or error has been corrected, mark the issue fixed. Reopen it to review the finding again.', 'Une fois le justificatif obtenu ou l’erreur corrigée, marquez le problème comme corrigé. Rouvrez-le pour le réexaminer.'),
-  'dismissed': ('You marked this finding as inapplicable. Reopen it if new evidence changes your decision.', 'Vous avez écarté ce signalement. Rouvrez-le si de nouveaux justificatifs changent votre décision.'),
-  'resolved': ('You marked this issue fixed. Reopen it if the problem returns.', 'Vous avez marqué ce problème comme corrigé. Rouvrez-le s’il se présente à nouveau.'),
-  'acknowledged': ('This finding was acknowledged earlier. Check the evidence and choose the decision that applies today.', 'Ce signalement a déjà été pris en compte. Vérifiez les justificatifs et choisissez la décision appropriée aujourd’hui.')
+  'open': ('Confirm an issue that needs follow-up. Dismiss a finding that doesn’t apply. The material’s origin still needs supporting evidence.', 'Confirmez un problème à suivre. Si le signalement ne s’applique pas, écartez-le. Seuls les justificatifs peuvent établir l’origine d’une matière.', 'Confirma los problemas que requieren seguimiento. Descarta los hallazgos que no correspondan. El origen del material debe respaldarse con documentos.'),
+  'confirmed': ('Once the evidence gap or error has been corrected, mark the issue fixed. Reopen it to review the finding again.', 'Une fois le justificatif obtenu ou l’erreur corrigée, marquez le problème comme corrigé. Rouvrez-le pour le réexaminer.', 'Cuando obtengas la evidencia faltante o corrijas el error, marca el problema como corregido. Puedes reabrirlo para volver a revisarlo.'),
+  'dismissed': ('You marked this finding as inapplicable. Reopen it if new evidence changes your decision.', 'Vous avez écarté ce signalement. Rouvrez-le si de nouveaux justificatifs changent votre décision.', 'Descartaste este hallazgo. Puedes reabrirlo si hay evidencia nueva que cambie tu decisión.'),
+  'resolved': ('You marked this issue fixed. Reopen it if the problem returns.', 'Vous avez marqué ce problème comme corrigé. Rouvrez-le s’il se présente à nouveau.', 'Marcaste este problema como corregido. Puedes reabrirlo si vuelve a presentarse.'),
+  'acknowledged': ('This finding was acknowledged earlier. Check the evidence and choose the decision that applies today.', 'Ce signalement a déjà été pris en compte. Vérifiez les justificatifs et choisissez la décision appropriée aujourd’hui.', 'Este hallazgo se revisó anteriormente. Comprueba la evidencia y elige la decisión que corresponda ahora.')
 } %}
 {% block content %}
 <div class="page-heading"><div><h1>Review flags</h1><p data-fr="Ouvrez un signalement, consultez sa source et décidez si le problème s’applique.">Open a flag, check its evidence and decide whether the issue applies.</p></div></div>
@@ -16,7 +16,7 @@
   {% set n = counts.get(key, 0) %}
   {% if key != 'acknowledged' or n or key == status_filter %}
   <a href="/flags?status={{ key }}" data-flag-filter="{{ key }}" {% if key == status_filter %}aria-current="page"{% endif %}>
-    <b data-fr="{{ 'À vérifier' if key == 'open' else state_labels[key][1] }}">{{ 'Needs review' if key == 'open' else state_labels[key][0] }}</b> <span>{{ n }}</span>
+    <b data-fr="{{ 'À vérifier' if key == 'open' else state_labels[key][1] }}" data-es="{{ 'Por revisar' if key == 'open' else state_labels[key][2] }}">{{ 'Needs review' if key == 'open' else state_labels[key][0] }}</b> <span>{{ n }}</span>
   </a>{% endif %}{% endfor %}
 </nav>
 {% if status_filter == 'open' %}
@@ -33,7 +33,7 @@
     <summary class="flag-cols"><span class="record-name"><i class="row-icon">{{ icon('flag-3') }}</i>
       <span><strong>{{ finding_label(f.kind) }}</strong><small data-verbatim>{{ f.subject_ref|filename }}</small></span></span>
       {{ badge(f.severity) }}{{ flag_badge(f.id, f.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
-    <div class="row-body finding-body"><p{% if f.message_fr %} data-fr="{{ f.message_fr }}"{% endif %}>{{ f.message }}</p>
+    <div class="row-body finding-body"><p{% if f.message_fr %} data-fr="{{ f.message_fr }}"{% endif %}{% if f.message_es %} data-es="{{ f.message_es }}"{% endif %}>{{ f.message }}</p>
       {% if f.kind == 'BOM_MAPPING' and f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}#import-mapping"><span data-fr="Examiner la correspondance des colonnes">Inspect column mapping</span>{{ icon('arrow-right') }}</a>{% endif %}
       {% if f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}{% if f.evidence_claim_id %}?claim={{ f.evidence_claim_id }}#c{{ f.evidence_claim_id }}{% endif %}">{{ icon('file-description') }}<span{% if f.evidence_path %} data-verbatim{% endif %}>{{ f.evidence_path|filename or 'Open source' }}</span></a>{% endif %}
       {% if f.other_documents|length > 2 %}<details><summary class="text-link"><span data-fr="Documents associés">Related documents</span> ({{ f.other_documents|length }})</summary>{% endif %}
@@ -43,19 +43,27 @@
       {% if f.kind == 'CONFLICT_ORIGIN' %}<a class="button" href="{{ request.url_for('input_detail', component=f.subject_ref).path }}#compare-sources">Compare conflicting sources</a>{% endif %}
       <div class="flag-decision" data-flag-actions>
         <h3 data-fr="Décision de vérification">Review decision</h3>
-        <p class="small" data-flag-guide data-fr="{{ guides[f.status][1] }}">{{ guides[f.status][0] }}</p>
-        {% if public_demo %}<p class="small" data-fr="Vos décisions sont enregistrées dans ce navigateur.">Decisions are saved in this browser.</p>{% endif %}
+        <p class="small" data-flag-guide data-fr="{{ guides[f.status][1] }}" data-es="{{ guides[f.status][2] }}">{{ guides[f.status][0] }}</p>
+        {% if public_demo %}<p class="small" data-fr="Ce navigateur enregistre vos décisions et l’heure de cet appareil." data-es="Este navegador guarda tus decisiones con la hora del dispositivo.">This browser saves decisions with the device time.</p>
+        {% elif record_review_ip %}<p class="small" data-fr="Le serveur enregistre l’adresse IP de la connexion à chaque décision." data-es="El servidor registra la dirección IP de la conexión con cada decisión.">The server records the connection IP with each decision.</p>{% endif %}
         <div class="actions">
-          {% for action,label,fr,available in [
-            ('confirm','Confirm issue','Confirmer le problème',['open','acknowledged']),
-            ('dismiss','Dismiss flag','Écarter le signalement',['open','acknowledged']),
-            ('resolve','Mark fixed','Marquer comme corrigé',['confirmed','acknowledged']),
-            ('reopen','Reopen flag','Rouvrir le signalement',['confirmed','acknowledged','resolved','dismissed'])] %}
-            {% if public_demo %}<button type="button" class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-flag-action="{{ action }}" data-fr="{{ fr }}" {% if f.status not in available %}hidden{% endif %}>{{ label }}</button>
-            {% elif f.status in available %}<form method="post" action="/flag/{{ f.id }}/{{ action }}"><button class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-fr="{{ fr }}">{{ label }}</button></form>{% endif %}
+          {% for action,label,fr,es,available in [
+            ('confirm','Confirm issue','Confirmer le problème','Confirmar problema',['open','acknowledged']),
+            ('dismiss','Dismiss flag','Écarter le signalement','Descartar alerta',['open','acknowledged']),
+            ('resolve','Mark fixed','Marquer comme corrigé','Marcar como corregido',['confirmed','acknowledged']),
+            ('reopen','Reopen flag','Rouvrir le signalement','Reabrir alerta',['confirmed','acknowledged','resolved','dismissed'])] %}
+            {% if public_demo %}<button type="button" class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-flag-action="{{ action }}" data-fr="{{ fr }}" data-es="{{ es }}" {% if f.status not in available %}hidden{% endif %}>{{ label }}</button>
+            {% elif f.status in available %}<form method="post" action="/flag/{{ f.id }}/{{ action }}"><button class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-fr="{{ fr }}" data-es="{{ es }}">{{ label }}</button></form>{% endif %}
           {% endfor %}
         </div>
         {% if public_demo %}<noscript>Enable JavaScript to record a flag decision on this device.</noscript>{% endif %}
+        <div class="flag-history" data-flag-history {% if not f.review_history %}hidden{% endif %}>
+          <h4 data-fr="Historique des décisions" data-es="Historial de decisiones">Decision history</h4>
+          <ol>{% for event in f.review_history|reverse %}{% set label = history_labels[event.status] %}
+            <li><b data-fr="{{ label[1] }}" data-es="{{ label[2] }}">{{ label[0] }}</b>
+              <time datetime="{{ event.reviewed_at }}" data-review-time="{{ event.reviewed_at }}" data-verbatim>{{ event.reviewed_at }}</time></li>
+          {% endfor %}</ol>
+        </div>
       </div>
     </div>
   </details>

@@ -2,14 +2,15 @@
 (() => {
   const root = document.documentElement;
   const colorScheme = matchMedia("(prefers-color-scheme: dark)");
-  const catalog = window.ParticularsFrench;
+  const catalogs = {fr: window.ParticularsFrench, es: window.ParticularsSpanish};
   const originals = new WeakMap();
-  const raw = "script, style, template, pre:not([data-fr]), code, textarea, svg, [translate=no], [data-verbatim], [data-language-choice] option, .evi, .wordmark, .request-source, [data-review-reason]";
+  const raw = "script, style, template, pre:not([data-fr]):not([data-es]), code, textarea, svg, [translate=no], [data-verbatim], [data-language-choice] option, .evi, .wordmark, .request-source, [data-review-reason]";
   const attributes = ["aria-label", "title", "placeholder", "alt"];
   let hasThemeChoice = false;
   try { hasThemeChoice = ["light", "dark"].includes(localStorage.getItem("particulars.theme")); } catch {}
 
-  function french(text) {
+  function localizedText(text) {
+    const catalog = catalogs[root.lang];
     const trimmed = text.trim();
     if (!trimmed || !catalog) return text;
     const key = trimmed.replace(/\s+/g, " ");
@@ -23,7 +24,7 @@
     }
     return translated === undefined ? text : text.replace(trimmed, () => translated);
   }
-  window.ParticularsText = text => root.lang === "fr" ? french(text) : text;
+  window.ParticularsText = localizedText;
 
   // Keep the English source on each translated node. If the app replaces its contents
   // (a validation error, count or route change), the new source supersedes the old one.
@@ -31,12 +32,13 @@
     const old = originals.get(node)?.[key];
     const source = old && current === old.displayed ? old.source : current;
     const trimmed = source.trim();
-    if (sourceLabel && override == null && root.lang === "fr") {
+    const catalog = catalogs[root.lang];
+    if (sourceLabel && override == null && catalog) {
       const key = trimmed.replace(/\s+/g, " ");
       override = Object.hasOwn(catalog?.sourceLabels ?? {}, key) ? catalog.sourceLabels[key] : trimmed;
     }
     const shown = override != null ? source.replace(trimmed, () => override)
-      : root.lang === "fr" ? french(source) : source;
+      : localizedText(source);
     if (shown !== current || old) {
       const values = originals.get(node) || {};
       values[key] = {source, displayed: shown};
@@ -82,11 +84,19 @@
     const suffix = " · Particulars";
     const original = originals.get(title)?.title;
     const source = original && original.displayed === english ? original.source : english;
-    const localized = root.lang === "fr" && source.endsWith(suffix)
-      ? title.getAttribute("data-fr") ?? (french(source.slice(0, -suffix.length)) + suffix) : source;
+    const localized = catalogs[root.lang] && source.endsWith(suffix)
+      ? title.getAttribute("data-" + root.lang) ?? (localizedText(source.slice(0, -suffix.length)) + suffix) : source;
     originals.set(title, {title: {source, displayed: localized}});
     if (localized !== title.textContent) title.textContent = localized;
-    for (const select of document.querySelectorAll("[data-language-choice]")) select.value = root.lang;
+    for (const select of document.querySelectorAll("[data-language-choice]")) {
+      // Snapshots saved by older releases keep their original header.
+      if (!select.querySelector('option[value="es"]')) {
+        const option = new Option("Español", "es");
+        option.lang = "es";
+        select.add(option);
+      }
+      select.value = root.lang;
+    }
     syncTheme();
   }
 
@@ -122,7 +132,7 @@
   document.addEventListener("change", event => {
     if (!event.target.matches("[data-language-choice]")) return;
     const language = event.target.value;
-    if (language !== "en" && language !== "fr") return;
+    if (!["en", "fr", "es"].includes(language)) return;
     save("language", language);
     changeLanguage(language);
   });
@@ -142,7 +152,7 @@
     }
   });
   window.addEventListener("storage", event => {
-    if (event.key === "particulars.language" && ["en", "fr"].includes(event.newValue)) {
+    if (event.key === "particulars.language" && ["en", "fr", "es"].includes(event.newValue)) {
       changeLanguage(event.newValue);
     } else if (event.key === "particulars.theme" && ["light", "dark"].includes(event.newValue)) {
       root.dataset.theme = event.newValue;
@@ -154,7 +164,7 @@
   window.addEventListener("particulars:navigate", localizePage);
   const live = "[role=status], [role=alert], [aria-live]";
   new MutationObserver(records => {
-    if (root.lang !== "fr") return;
+    if (!catalogs[root.lang]) return;
     for (const record of records) {
       const element = record.target.nodeType === Node.TEXT_NODE ? record.target.parentElement : record.target;
       if (!element?.closest(live) || element.closest(raw)) continue;

@@ -20,15 +20,18 @@
   let busy = false;
   let message;
 
-  function announce(en, fr) {
-    message = [en, fr];
-    notice.textContent = message[document.documentElement.lang === "fr" ? 1 : 0];
+  function t(en, fr, es) {
+    return ({en, fr, es})[document.documentElement.lang] ?? en;
+  }
+
+  function announce(en, fr, es) {
+    message = [en, fr, es];
+    notice.textContent = t(...message);
   }
 
   function showSaved() {
     savedList.replaceChildren();
     savedArea.hidden = !library.length;
-    const fr = document.documentElement.lang === "fr";
     for (const meta of library) {
       const row = document.createElement("div");
       row.className = "saved-row";
@@ -39,14 +42,14 @@
       const name = document.createElement("strong");
       name.textContent = meta.workspace;
       const details = document.createElement("small");
-      details.textContent = [meta.product, meta.materials + (fr ? " matières" : " materials"), meta.documents + " documents"].join(" · ");
+      details.textContent = [meta.product, meta.materials + t(" materials", " matières", " materiales"), meta.documents + t(" documents", " documents", " documentos")].join(" · ");
       text.append(name, details);
       link.append(text);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "entry-forget";
       remove.dataset.remove = meta.slot;
-      remove.textContent = fr ? "Retirer" : "Remove";
+      remove.textContent = t("Remove", "Retirer", "Quitar");
       remove.setAttribute("aria-label", remove.textContent + " " + meta.workspace + " " + meta.product);
       row.append(link, remove);
       savedList.append(row);
@@ -128,7 +131,7 @@
   }
 
   const tags = "a article aside b blockquote br button caption circle code col colgroup dd details div dl dt ellipse em fieldset figcaption figure footer g h1 h2 h3 h4 header hr i input label legend li main mark nav ol option p path polygon pre section select small span strong summary sup svg table tbody td template textarea th thead time tr ul use".split(" ");
-  const attrs = "aria-live checked class colspan cx cy d disabled download fill focusable for height hidden href id lang maxlength name open placeholder points r rel required role rowspan rx ry scope selected stroke stroke-linecap stroke-linejoin stroke-width style tabindex title translate type value viewBox width x y".split(" ");
+  const attrs = "aria-live checked class colspan cx cy d datetime disabled download fill focusable for height hidden href id lang maxlength name open placeholder points r rel required role rowspan rx ry scope selected stroke stroke-linecap stroke-linejoin stroke-width style tabindex title translate type value viewBox width x y".split(" ");
   let sourcePage, activeReader;
   const config = {ALLOWED_TAGS: ["body", ...tags], ALLOWED_ATTR: attrs, RETURN_DOM: true};
   const assetHead = document.getElementById("reader-head").content.cloneNode(true);
@@ -183,6 +186,10 @@
     sourcePage = new URL(path, reader);
     const title = document.createElement("title");
     title.textContent = doc.title || "Particulars";
+    for (const lang of ["en", "fr", "es"]) {
+      const translated = doc.querySelector("title")?.dataset[lang];
+      if (translated) title.dataset[lang] = translated;
+    }
     const body = DOMPurify.sanitize(doc.body.innerHTML, config);
     if (!body.querySelector("#main") || !body.querySelector(".topbar")) throw new Error("format");
     const view = path === "index.html" ? "overview" : "record";
@@ -207,7 +214,7 @@
       if (path.endsWith(".html")) pack.files[path] = preparePage(content, path);
       if (performance.now() - lastPaint > 75) {
         const progress = Math.round(100 * (index + 1) / keys.length) + "%";
-        announce("Preparing evidence pages · " + progress, "Préparation des pages de justificatifs · " + progress);
+        announce("Preparing evidence pages · " + progress, "Préparation des pages de justificatifs · " + progress, "Preparando las páginas de evidencia · " + progress);
         await sleep(0);
         lastPaint = performance.now();
       }
@@ -221,14 +228,14 @@
 
   function showError(error) {
     notice.classList.toggle("is-error", error.message !== "cancel");
-    if (error.message === "type") announce("Bad file type. Choose a ZIP file.", "Type de fichier non valide. Choisissez un fichier ZIP.");
-    else if (error.message === "count") announce("Choose one ZIP file at a time.", "Choisissez un seul fichier ZIP à la fois.");
-    else if (error.message === "worker") announce("Open this page in a current browser with local storage enabled, then try again.", "Ouvrez cette page dans un navigateur à jour avec le stockage local activé, puis réessayez.");
-    else if (error.message === "size" || error.name === "QuotaExceededError") announce("This workspace exceeds the browser’s storage limit. Open it in the local tracker.", "Cet espace dépasse la capacité de stockage du navigateur. Ouvrez-le dans l’application locale.");
-    else if (error.message === "mapping") announce("Use one mapping per line, in the form field = source heading.", "Inscrivez une correspondance par ligne sous la forme champ = en-tête source.");
-    else if (error.message === "cancel") announce("Analysis cancelled.", "Analyse annulée.");
-    else if (error.message === "runtime") announce("The analysis engine could not start. Reconnect, reload this page and try again.", "Le moteur d’analyse n’a pas démarré. Reconnectez-vous, rechargez la page et réessayez.");
-    else announce("This workspace could not be opened. Check the ZIP and try again.", "Impossible d’ouvrir cet espace. Vérifiez le ZIP, puis réessayez.");
+    if (error.message === "type") announce("Bad file type. Choose a ZIP file.", "Type de fichier non valide. Choisissez un fichier ZIP.", "Tipo de archivo no válido. Elige un archivo ZIP.");
+    else if (error.message === "count") announce("Choose one ZIP file at a time.", "Choisissez un seul fichier ZIP à la fois.", "Elige un solo archivo ZIP a la vez.");
+    else if (error.message === "worker") announce("Open this page in a current browser with local storage enabled, then try again.", "Ouvrez cette page dans un navigateur à jour avec le stockage local activé, puis réessayez.", "Abre esta página en un navegador actualizado con el almacenamiento local habilitado y vuelve a intentarlo.");
+    else if (error.message === "size" || error.name === "QuotaExceededError") announce("This workspace exceeds the browser’s storage limit. Open it in the local tracker.", "Cet espace dépasse la capacité de stockage du navigateur. Ouvrez-le dans l’application locale.", "Este espacio de trabajo supera el límite de almacenamiento del navegador. Ábrelo en la aplicación local.");
+    else if (error.message === "mapping") announce("Use one mapping per line, in the form field = source heading.", "Inscrivez une correspondance par ligne sous la forme champ = en-tête source.", "Escribe una correspondencia por línea con el formato campo = encabezado de origen.");
+    else if (error.message === "cancel") announce("Analysis cancelled.", "Analyse annulée.", "Análisis cancelado.");
+    else if (error.message === "runtime") announce("The analysis engine could not start. Reconnect, reload this page and try again.", "Le moteur d’analyse n’a pas démarré. Reconnectez-vous, rechargez la page et réessayez.", "El motor de análisis no pudo iniciarse. Vuelve a conectarte, recarga la página e inténtalo de nuevo.");
+    else announce("This workspace could not be opened. Check the ZIP and try again.", "Impossible d’ouvrir cet espace. Vérifiez le ZIP, puis réessayez.", "No se pudo abrir este espacio de trabajo. Revisa el ZIP e inténtalo de nuevo.");
   }
 
   function mappings(id) {
@@ -249,12 +256,12 @@
   }
 
   const stages = {
-    loading: ["Loading the local analysis engine…", "Chargement du moteur d’analyse local…"],
-    reading: ["Indexing the archive…", "Indexation de l’archive…"],
-    ocr: ["Reading scanned pages on this device…", "Reconnaissance du texte numérisé sur cet appareil…"],
-    extracting: ["Extracting evidence and source passages…", "Extraction des justificatifs et des passages sources…"],
-    matching: ["Matching suppliers, materials and countries…", "Rapprochement des fournisseurs, des matières et des pays…"],
-    rendering: ["Building the evidence workspace…", "Création de l’espace de justificatifs…"]
+    loading: ["Loading the local analysis engine…", "Chargement du moteur d’analyse local…", "Cargando el motor de análisis local…"],
+    reading: ["Indexing the archive…", "Indexation de l’archive…", "Indexando el archivo…"],
+    ocr: ["Reading scanned pages on this device…", "Reconnaissance du texte numérisé sur cet appareil…", "Leyendo las páginas escaneadas en este dispositivo…"],
+    extracting: ["Extracting evidence and source passages…", "Extraction des justificatifs et des passages sources…", "Extrayendo la evidencia y los fragmentos de las fuentes…"],
+    matching: ["Matching suppliers, materials and countries…", "Rapprochement des fournisseurs, des matières et des pays…", "Relacionando proveedores, materiales y países…"],
+    rendering: ["Building the evidence workspace…", "Création de l’espace de justificatifs…", "Creando el espacio de trabajo con la evidencia…"]
   };
 
   function analyze(file) {
@@ -269,12 +276,12 @@
           const stage = ({unpack:"reading", index:"reading", extract:"extracting", reconcile:"matching", render:"rendering"})[data.stage] || data.stage;
           const labels = stages[stage] || stages.extracting;
           const counts = data.total ? " " + data.current + "/" + data.total : "";
-          announce(labels[0] + counts, labels[1] + counts);
+          announce(...labels.map(label => label + counts));
         } else if (data.type === "products") {
           products.replaceChildren(...data.products.map(code => new Option(code, code)));
           selection.hidden = false;
           products.focus();
-          announce("This archive contains multiple assemblies. Choose one to continue.", "Cette archive contient plusieurs assemblages. Choisissez celui à analyser.");
+          announce("This archive contains multiple assemblies. Choose one to continue.", "Cette archive contient plusieurs assemblages. Choisissez celui à analyser.", "Este archivo contiene varios ensambles. Elige uno para continuar.");
         } else if (data.type === "done") {
           cancel.hidden = true;
           resolve(data.pack);
@@ -283,7 +290,7 @@
           err.code = data.code;
           err.detail = String(data.message || "").slice(0, 600);
           err.headers = data.headers;
-            err.issues = data.issues;
+          err.issues = data.issues;
           if (data.code === "mapping_required") document.querySelector(".import-options").open = true;
           reject(err);
         }
@@ -323,15 +330,18 @@
         const headers = error.headers?.slice(0,12).join(", ");
         if (error.code === "bad_zip") showError(new Error("type"));
         else if (error.code === "mapping_required" && error.issues?.length) {
-          const problems = lang => error.issues.map(issue => issue.file + " · p. " + issue.page + " — " + issue[lang]).join(" ");
+          const problems = lang => error.issues.map(issue => issue.file + " · p. " + issue.page + " — " + (issue[lang] || issue.en)).join(" ");
           announce(problems("en") + " Check the source or the column mapping, then choose the ZIP again.",
-            problems("fr") + " Vérifiez le fichier ou la correspondance des colonnes, puis choisissez à nouveau le ZIP.");
+            problems("fr") + " Vérifiez le fichier ou la correspondance des colonnes, puis choisissez à nouveau le ZIP.",
+            problems("es") + " Revisa el archivo o la correspondencia de columnas y vuelve a elegir el ZIP.");
         }
         else if (error.code === "mapping_required") {
           announce("Map the assembly, part number and quantity under Optional import settings, then select the ZIP again." + (headers ? " Detected headings: " + headers : ""),
-            "Indiquez l’assemblage, le numéro de pièce et la quantité dans les réglages d’import, puis sélectionnez à nouveau le ZIP." + (headers ? " En-têtes détectés : " + headers : ""));
+            "Indiquez l’assemblage, le numéro de pièce et la quantité dans les réglages d’import, puis sélectionnez à nouveau le ZIP." + (headers ? " En-têtes détectés : " + headers : ""),
+            "Asigna las columnas de ensamble, número de pieza y cantidad en los ajustes de importación y vuelve a elegir el ZIP." + (headers ? " Encabezados detectados: " + headers : ""));
         } else if (error.code === "runtime_unavailable") showError(new Error("runtime"));
-        else announce("Could not analyze this archive. " + error.detail, "Impossible d’analyser cette archive. Vérifiez le ZIP et la nomenclature. " + error.detail);
+        else announce("Could not analyze this archive. " + error.detail, "Impossible d’analyser cette archive. Vérifiez le ZIP et la nomenclature. " + error.detail,
+          "No se pudo analizar el archivo. Revisa el ZIP y la lista de materiales. " + (window.ParticularsText?.(error.detail) || error.detail));
       } else showError(error);
     } finally { setBusy(false); }
   }
@@ -385,7 +395,7 @@
     setBusy(true);
     try {
       if (action.dataset.slot) { await workerReady(); location.assign(action.href); return; }
-      if (!confirm(document.documentElement.lang === "fr" ? "Retirer cette copie de ce navigateur ?" : "Remove this workspace from this browser?")) return;
+      if (!confirm(t("Remove this workspace from this browser?", "Retirer cette copie de ce navigateur ?", "¿Quitar este espacio de trabajo de este navegador?"))) return;
       await replaceFiles(action.dataset.remove, {}, null);
       try {
         const prefix = "particulars.flags:" + new URL(action.dataset.remove + "/", reader).pathname + ":";

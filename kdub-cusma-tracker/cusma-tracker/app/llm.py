@@ -85,19 +85,19 @@ def _claim(doc_id, page, quote, subject_type, subject_ref, predicate, value,
 
 # ---------------------------------------------------------------- MockLLM
 
-ORIGIN_LABEL = r"(?:country of (?:origin|manufacture)|pays (?:d['’]origine|de fabrication)|pa[ií]s de origen|c\.?o\.?o\.?)"
+ORIGIN_LABEL = r"(?:country of (?:origin|manufacture)|pays (?:d['’]origine|de fabrication)|pa[ií]s de (?:origen|fabricaci[oó]n)|c\.?o\.?o\.?)"
 RE_ORIGIN = re.compile(
     rf"^{ORIGIN_LABEL}(?:\s*/\s*{ORIGIN_LABEL})?"
     r"(?:\s*\((?:per mill certificate|iso(?: 3166(?:-1)?)?)\))?\s*[:=]\s*(.+)$", re.I)
 RE_MANUFACTURE = re.compile(
-    r"^(?:manufactured in|made in|fabriqu[ée]e? (?:au|aux|en))\s*:?\s+(.+)$", re.I)
+    r"^(?:manufactured in|made in|fabriqu[ée]e? (?:au|aux|en)|(?:hech[oa]|fabricad[oa]) en)\s*:?\s+(.+)$", re.I)
 RE_ATTACHMENT = re.compile(r"see\s+attachment\s+([A-Z][-0-9A-Z]*)", re.I)
 RE_ATTACHMENT_ANY = re.compile(r"attachment\s+([A-Z][-0-9A-Z]*)", re.I)
 RE_MELT_POUR = re.compile(
     r"^(?:(?:origine|mati[eè]re premi[eè]re)\s*:\s*)?(?:melted and poured (?:at|in)|"
     r"aluminium fondu et coul[ée] [àa])\s*:?\s*(.+)$", re.I)
 RE_INVOICE_NO = re.compile(
-    r"\b(?:invoice[\s_]*(?:no\.?|number|#)|facture\s*n[o0º°]?)\s*:?\s*([A-Za-z]{2,}-[A-Za-z0-9-]{2,})", re.I)
+    r"\b(?:invoice[\s_]*(?:no\.?|number|#)|(?:facture|factura)\s*n[o0º°]?[.]?|n[uú]mero de factura)\s*:?\s*([A-Za-z]{2,}-[A-Za-z0-9-]{2,})", re.I)
 RE_DATE = re.compile(r"\bdate(?:\s+d['’][a-zéè]+)?\s*[::]\s*(20\d{2}-\d{2}-\d{2})", re.I)
 RE_EXPIRY = re.compile(r"\b(?:expir(?:y|ation)(?:\s+date)?|échéance)\s*[::]?\s*(20\d{2}-\d{2}-\d{2})", re.I)
 RE_ISSUE = re.compile(r"\b(?:issue\s+date|issued)\s*[::]\s*(20\d{2}-\d{2}-\d{2})", re.I)
@@ -133,6 +133,8 @@ def invoice_number_claims(doc_id, pages, confidence):
 def origin_claims(doc_id, pages, confidence):
     for page_no, page in enumerate(pages, 1):
         lang = "fr" if re.search(r"facture|pays d['’]|fabriqu[ée]|fondu|pays de fabrication", page, re.I) else "en"
+        if re.search(r"\b(?:factura|pa[ií]s de (?:origen|fabricaci[oó]n)|(?:hech[oa]|fabricad[oa]) en)\b", page, re.I):
+            lang = "es"
         strength = "low" if page.startswith(OCR_MARKER) else confidence
         for line in page.splitlines():
             quote = line.strip()
@@ -261,6 +263,13 @@ class MockLLM:
         header, rows, quotes = _csv_rows(text)
         if not header:
             return []
+        spanish_fields = {"codigo de proveedor": "vendor_code", "nombre del proveedor": "vendor_name",
+                          "pais": "country", "moneda": "currency", "numero de factura": "invoice_no"}
+        if {"codigo de proveedor", "nombre del proveedor"} <= {strip_accents(h) for h in header}:
+            mapped = [spanish_fields.get(strip_accents(h), h) for h in header]
+            if len(set(mapped)) != len(mapped):
+                return []
+            header = mapped
         hs = set(header)
         out: list[dict] = []
 

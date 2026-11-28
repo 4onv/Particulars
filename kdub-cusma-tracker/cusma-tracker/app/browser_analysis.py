@@ -112,10 +112,10 @@ def _mapping_error(conn, columns):
         pages = json.loads(d["meta_json"] or "{}").get("pages") or []
         for table in inspect_bom_tables(d, pages, columns):
             likely.extend(c["header"] for c in table["columns"])
-            for en, fr in zip(table["issues"], table["issues_fr"]):
+            for en, fr, es in zip(table["issues"], table["issues_fr"], table["issues_es"]):
                 if len(issues) < 3:
                     name = d["path"].replace("\\", "/").rsplit("/", 1)[-1]
-                    issues.append({"file": name, "page": table["page"], "en": en, "fr": fr})
+                    issues.append({"file": name, "page": table["page"], "en": en, "fr": fr, "es": es})
         for page in pages:
             for line in page.splitlines()[:8]:
                 if line.startswith("### ") or not line.strip():

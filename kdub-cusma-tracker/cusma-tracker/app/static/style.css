@@ -202,6 +202,11 @@ footer a { text-decoration: underline; text-underline-offset: 2px }
 .flag-decision p { margin: 3px 0 }
 .flag-decision .actions { margin-top: 10px; gap: 8px }
 .flag-decision .button { min-height: 40px }
+.flag-history { margin-top: 15px }
+.flag-history h4 { margin: 0 0 5px; font-size: 13px }
+.flag-history ol { padding: 0; margin: 0; list-style: none }
+.flag-history li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; margin: 4px 0; font-size: 13px }
+.flag-history time { color: var(--muted); font-variant-numeric: tabular-nums }
 .flag-feedback { background: var(--panel); color: var(--ink); border-left: 3px solid var(--gold); padding: 9px 12px; margin-bottom: 12px }
 .flag-feedback a { margin-left: 6px }
 .index-row[hidden], .compact-row[hidden], [data-flag-action][hidden], .flag-feedback[hidden] { display: none !important }

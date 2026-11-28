@@ -29,7 +29,7 @@
 {%- endmacro %}
 
 {% macro language_name(code) -%}
-{{ {'en': 'English', 'fr': 'French', 'mixed': 'English and French', 'withheld': 'Withheld'}.get(code, 'Unknown') }}
+{{ {'en': 'English', 'fr': 'French', 'es': 'Spanish', 'mixed': 'English and French', 'withheld': 'Withheld'}.get(code, 'Unknown') }}
 {%- endmacro %}
 
 {% macro pct(value) -%}

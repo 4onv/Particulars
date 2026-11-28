@@ -7,10 +7,10 @@ from .evidence import evidence_request
 from .reconcile import usable_origin_evidence
 
 
-# Localized territory display names from Intl.DisplayNames (en-CA and fr-CA).
+# Localized territory display names from Intl.DisplayNames (en-CA, fr-CA and es-MX).
 NAMES = json.loads(Path(__file__).with_name("country_names.json").read_text(encoding="utf-8"))
-NAMES.update(conflict=["Conflicting origins", "Origines contradictoires"],
-             unknown=["Unresolved origin", "Origine indéterminée"])
+NAMES.update(conflict=["Conflicting origins", "Origines contradictoires", "Orígenes contradictorios"],
+             unknown=["Unresolved origin", "Origine indéterminée", "Origen sin determinar"])
 
 
 def _bucket(codes):
@@ -25,8 +25,8 @@ def _groups(by_code, total):
     result = []
     for code in (*north_america, *other, "conflict", "unknown"):
         rows = by_code.get(code, [])
-        en, fr = NAMES[code]
-        result.append({"code": code, "label": en, "label_fr": fr, "count": len(rows),
+        en, fr, es = NAMES[code]
+        result.append({"code": code, "label": en, "label_fr": fr, "label_es": es, "count": len(rows),
                        "percent": round(100 * len(rows) / total, 1) if total else 0, "rows": rows})
     return result
 

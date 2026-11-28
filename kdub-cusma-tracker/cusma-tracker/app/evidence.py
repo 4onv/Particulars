@@ -55,6 +55,12 @@ def evidence_request(conn, product_line, component=None):
             "source_quote": ref["quote"], "stage": stage, "response": response,
             "subject": f"Attachment {attachment} for invoice {invoice} · {item}",
             "subject_fr": f"Pièce jointe {attachment} pour la facture {invoice} · {item}",
+            "subject_es": f"Documento adjunto {attachment} de la factura {invoice} · {item}",
+            "body_es": (f"Hola, {supplier}:\n\nEn su factura {invoice} se menciona el documento adjunto "
+                        f"{attachment} como respaldo del país de origen de la pieza {item}. "
+                        f"¿Podrían enviarnos la declaración y confirmar qué país indica como origen "
+                        f"de esta pieza? Por favor, incluyan los números de factura y de pieza "
+                        f"en su respuesta.\n\nGracias."),
             "body_fr": (f"Bonjour,\n\nVotre facture {invoice} renvoie à la pièce jointe {attachment} "
                         f"pour préciser le pays d’origine de l’article {item}. Pourriez-vous nous "
                         f"transmettre la déclaration et nous confirmer le pays d’origine qu’elle indique "

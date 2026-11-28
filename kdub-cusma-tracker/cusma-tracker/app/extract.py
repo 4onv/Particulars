@@ -133,7 +133,7 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
             continue
 
         # Backfill existing indexed pages without invalidating any human review IDs.
-        if doc["kind"] in ("pdf", "img", "txt", "docx") and meta.get("supplier_tables_version") != 2:
+        if doc["kind"] in ("pdf", "img", "txt", "docx") and meta.get("supplier_tables_version") != 3:
             if not meta.get("supplier_tables_version"):
                 for claim in item_claims(doc, pages):
                     _store_claim(conn, claim)
@@ -148,23 +148,23 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
                         _store_claim(conn, claim)
                         known.add(claim["value"].casefold())
                         stats["claims"] += 1
-            meta["supplier_tables_version"] = 2
+            meta["supplier_tables_version"] = 3
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?",
                          (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         if (isinstance(client, MockLLM) and doc["kind"] in ("pdf", "img", "txt", "eml", "docx")
-                and not meta.get("origin_parser_version")):
+                and meta.get("origin_parser_version") != 2):
             if existing:
                 hints = meta.get("hints", {})
                 confidence = "low" if hints.get("scan") or hints.get("ocr") else "medium"
                 stats["claims"] += _refresh_origin_claims(conn, doc, pages, confidence)
-            meta["origin_parser_version"] = 1
+            meta["origin_parser_version"] = 2
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         managed = set()
         mapped_count = 0
         if doc["kind"] in ("csv", "xlsx"):
-            profile = {"version": 2, "columns": cfg.bom_columns}
+            profile = {"version": 3, "columns": cfg.bom_columns}
             if existing and not force and meta.get("bom_profile") == profile:
                 stats["skipped_other"] += 1
                 continue
@@ -181,8 +181,8 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
             meta.update(bom_profile=profile, bom_mapped_pages=sorted(managed),
                         bom_table_pages=sorted({t["page"] for t in tables}),
                         bom_import_issues=[
-                            {"page": t["page"], "header_row": t["header_row"], "en": en, "fr": fr}
-                            for t in tables for en, fr in zip(t["issues"], t["issues_fr"])])
+                            {"page": t["page"], "header_row": t["header_row"], "en": en, "fr": fr, "es": es}
+                            for t in tables for en, fr, es in zip(t["issues"], t["issues_fr"], t["issues_es"])])
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         if existing and not force:

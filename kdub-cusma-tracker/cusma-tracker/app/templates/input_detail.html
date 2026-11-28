@@ -45,7 +45,7 @@
         {% if e.pending_check %}<p class="small">This supplier provides several inputs. The source needs an item-level match.</p>{% endif %}
         {% if e.ocr_link_pending or (e.ocr_transcription and e.claims_status != 'approved' and e.claims_status != 'rejected') %}<p class="small" data-fr="Transcription automatique. Vérifiez la valeur sur le document numérisé avant de l’approuver.">Machine transcription. Check the value against the original scan before approving it.</p>{% endif %}
         {% if e.type == 'domicile' %}<p class="small">The supplier address identifies its location. Material origin needs separate evidence.</p>{% endif %}
-        {% if e.doc_id %}<a class="text-link" href="/doc/{{ e.doc_id }}{% if e.claim_id %}?claim={{ e.claim_id }}#c{{ e.claim_id }}{% endif %}">{{ icon('file-description') }} Source · p. {{ e.page }}{% if e.language == 'fr' %} · French{% endif %}</a>{% endif %}
+        {% if e.doc_id %}<a class="text-link" href="/doc/{{ e.doc_id }}{% if e.claim_id %}?claim={{ e.claim_id }}#c{{ e.claim_id }}{% endif %}">{{ icon('file-description') }} Source · p. {{ e.page }}{% if e.language in ('fr','es') %} · <span>{{ 'French' if e.language == 'fr' else 'Spanish' }}</span>{% endif %}</a>{% endif %}
         {% if e.claims_status %}{{ review_actions(e.claim_id, e.claims_status, public_demo, 'Approve evidence') }}{% endif %}
       </div>
     </details>

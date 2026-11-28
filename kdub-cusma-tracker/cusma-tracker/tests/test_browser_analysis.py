@@ -35,3 +35,19 @@ def test_revision_numbers_and_effective_dates_in_a_new_company_zip(tmp_path):
     dossier = json.loads(result["pack"]["files"]["downloads/particulars-dossier.json"])
     seal, = dossier["inputs"]
     assert (seal["component"], seal["revision"], seal["qty_per"]) == ("SEAL", "R2.10", 3)
+
+
+def test_spanish_invoice_links_only_the_stated_item_origins(tmp_path):
+    archive = tmp_path / "Taller Norte.zip"
+    with ZipFile(archive, "w") as vault:
+        vault.writestr("produccion/lista.tsv",
+                       "Ensamble\tNúmero de parte\tCantidad\tCódigo de proveedor\nMX-12\tR101\t2\tTN\nMX-12\tR102\t1\tTN\n")
+        vault.writestr("proveedores.csv", "Código de proveedor,Nombre del proveedor\nTN,Taller Norte\n")
+        vault.writestr("compras/factura.txt",
+                       "Taller Norte\nFACTURA No. TX-250\nEnviar a: Estados Unidos\n"
+                       "País de origen | Número de parte\nMéxico | R101\nCanadá? | R102\n")
+    result = analyze_archive(archive)
+    assert result["type"] == "done"
+    dossier = json.loads(result["pack"]["files"]["downloads/particulars-dossier.json"])
+    assert {r["component"]: r["origin_country"] for r in dossier["inputs"]} == {"R101": "MX", "R102": None}
+    assert [(f["kind"], f["subject_ref"]) for f in dossier["flags"]] == [("UNKNOWN_ORIGIN", "R102")]

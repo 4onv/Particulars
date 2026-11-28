@@ -56,6 +56,7 @@
   function setBusy(value) {
     busy = value;
     pick.disabled = value;
+    document.getElementById("scan-ocr").disabled = value;
     savedList.inert = value;
   }
 
@@ -244,12 +245,13 @@
 
   function options() {
     return {name: document.getElementById("company-name").value.trim(), bom_columns: mappings("column-aliases"),
-      supplier_aliases: mappings("supplier-aliases")};
+      supplier_aliases: mappings("supplier-aliases"), ocr: document.getElementById("scan-ocr").checked};
   }
 
   const stages = {
     loading: ["Loading the local analysis engine…", "Chargement du moteur d’analyse local…"],
     reading: ["Indexing the archive…", "Indexation de l’archive…"],
+    ocr: ["Reading scanned pages on this device…", "Reconnaissance du texte numérisé sur cet appareil…"],
     extracting: ["Extracting evidence and source passages…", "Extraction des justificatifs et des passages sources…"],
     matching: ["Matching suppliers, materials and countries…", "Rapprochement des fournisseurs, des matières et des pays…"],
     rendering: ["Building the evidence workspace…", "Création de l’espace de justificatifs…"]
@@ -257,7 +259,7 @@
 
   function analyze(file) {
     const settings = options();
-    const worker = new Worker(new URL("static/import-worker.js", site), {type: "module"});
+    const worker = new Worker(new URL(document.body.dataset.importWorker || "static/import-worker.js", site), {type: "module"});
     return new Promise((resolve, reject) => {
       analysis = {worker, reject};
       cancel.hidden = false;

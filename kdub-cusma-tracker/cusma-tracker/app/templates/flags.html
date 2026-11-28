@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge %}
 {% from 'request_link.html' import request_link %}
-{% from 'flag_state.html' import flag_badge, state_labels %}
+{% from 'flag_state.html' import flag_badge, finding_label, state_labels %}
 {% set guides = {
   'open': ('Confirm an issue that needs follow-up. Dismiss a finding that doesn’t apply. The material’s origin still needs supporting evidence.', 'Confirmez un problème à suivre. Si le signalement ne s’applique pas, écartez-le. Seuls les justificatifs peuvent établir l’origine d’une matière.'),
   'confirmed': ('Once the evidence gap or error has been corrected, mark the issue fixed. Reopen it to review the finding again.', 'Une fois le justificatif obtenu ou l’erreur corrigée, marquez le problème comme corrigé. Rouvrez-le pour le réexaminer.'),
@@ -12,20 +12,26 @@
 {% block content %}
 <div class="page-heading"><div><h1>Review flags</h1><p data-fr="Ouvrez un signalement, consultez sa source et décidez si le problème s’applique.">Open a flag, check its evidence and decide whether the issue applies.</p></div></div>
 <nav class="filter-tabs" aria-label="Flag status">
-  {% for key in ['open','confirmed','resolved','dismissed','acknowledged','all'] %}
-  {% set n = counts|sum(attribute='n') if key == 'all' else (counts|selectattr('status','equalto',key)|sum(attribute='n')) %}
+  {% for key in ['open','confirmed','resolved','dismissed','acknowledged','notes','all'] %}
+  {% set n = counts.get(key, 0) %}
   {% if key != 'acknowledged' or n or key == status_filter %}
   <a href="/flags?status={{ key }}" data-flag-filter="{{ key }}" {% if key == status_filter %}aria-current="page"{% endif %}>
-    <b data-fr="{{ state_labels[key][1] }}">{{ state_labels[key][0] }}</b> <span>{{ n }}</span>
+    <b data-fr="{{ 'À vérifier' if key == 'open' else state_labels[key][1] }}">{{ 'Needs review' if key == 'open' else state_labels[key][0] }}</b> <span>{{ n }}</span>
   </a>{% endif %}{% endfor %}
 </nav>
+{% if status_filter == 'open' %}
+<details class="review-breakdown"><summary data-fr="Que compte cette liste?">What’s in this count?</summary>
+  <p data-fr="Cette liste comprend les problèmes des matières de l’assemblage et les vérifications des documents du ZIP entier. Les notes informatives ont leur propre onglet.">This queue includes findings about the assembly’s materials and checks on files across the whole ZIP. Informational findings appear under File notes.</p>
+  <ul>{% for group in review_kinds %}<li data-review-kind="{{ group.kind }}" {% if not group.n %}hidden{% endif %}><span>{{ finding_label(group.kind) }}</span> <b>{{ group.n }}</b></li>{% endfor %}</ul>
+</details>
+{% elif status_filter == 'notes' %}<p class="small review-breakdown" data-fr="Ces observations documentent le traitement des fichiers. Elles ne nécessitent aucune décision.">These observations record how files were handled. They require no decision.</p>{% endif %}
 <div class="flag-feedback" hidden data-flag-feedback tabindex="-1"><span role="status" data-verbatim></span> <a href="/flags?status=all" class="text-link" data-fr="Consulter le signalement">View flag</a></div>
 <section class="panel" aria-label="Findings" data-flag-board="{{ status_filter }}" {% if public_demo %}data-flag-guides="{{ guides|tojson|forceescape }}"{% endif %}>
   <div class="index-head flag-cols" aria-hidden="true"><span>Finding / subject</span><span>Severity</span><span>Status</span><span></span></div>
   {% for f in flags %}
-  <details class="index-row" id="flag-{{ f.id }}" data-flag-id="{{ f.id }}" {% if status_filter != 'all' and f.status != status_filter %}hidden{% endif %}>
+  <details class="index-row" id="flag-{{ f.id }}" data-flag-id="{{ f.id }}" {% if status_filter != 'all' and f.queue != status_filter %}hidden{% endif %}>
     <summary class="flag-cols"><span class="record-name"><i class="row-icon">{{ icon('flag-3') }}</i>
-      <span><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small data-verbatim>{{ f.subject_ref|filename }}</small></span></span>
+      <span><strong>{{ finding_label(f.kind) }}</strong><small data-verbatim>{{ f.subject_ref|filename }}</small></span></span>
       {{ badge(f.severity) }}{{ flag_badge(f.id, f.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
     <div class="row-body finding-body"><p{% if f.message_fr %} data-fr="{{ f.message_fr }}"{% endif %}>{{ f.message }}</p>
       {% if f.kind == 'BOM_MAPPING' and f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}#import-mapping"><span data-fr="Examiner la correspondance des colonnes">Inspect column mapping</span>{{ icon('arrow-right') }}</a>{% endif %}
@@ -51,6 +57,6 @@
     </div>
   </details>
   {% endfor %}
-  <p class="empty" data-flag-empty {% if status_filter == 'all' and flags or flags|selectattr('status','equalto',status_filter)|list %}hidden{% endif %}>No flags under this filter.</p>
+  <p class="empty" data-flag-empty {% if counts.get(status_filter,0) %}hidden{% endif %}>No flags under this filter.</p>
 </section>
 {% endblock %}

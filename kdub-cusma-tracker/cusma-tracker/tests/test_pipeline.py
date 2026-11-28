@@ -117,7 +117,7 @@ def test_remote_extraction_cache_respects_source_and_provider(tmp_path, monkeypa
         client = make_client(cfg, conn=conn)
         assert client.extract(doc, pages)[0]["page"] == 1
         assert len(calls) == 1
-        assert client.extract(doc, ["Changed invoice"])[0]["confidence"] == "low"
+        assert client.extract(doc, ["Changed invoice"]) == []
         make_client(dict(cfg, base_url="https://second.invalid"), conn=conn).extract(doc, pages)
         assert len(calls) == 3
         monkeypatch.setattr(type(client), "_chat", lambda self, prompt: "{}")

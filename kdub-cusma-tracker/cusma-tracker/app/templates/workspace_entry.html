@@ -16,7 +16,7 @@
   <script defer src="static/vendor/purify.min.js"></script>
   {% for script in ['fr.js','preferences.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
 </head>
-<body class="entry-page">
+<body class="entry-page" data-import-worker="{{ asset('import-worker.js') }}">
 <a class="skip-link" href="#main">Skip to content</a>
 {% set opening %}{% include 'intro.html' %}{% endset %}{{ opening|replace('/static/', 'static/')|safe }}
 <header class="topbar entry-header">
@@ -45,6 +45,9 @@
           <button class="button primary" id="pick-pack" type="button" aria-describedby="drop-title" data-fr="Choisir un ZIP">Choose ZIP</button>
           <input type="file" hidden id="pack-file" accept=".zip">
         </div>
+        <label class="scan-option"><input type="checkbox" id="scan-ocr" aria-describedby="scan-hint">
+          <span data-fr="Lire les documents numérisés avec la ROC">Read scanned documents with OCR</span></label>
+        <small id="scan-hint" data-fr="La reconnaissance de texte en français et en anglais s’exécute sur cet appareil et peut prendre quelques minutes.">English and French text recognition runs on this device and can take a few minutes.</small>
         <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
       </div>
       <div class="entry-selection" id="choose-product" hidden>
@@ -57,7 +60,7 @@
       <noscript><p data-fr="Activez JavaScript pour ouvrir un fichier local ou choisissez un exemple public ci-dessous.">Enable JavaScript to open a local file, or choose a public example below.</p></noscript>
       <details class="entry-help"><summary data-fr="Que doit contenir mon ZIP ?">What belongs in the ZIP?</summary>
         <p data-fr="Ajoutez la nomenclature avec les identifiants de pièces et les quantités, puis les factures ou certificats fournisseurs. Vous pouvez garder votre structure de dossiers.">Include the bill of materials with part IDs and quantities, plus any supplier invoices or certificates. Keep your existing folder structure.</p>
-        <p data-fr="Le navigateur lit les fichiers CSV, TSV, XLSX, DOCX, EML, texte et PDF avec texte sélectionnable. Pour les documents numérisés, ajoutez une transcription ou préparez un espace avec l’OCR local.">The browser reads CSV, TSV, XLSX, DOCX, EML, plain text and PDFs with selectable text. For image-only scans, add a transcript or prepare a workspace with local OCR.</p>
+          <p data-fr="Le navigateur lit les fichiers CSV, TSV, XLSX, DOCX, EML, texte et PDF avec texte sélectionnable. Activez la reconnaissance optique de caractères (ROC) pour les images et les pages PDF numérisées prises en charge. Vérifiez toujours le texte reconnu dans le document original.">The browser reads CSV, TSV, XLSX, DOCX, EML, plain text and PDFs with selectable text. Turn on optical character recognition (OCR) for supported images and scanned PDF pages. Check recognized text against the original.</p>
         <a href="https://github.com/4onv/Particulars/blob/kdub-cusma-tracker/kdub-cusma-tracker/cusma-tracker/README.md#open-an-event-workspace" data-fr="Formats, correspondances et import local">File formats, column mapping and local import</a>
       </details>
       <details class="entry-help"><summary data-fr="Comment le pays est-il établi ?">How is a country attributed?</summary>

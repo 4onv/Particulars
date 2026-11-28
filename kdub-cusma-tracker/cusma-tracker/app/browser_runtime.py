@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 APP = Path(__file__).resolve().parent
 LOCK = APP / "browser_runtime.lock.json"
 MODULES = (
-    "__init__", "archive", "bom_tables", "browser_analysis", "browser_routes", "calc", "config",
+    "__init__", "archive", "bom_tables", "browser_analysis", "browser_ocr", "browser_routes", "calc", "config",
     "countries", "country_report", "db", "evidence", "evidence_assistant", "export", "extract",
     "ingest", "llm", "readers", "readings", "reconcile", "server", "static_render", "supplier_tables",
 )
@@ -28,6 +28,7 @@ def digest(path):
 def locked_artifact(spec, output, cache):
     name, expected = spec["name"], spec["sha256"]
     destination = output / name
+    destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_file() and digest(destination) == expected:
         return
     cached = cache / expected
@@ -74,6 +75,7 @@ def build_runtime(output: Path):
     versions = {"static/" + p.relative_to(APP / "static").as_posix(): digest(p)[:12]
                 for p in (APP / "static").rglob("*") if p.suffix in (".js", ".css")}
     manifest = {"pyodide": lock["pyodide"], "packages": lock["packages"],
+                "engine_version": digest(output / "particulars.zip")[:12],
                 "python_wheels": [f["name"] for f in lock["files"] if f.get("pure")],
                 "asset_versions": versions}
     (output / "runtime.json").write_text(json.dumps(manifest, separators=(",", ":")), encoding="utf-8")

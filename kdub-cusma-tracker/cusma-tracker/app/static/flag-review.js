@@ -25,12 +25,12 @@
     if (!Array.isArray(rows)) { prefix = null; return; }
     for (const row of rows) {
       if (!Array.isArray(row)) continue;
-      const [id, key, original, subject] = row;
+      const [id, key, original, subject, severity, kind] = row;
       if (!Number.isSafeInteger(id) || !/^[\da-f]{24}$/.test(key) || !Object.hasOwn(states, original)) continue;
       let stored;
       try { stored = JSON.parse(localStorage.getItem(prefix + key)); } catch { /* Browser storage can be disabled. */ }
       const decision = stored && Object.hasOwn(states, stored.status) ? stored : null;
-      inventory.set(String(id), {key, subject, original, status: decision?.status || original, decision});
+      inventory.set(String(id), {key, subject, severity, kind, status: decision?.status || original, decision});
     }
   }
 
@@ -42,10 +42,20 @@
     if (!prefix) return;
     const lang = language();
     const totals = {all: inventory.size};
+    const byKind = new Map();
     const bySubject = new Map();
     for (const flag of inventory.values()) {
-      totals[flag.status] = (totals[flag.status] || 0) + 1;
-      if (flag.status === "open") bySubject.set(flag.subject, (bySubject.get(flag.subject) || 0) + 1);
+      const queue = queueFor(flag);
+      totals[queue] = (totals[queue] || 0) + 1;
+      if (queue === "open") {
+        bySubject.set(flag.subject, (bySubject.get(flag.subject) || 0) + 1);
+        byKind.set(flag.kind, (byKind.get(flag.kind) || 0) + 1);
+      }
+    }
+    for (const item of document.querySelectorAll("[data-review-kind]")) {
+      const n = byKind.get(item.dataset.reviewKind) || 0;
+      item.hidden = !n;
+      item.querySelector("b").textContent = n;
     }
     count("[data-open-flag-count]", totals.open || 0);
     for (const item of document.querySelectorAll("[data-component-flag-count]"))
@@ -72,9 +82,10 @@
     const filter = board.dataset.flagBoard;
     for (const tab of document.querySelectorAll("[data-flag-filter]")) tab.querySelector("span").textContent = totals[tab.dataset.flagFilter] || 0;
     for (const row of board.querySelectorAll("[data-flag-id]")) {
-      const status = inventory.get(row.dataset.flagId)?.status;
-      if (!status) continue;
-      row.hidden = filter !== "all" && filter !== status;
+      const flag = inventory.get(row.dataset.flagId);
+      if (!flag) continue;
+      const status = flag.status;
+      row.hidden = filter !== "all" && filter !== queueFor(flag);
       const guide = row.querySelector("[data-flag-guide]");
       if (guide && guides?.[status]?.[lang]) {
         guide.dataset.verbatim = "";
@@ -84,6 +95,10 @@
     }
     board.querySelector("[data-flag-empty]").hidden = Boolean(totals[filter]);
     if (lastNotice) message(lastNotice);
+  }
+
+  function queueFor(flag) {
+    return flag.status === "open" && flag.severity === "info" ? "notes" : flag.status;
   }
 
   function message(saved) {
@@ -153,7 +168,10 @@
       }
     }
     for (const input of dossier.inputs) input.open_flags = open.get(input.component) || [];
-    if (dossier.rvc_snapshot) dossier.rvc_snapshot.open_flags = dossier.flags.filter(flag => flag.status === "open").length;
+    const openFlags = dossier.flags.filter(flag => flag.status === "open");
+    const notes = openFlags.filter(flag => flag.severity === "info").length;
+    dossier.review_queue = {needs_review: openFlags.length - notes, file_notes: notes, all_findings: dossier.flags.length};
+    if (dossier.rvc_snapshot) dossier.rvc_snapshot.open_flags = openFlags.length;
   }
 
   // Keep quoted commas, multiline descriptions and all original export columns intact.

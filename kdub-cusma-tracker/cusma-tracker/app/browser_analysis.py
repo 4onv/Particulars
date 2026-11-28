@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from .archive import SNAPSHOT_ENTRY, unpack_vault
 from .bom_tables import inspect_bom_tables, validate_columns
 from .browser_routes import SnapshotClient
+from . import browser_ocr
 from .calc import run_calc
 from .config import Config, PROJECT_ROOT
 from .db import connect
@@ -24,6 +25,14 @@ from .static_render import render_site
 # Kept only inside the worker during a single file-picker interaction. A retry
 # after selecting a product or editing column mappings can reuse expensive reads.
 _prepared = None
+
+
+def ocr_image(doc_id, page):
+    return browser_ocr.image_bytes(_prepared[2].db_path, doc_id, page)
+
+
+def save_ocr_results(results):
+    return browser_ocr.save(_prepared[2].db_path, results)
 
 
 def _profile(root, options):
@@ -140,6 +149,8 @@ def analyze_archive(archive_path, options=None, progress=None):
         cfg.supplier_aliases = profile["supplier_aliases"]
         rules = {"regional_countries": ["CA", "MX", "US"]}
         with closing(connect(cfg.db_path)) as conn:
+            if options.get("ocr"):
+                return browser_ocr.plan(conn)
             extract_all(conn, cfg, progress=progress)
             products = [r[0] for r in conn.execute(
                 "SELECT DISTINCT trim(value) FROM active_claims WHERE subject_type='bom_line'"

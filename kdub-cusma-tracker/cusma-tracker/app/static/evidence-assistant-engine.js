@@ -207,6 +207,12 @@
       return reply(intent, details[intent], matches);
     }
     const unknown = say(`The origin of ${item} is unverified.`, `L’origine de ${item} reste à vérifier.`);
+    const scans = current.filter(s => s.ocrPending && ["origin", "mill", "invoice_heat", "mill_heat"].includes(s.kind));
+    if (scans.length && !ref && !received) {
+      return reply(intent, unknown + " " + say(
+        "A scan contains a possible origin or lot reference. Compare the transcription with the original scan and verify the part before approving the evidence.",
+        "Un document numérisé contient une origine ou un numéro de lot possible. Comparez la transcription avec le document original et vérifiez la pièce avant d’approuver le justificatif."), scans.slice(0, 3));
+    }
     if (context.stage === "received" && received) {
       const onFile = say(`The supplier’s reply to invoice ${context.invoice} is on file.`,
         `La réponse du fournisseur à la facture ${context.invoice} est au dossier.`);

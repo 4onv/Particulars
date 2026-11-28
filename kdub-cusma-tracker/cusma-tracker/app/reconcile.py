@@ -12,10 +12,12 @@ import json
 import math
 import re
 from datetime import date, datetime, timedelta
+from pathlib import PurePosixPath
 
 from .db import audit, kv_get, kv_set, now, usd_cad_rate
 from .countries import normalize_country, strip_accents
 from .llm import name_similarity
+from .readers import OCR_MARKER
 
 def _q(s) -> str:
     return (s or "").strip()
@@ -48,6 +50,15 @@ def reconcile(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict
     def flag_key(kind, subject, message):
         if kind == "EXPIRED_CERT":
             message = re.sub(r"\(\d+ days ago\)", "", message)
+            message = message.removesuffix(" The company publicly claims ISO 9001:2015 certification.")
+        elif kind == "MISSING_DOCUMENT" and message.startswith("AP register lists invoice "):
+            row = re.match(r"^(.*?\(vendor .+?, amount .+?, note: '.*?'\))\.", message)
+            if row:
+                return kind, "AP register", row[1]
+        elif kind == "UNKNOWN_ORIGIN":
+            message = message.replace("invoice refers to an attachment that is not in the vault and staff "
+                                      "email states origin is unknown", "a source reports uncertainty or "
+                                      "refers to a separate origin attachment")
         return kind, subject, message
 
     prior = {flag_key(r["kind"], r["subject_ref"], r["message"]): r
@@ -80,11 +91,11 @@ def reconcile(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict
 
     _check_certs(conn, today, add_flag)
     _check_duplicates(conn, doc2sup, add_flag)
-    _check_ap(conn, inputs, suppliers, add_flag)
+    unreadable_invoices = _check_ap(conn, doc2sup, add_flag)
     _check_attachment_refs(conn, inputs, add_flag)
-    _check_marketing(conn, doc2sup, inputs, add_flag)
+    _check_marketing(conn, suppliers, inputs, pl, add_flag)
     _check_currency(conn, inputs, cfg, add_flag)
-    _check_noise(conn, add_flag)
+    _check_noise(conn, add_flag, unreadable_invoices)
 
     for key, row in flag_rows.items():
         old = prior.get(key)
@@ -307,14 +318,23 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers):
     # Multi-product workbooks can use the same supplier across assemblies.
     # A supplier match alone cannot assign a document's origin statement to a part.
     document_parts = {}
-    if any(i["workbook_bom"] for i in inputs.values()):
-        part_ids = {r[0].upper() for r in conn.execute(
-                "SELECT DISTINCT subject_ref FROM active_claims WHERE subject_type='bom_line'")}
-        for doc in conn.execute("SELECT id, meta_json, kind FROM docs WHERE duplicate_of IS NULL"):
-            if doc["id"] in doc2sup or doc["kind"] in ("pdf", "docx", "img"):
-                source = "\n".join(json.loads(doc["meta_json"] or "{}").get("pages", [])).upper()
-                document_parts[doc["id"]] = {part for part in part_ids if re.search(
-                    r"(?<![\w-])" + re.escape(part) + r"(?![\w-])", source)}
+    part_ids = {r[0].upper() for r in conn.execute(
+        "SELECT DISTINCT subject_ref FROM active_claims WHERE subject_type='bom_line'"
+    )} if any(i["workbook_bom"] for i in inputs.values()) else set()
+    ocr_pages = set()
+    for doc in conn.execute("SELECT id, meta_json, kind FROM docs WHERE duplicate_of IS NULL"):
+        meta = json.loads(doc["meta_json"] or "{}")
+        pages = meta.get("pages", [])
+        for n, page in enumerate(pages, 1):
+            if page.lstrip().startswith(OCR_MARKER) or meta.get("hints", {}).get("ocr"):
+                ocr_pages.add((doc["id"], n))
+        if part_ids and (doc["id"] in doc2sup or doc["kind"] in ("pdf", "docx", "img")):
+            source = "\n".join(pages).upper()
+            document_parts[doc["id"]] = {part for part in part_ids if re.search(
+                r"(?<![\w-])" + re.escape(part) + r"(?![\w-])", source)}
+
+    def unreviewed_ocr(claim):
+        return (claim["doc_id"], claim["page"]) in ocr_pages and claim["status"] != "approved"
 
     def source(claim, kind, country=None, **extra):
         return {"type": kind, "raw": claim["value"], "doc_id": claim["doc_id"],
@@ -369,9 +389,13 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers):
                     if set(linked) == {comp.upper()}:
                         for claim in linked[comp.upper()]:
                             evidence.append(source(claim, "invoice_heat"))
-                        evidence.append(source(heats[0], "mill_heat"))
+                        mill_heat = min(heats, key=unreviewed_ocr)
+                        evidence.append(source(mill_heat, "mill_heat"))
+                        needs_readback = unreviewed_ocr(mill_heat) or all(
+                            unreviewed_ocr(link) for link in linked[comp.upper()])
                         for claim in mill_origins:
-                            evidence.append(source(claim, "mill", claim["value"], matched_part=True))
+                            evidence.append(source(claim, "mill", claim["value"], matched_part=True,
+                                                   ocr_link_pending=needs_readback))
                 if has_multiple and not any(preds.get(kind) for kind in
                                             ("origin_country", "origin_mill_location", "origin_attachment_ref")):
                     continue
@@ -463,6 +487,8 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers):
         data["evidence"] = evidence
         paths = {e["path"] for e in evidence if e["path"]}
         for e in evidence:
+            if (e["doc_id"], e["page"]) in ocr_pages:
+                e["ocr_transcription"] = True
             if e.get("doc_id") in stale_docs:
                 e["historical"] = True
             if e["doc_id"]:
@@ -472,10 +498,15 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers):
                     paths.add(dr["path"])
 
 
+def ocr_review_needed(e):
+    return bool(e.get("ocr_link_pending") or (e.get("ocr_transcription") and e.get("claims_status") != "approved"))
+
+
 def usable_origin_evidence(evidence):
     """Keep declined and historical citations visible without counting them as proof."""
     return [e for e in evidence if e["type"] in ("origin", "mill") and e.get("country")
             and e.get("claims_status") != "rejected" and not e.get("historical")
+            and not ocr_review_needed(e)
             and not e.get("pending_check") and not e.get("awaiting_review")]
 
 
@@ -498,7 +529,7 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
             (data["status"], data["origin"], json.dumps(data["evidence"], ensure_ascii=False),
              data["id"]))
 
-        active = [e for e in data["evidence"] if e.get("claims_status") != "rejected"]
+        active = [e for e in data["evidence"] if e.get("claims_status") != "rejected" and not e.get("historical")]
         drafts = [e for e in active if e["type"] == "draft" and e.get("country")]
         uncertain = [e for e in active if e["type"] in ("attachment_ref", "uncertainty")]
 
@@ -506,23 +537,26 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
             cited = "; ".join(f"{e['path']} p{e['page']}: {e['country']}"
                              for e in doc_evidence[:4])
             draft_note = f" Human draft agrees with {sorted({e['country'] for e in drafts})}." if drafts else ""
-            add_flag("CONFLICT_ORIGIN", "high", comp if comp else "input", comp,
+            add_flag("CONFLICT_ORIGIN", "high", "input", comp,
                      f"Conflicting origin evidence for {comp}: documents state {codes}. "
                      f"Person must resolve. Evidence: {cited}.{draft_note}",
                      doc_evidence[0]["doc_id"], doc_evidence[0]["claim_id"])
         elif len(codes) == 0:
             sev = "high" if uncertain else "medium"
+            pending_ocr = next((e for e in active if e["type"] in ("origin", "mill")
+                                and e.get("country") and ocr_review_needed(e)), None)
+            citation = pending_ocr or next(iter(uncertain), {})
             if any(e.get("source_claim_id") and not e.get("historical") for e in data["evidence"]):
                 why = " a supplier reply is on file but has no verified origin citation"
+            elif pending_ocr:
+                why = " a scanned origin or lot reference needs a reviewer to check the transcription"
             elif uncertain:
-                why = (" invoice refers to an attachment that is not in the vault and staff "
-                       "email states origin is unknown")
+                why = " a source reports uncertainty or refers to a separate origin attachment"
             else:
                 why = " no origin document found; only vendor domicile/draft data"
             add_flag("UNKNOWN_ORIGIN", sev, "input", comp,
                      f"Origin of {comp} is unknown -{why}. Excluded from confident claims.",
-                     doc_evidence[0]["doc_id"] if doc_evidence else None,
-                     doc_evidence[0]["claim_id"] if doc_evidence else None)
+                     citation.get("doc_id"), citation.get("claim_id"))
             if drafts:
                 dv = sorted({e["country"] for e in drafts})
                 add_flag("DRAFT_UNVERIFIED", "low", "input", comp,
@@ -538,9 +572,6 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
 # ------------------------------------------------------------------ checks
 
 def _check_certs(conn, today, add_flag):
-    iso_marketed = conn.execute(
-        "SELECT COUNT(*) AS n FROM active_claims WHERE predicate = 'marketing_iso_claim'"
-    ).fetchone()["n"]
     for c in conn.execute(
             "SELECT * FROM active_claims WHERE predicate = 'cert_expiry_date'"):
         exp = _d(c["value"])
@@ -549,11 +580,9 @@ def _check_certs(conn, today, add_flag):
         doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c["doc_id"],)).fetchone()
         path = doc["path"] if doc else "?"
         if exp < today:
-            extra = (" The company publicly claims ISO 9001:2015 certification."
-                     if iso_marketed else "")
             add_flag("EXPIRED_CERT", "high", "cert", path,
                      f"Certificate referenced in {path} expired {c['value']} "
-                     f"({(today - exp).days} days ago).{extra}",
+                     f"({(today - exp).days} days ago).",
                      c["doc_id"], c["id"])
         else:
             add_flag("CERT_VALID_UNTIL", "info", "cert", path,
@@ -572,19 +601,23 @@ def _check_duplicates(conn, doc2sup, add_flag):
 
     inv = {}
     for c in conn.execute(
-            "SELECT c.*, d.path AS dpath FROM active_claims c JOIN docs d ON d.id = c.doc_id"
+            "SELECT c.*, d.path AS dpath, d.meta_json FROM active_claims c JOIN docs d ON d.id = c.doc_id"
             " WHERE c.predicate = 'invoice_no' AND d.duplicate_of IS NULL"):
-        inv[c["doc_id"]] = (c["value"], c["dpath"])
-    done = set()
-    for d1, (v1, p1) in inv.items():
-        for d2, (v2, p2) in inv.items():
-            if d1 >= d2 or (d1, d2) in done:
+        hints = json.loads(c["meta_json"] or "{}").get("hints", {})
+        scan = bool(hints.get("scan") or hints.get("ocr") or hints.get("copy"))
+        if _q(c["value"]):
+            inv[c["doc_id"]] = (c["value"].upper(), c["dpath"], scan)
+    confusables = str.maketrans({"O": "0", "I": "1", "L": "1", "S": "5", "B": "8"})
+    for d1, (v1, p1, scan1) in inv.items():
+        for d2, (v2, p2, scan2) in inv.items():
+            if d1 >= d2 or not (scan1 or scan2) or v1 == v2:
                 continue
             if doc2sup.get(d1) != doc2sup.get(d2) or doc2sup.get(d1) is None:
                 continue
-            ratio = difflib.SequenceMatcher(None, str(v1), str(v2)).ratio()
-            if 0.85 <= ratio < 1.0:
-                done.add((d1, d2))
+            # Sequential invoice numbers and explicit revision suffixes identify
+            # different documents. Only flag plausible OCR substitutions.
+            if v1.translate(confusables) == v2.translate(confusables):
+                ratio = difflib.SequenceMatcher(None, v1, v2).ratio()
                 add_flag("NEAR_DUPLICATE", "low", "doc", p2,
                          f"{p2} looks like a scanned/degraded copy of {p1} "
                          f"(invoice {v2} vs {v1}, similarity {ratio:.2f}). "
@@ -592,32 +625,61 @@ def _check_duplicates(conn, doc2sup, add_flag):
                          d2)
 
 
-def _check_ap(conn, inputs, suppliers, add_flag):
-    vendors_map = {}
-    for comp, item in inputs.items():
-        if item.get("vendor_code"):
-            vendors_map.setdefault(item["vendor_code"], []).append(comp)
+def _check_ap(conn, doc2sup, add_flag):
+    aliases = {}
+    for c in conn.execute("SELECT subject_ref, value FROM active_claims WHERE predicate='vendor_alias'"):
+        aliases.setdefault(_q(c["value"]).upper(), set()).add(_q(c["subject_ref"]).upper())
     rows = {}
     for c in conn.execute(
             "SELECT * FROM active_claims WHERE subject_type = 'ap_entry' ORDER BY id"):
-        slot = rows.setdefault(_q(c["subject_ref"]), {"source": c})
+        # Supplier A and supplier B can both issue the same invoice number.
+        slot = rows.setdefault((c["doc_id"], c["page"], c["quote"]), {"source": c})
         if c["predicate"] in ("vendor_code", "date", "amount", "currency", "note"):
             slot[c["predicate"]] = _q(c["value"])
-    doc_invs = {r["value"] for r in conn.execute(
-        "SELECT DISTINCT value FROM active_claims WHERE predicate = 'invoice_no'")}
-    for inv, slot in rows.items():
-        if inv in doc_invs:
+    indexed = {}
+    # The same invoice reference can be printed on a packing list or quoted in
+    # an email. Preserve those citations without treating them as supplier invoices.
+    invoice_title = re.compile(r"^(?:(?:commercial|tax|supplier)\s+invoice|invoice|facture|factura)\b", re.I)
+    supporting_title = re.compile(r"^(?:packing list|bon de livraison|liste de colisage|delivery note|"
+                                  r"statement of account|relevé de compte|bill of lading|purchase order)\b", re.I)
+    for c in conn.execute(
+            "SELECT c.doc_id,c.value,d.kind,d.meta_json FROM active_claims c JOIN docs d ON d.id=c.doc_id"
+            " WHERE c.predicate='invoice_no' AND c.subject_type='doc' AND d.kind IN ('pdf','img','txt','docx','xlsx')"):
+        pages = json.loads(c["meta_json"] or "{}").get("pages") or [""]
+        heading = next((line for line in (raw.strip() for raw in pages[0].splitlines()[:24])
+                        if invoice_title.match(line) or supporting_title.match(line)), "")
+        if supporting_title.match(heading):
             continue
-        vendor = slot.get("vendor_code", "?")
-        matches = vendors_map.get(vendor, [])
-        comp = matches[0] if len(matches) == 1 else None
+        indexed.setdefault(_q(c["value"]).upper(), set()).add(doc2sup.get(c["doc_id"]))
+    unreadable = {}
+    for d in conn.execute("SELECT id,path,meta_json FROM docs WHERE duplicate_of IS NULL AND kind IN ('pdf','img')"):
+        meta = json.loads(d["meta_json"] or "{}")
+        if not meta.get("sensitive") and not any(p.strip() for p in meta.get("pages", [])):
+            unreadable[d["id"]] = PurePosixPath(d["path"].replace("\\", "/")).stem.upper()
+    review_scans = {}
+    checked = set()
+    for slot in rows.values():
         source = slot["source"]
-        add_flag("MISSING_DOCUMENT", "medium", "input" if comp else "supplier",
-                 comp or vendor,
+        inv = _q(source["subject_ref"]).upper()
+        vendor = slot.get("vendor_code", "?").upper()
+        mapped = aliases.get(vendor, set())
+        vendor_id = next(iter(mapped)) if len(mapped) == 1 else vendor
+        if (vendor_id, inv) in checked or vendor_id in indexed.get(inv, set()):
+            continue
+        checked.add((vendor_id, inv))
+        # A named scan is a lead, never a verified match. Give the reviewer one
+        # task to read it instead of a second task asserting the invoice is absent.
+        token = re.compile(r"(?<![A-Z0-9-])" + re.escape(inv) + r"(?![A-Z0-9-])")
+        candidates = [did for did, name in unreadable.items() if token.search(name)]
+        if len(candidates) == 1:
+            review_scans.setdefault(candidates[0], []).append((inv, vendor))
+            continue
+        add_flag("MISSING_DOCUMENT", "medium", "supplier", vendor,
                  f"AP register lists invoice {inv} (vendor {vendor}, amount "
                  f"{slot.get('amount', '?')} {slot.get('currency', '')}, "
-                 f"note: '{slot.get('note', '')}'). No indexed invoice number matches this entry. "
-                 + (f"Affects input {comp}." if comp else ""), source["doc_id"], source["id"])
+                 f"note: '{slot.get('note', '')}'). No indexed invoice matches this supplier and number.",
+                 source["doc_id"], source["id"])
+    return review_scans
 
 
 def _check_attachment_refs(conn, inputs, add_flag):
@@ -637,28 +699,30 @@ def _check_attachment_refs(conn, inputs, add_flag):
                  f"and has no linked supplier response.", c["doc_id"], c["id"])
 
 
-def _check_marketing(conn, doc2sup, inputs, add_flag, ):
-    claims = list(conn.execute("SELECT * FROM active_claims WHERE predicate IN"
-                               " ('marketing_claim', 'marketing_iso_claim')"))
-    if not claims:
-        return
-    bad = []
-    for comp, data in inputs.items():
-        doc_evidence = usable_origin_evidence(data["evidence"])
-        codes = {e["country"] for e in doc_evidence}
-        if codes - {"CA"}:
-            bad.append(f"{comp} ({sorted(codes & (codes - {'CA'}))})")
-        elif data["status"] == "unknown" and "service" not in comp.lower():
-            bad.append(f"{comp} (origin unknown)")
-    if bad:
-        c0 = claims[0]
-        doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c0["doc_id"],)).fetchone()
-        add_flag("PUBLIC_CLAIM_CONFLICT", "medium", "product_line",
-                 claims[0]["predicate"],
-                 f"Company publicly claims '{c0['value']}' but documents show: "
-                 + ", ".join(bad) + ". Public claims contradict the evidence - a person "
-                   "must decide what the company tells buyers.",
-                 c0["doc_id"], c0["id"])
+def _check_marketing(conn, suppliers, inputs, product_line, add_flag):
+    # ISO certification, supplier domicile and a material's origin answer
+    # different questions. Only compare an assertion with the matching facts.
+    checked = set()
+    for claim in conn.execute("SELECT * FROM active_claims WHERE predicate='marketing_claim' ORDER BY id"):
+        assertion = claim["value"]
+        if assertion in checked:
+            continue
+        checked.add(assertion)
+        differences = []
+        for comp, data in inputs.items():
+            if assertion == "all inputs sourced from Canadian suppliers":
+                country = suppliers.get(data["vendor_code"], {}).get("country")
+                codes = {country} if country else set()
+            elif assertion == "100% Canadian-made":
+                codes = {e["country"] for e in usable_origin_evidence(data["evidence"])}
+            else:
+                continue
+            if codes - {"CA"}:
+                differences.append(f"{comp} ({', '.join(sorted(codes - {'CA'}))})")
+        if differences:
+            add_flag("PUBLIC_CLAIM_CONFLICT", "medium", "product_line", product_line,
+                     f"Review the claim '{assertion}' against these records: " + ", ".join(differences) + ".",
+                     claim["doc_id"], claim["id"])
 
 
 def _check_currency(conn, inputs, cfg, add_flag):
@@ -696,7 +760,7 @@ def _check_stale(conn, current_eff, cfg, add_flag):
     return stale_docs
 
 
-def _check_noise(conn, add_flag):
+def _check_noise(conn, add_flag, unreadable_invoices):
     for d in conn.execute(
             "SELECT d.*, (SELECT COUNT(*) FROM claims WHERE doc_id = d.id) AS n"
             " FROM docs d WHERE d.duplicate_of IS NULL"):
@@ -709,9 +773,13 @@ def _check_noise(conn, add_flag):
                      d["id"])
             continue
         if meta.get("skipped") or meta.get("error") or (not any(str(page).strip() for page in meta.get("pages", []))):
+            refs = unreadable_invoices.get(d["id"])
+            message = f"No readable source text is available for {d['path']}. Review the original file."
+            if refs:
+                items = ", ".join(f"{number} ({vendor})" for number, vendor in refs)
+                message += f" Its filename matches an AP register entry: {items}. Check the invoice number and supplier on the scan."
             add_flag("UNREADABLE_DOCUMENT", "medium", "doc", d["path"],
-                     f"No readable source text is available for {d['path']}. Review the original file.",
-                     d["id"])
+                     message, d["id"])
             continue
         if d["kind"] in ("manifest", "readme"):
             continue

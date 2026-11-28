@@ -42,14 +42,21 @@ def _cost_rows(conn, product):
             content = "\n".join(json.loads(doc["meta_json"] or "{}").get("pages", []))
             if set(tokens.findall(content.upper())) == {product.upper()}:
                 allowed_docs.add(doc["id"])
-    rows = {}
+    citations = {}
     for c in conn.execute(
-            "SELECT * FROM active_claims WHERE subject_type = 'costsheet' ORDER BY id"):
+            "SELECT * FROM active_claims WHERE subject_type='costsheet' AND predicate IN ('amount','currency')"):
         if allowed_docs is not None and c["doc_id"] not in allowed_docs:
             continue
-        slot = rows.setdefault(c["subject_ref"], {})
-        if c["predicate"] in ("amount", "currency", "note"):
-            slot[c["predicate"]] = c["value"]
+        # Keep amounts and currencies tied to the source row that supplied them.
+        citation = (c["subject_ref"], c["doc_id"], c["page"], c["quote"])
+        field = c["predicate"]
+        value = nonnegative_number(c["value"]) if field == "amount" else (c["value"] or "").strip().upper()
+        citations.setdefault(citation, {}).setdefault(field, set()).add(value)
+    rows = {}
+    for (item, *_), fields in citations.items():
+        amount, currency = fields.get("amount", set()), fields.get("currency", set())
+        entry = (next(iter(amount)), next(iter(currency))) if len(amount) == len(currency) == 1 else None
+        rows.setdefault(item, set()).add(entry)
     return rows
 
 
@@ -86,6 +93,7 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         inputs[row["component_item"]] = {**dict(row), "evidence": evidence}
 
     comps = []
+    unrounded_costs = {}
     usd_seen = False
     for comp, d in inputs.items():
         doc_ev = usable_origin_evidence(d["evidence"])
@@ -107,6 +115,8 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         value = d["ext_std_cost"]
         currency = (d.get("currency") or "").upper()
         value_cad = cad_value(value, currency)
+        if value_cad is not None:
+            unrounded_costs[comp] = value_cad
         if currency == "USD":
             usd_seen = True
 
@@ -127,32 +137,40 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         })
 
     cost = _cost_rows(conn, pl)
-    def cost_amount(name):
-        row = cost.get(name, {})
-        return cad_value(row.get("amount"), row.get("currency"))
-
-    def product_basis(field, fallback):
+    def product_basis(field, fallback_items):
+        nonlocal usd_seen
         rows = conn.execute(
             "SELECT c.value,c.id AS claim_id,c.doc_id,c.page,c.quote,d.path AS document"
             " FROM active_claims c JOIN docs d ON d.id=c.doc_id WHERE c.subject_type='product_cost'"
             " AND upper(trim(c.subject_ref))=upper(?) AND c.predicate=?", (pl, field)).fetchall()
         values = {nonnegative_number(c["value"]) for c in rows}
-        if not rows:
-            return fallback, []
-        return (values.pop() if len(values) == 1 else None), [dict(row) for row in rows]
+        if rows:
+            return (values.pop() if len(values) == 1 else None), [dict(row) for row in rows]
+        total = 0
+        currencies = set()
+        for name in fallback_items:
+            candidates = cost.get(name, set())
+            entry = next(iter(candidates)) if len(candidates) == 1 else None
+            amount = cad_value(*entry) if entry else None
+            if amount is None:
+                return None, []
+            total += amount
+            currencies.add(entry[1])
+        usd_seen |= "USD" in currencies
+        return (total if fallback_items else None), []
 
-    tv, price_rows = product_basis("selling_price_cad", cost_amount("selling_price_per_unit"))
+    tv, price_rows = product_basis("selling_price_cad", ["selling_price_per_unit"])
     legacy_fields = ("direct_labour", "manufacturing_overhead", "inbound_freight",
                      "direct_materials_cad_lines", "fastener_kit")
-    nc_rows = [cost_amount(name) for name in pl_rules.get("net_cost_items", legacy_fields)]
-    unscoped_net = sum(nc_rows) if nc_rows and None not in nc_rows else None
-    nc_total, net_cost_sources = product_basis("net_cost_cad", unscoped_net)
+    nc_total, net_cost_sources = product_basis("net_cost_cad", pl_rules.get("net_cost_items", legacy_fields))
     priced = [c for c in comps if c["value_cad"] is not None]
     complete_costs = bool(comps) and len(priced) == len(comps)
-    total_materials_cad = round(sum(c["value_cad"] for c in priced), 2) if complete_costs else None
-    vnm_floor = sum(c["value_cad"] for c in priced if not c["counts_floor"])
-    vnm_mid = sum(c["value_cad"] for c in priced if c["tier"] >= 2)
-    vnm_ceiling = sum(c["value_cad"] for c in priced
+    # A converted BOM line can be worth less than one cent per finished unit.
+    # Aggregate the source precision, then round the displayed currency and percentage.
+    total_materials_cad = sum(unrounded_costs.values()) if complete_costs else None
+    vnm_floor = sum(unrounded_costs[c["component"]] for c in priced if not c["counts_floor"])
+    vnm_mid = sum(unrounded_costs[c["component"]] for c in priced if c["tier"] >= 2)
+    vnm_ceiling = sum(unrounded_costs[c["component"]] for c in priced
                       if c["codes"] and all(x not in regional for x in c["codes"]))
 
     def _rvc(base, vnm):
@@ -173,13 +191,14 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
             "ceiling": _rvc(nc_total, vnm_ceiling)},
     }
 
-    ca_floor_val = sum(c["value_cad"] for c in priced if c["ca_certain"])
-    ca_ceil_val = sum(c["value_cad"] for c in priced if c["ca_possible"])
+    ca_floor_val = sum(unrounded_costs[c["component"]] for c in priced if c["ca_certain"])
+    ca_ceil_val = sum(unrounded_costs[c["component"]] for c in priced if c["ca_possible"])
+    material_total_display = round(total_materials_cad, 2) if complete_costs else None
     ca_content = {
         "floor": round(ca_floor_val / total_materials_cad * 100, 2) if total_materials_cad else None,
         "ceiling": round(ca_ceil_val / total_materials_cad * 100, 2) if total_materials_cad else None,
         "ca_floor_value": round(ca_floor_val, 2) if complete_costs else None,
-        "materials_total_cad": total_materials_cad,
+        "materials_total_cad": material_total_display,
     }
 
     sensitivity = []
@@ -187,24 +206,23 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         entry = {"component": c["component"], "status": c["status"],
                  "rvc_floor_gain": None, "ca_gain": None}
         if complete_costs and tv and not c["counts_floor"] and (not c["codes"] or regional.intersection(c["codes"])):
-            entry["rvc_floor_gain"] = round(_rvc(tv, vnm_floor - c["value_cad"]) - _rvc(tv, vnm_floor), 2)
+            entry["rvc_floor_gain"] = round(_rvc(tv, vnm_floor - unrounded_costs[c["component"]]) - _rvc(tv, vnm_floor), 2)
         if total_materials_cad and not c["ca_certain"] and c["ca_possible"]:
-            entry["ca_gain"] = round(c["value_cad"] / total_materials_cad * 100, 2)
+            entry["ca_gain"] = round(unrounded_costs[c["component"]] / total_materials_cad * 100, 2)
         if entry["rvc_floor_gain"] or entry["ca_gain"]:
             sensitivity.append(entry)
     sensitivity.sort(key=lambda e: max(e["rvc_floor_gain"] or 0, e["ca_gain"] or 0),
                      reverse=True)
 
     unresolved = []
-    if price_rows and tv is None:
+    if tv is None and (price_rows or len(cost.get("selling_price_per_unit", ())) > 1):
         unresolved.append("Review the product's conflicting selling-price records.")
-    if price_rows and nc_total is None:
+    if nc_total is None:
         unresolved.append("Net-cost basis has not been established for this assembly.")
     if not usd_seen and not fx_resolved and complete_costs:
         fx_basis = "CAD amounts from source records"
     if usd_seen and not fx_resolved:
-        unresolved.append("FX rate for USD inputs not recorded - values are an "
-                          "assumed 1.00 preview, not a result.")
+        unresolved.append("USD amounts use a preview FX rate of 1.00 until a reviewer records the exchange rate.")
     for c in comps:
         if c["value_cad"] is None:
             unresolved.append(f"Cost or currency evidence needed for {c['component']}.")
@@ -225,7 +243,9 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         "fx": {"usd_cad": raw_rate, "source": rate_source,
                "resolved": fx_resolved, "basis": fx_basis,
                "assumed_preview": assumed_preview if usd_seen and not fx_resolved else None},
-        "materials_total_cad": total_materials_cad,
+        "materials_total_cad": material_total_display,
+        "vnm_cad": {case: round(amount, 2) if complete_costs else None
+                    for case, amount in (("floor", vnm_floor), ("mid", vnm_mid), ("ceiling", vnm_ceiling))},
         "inputs": comps,
         "rvc": rvc,
         "canadian_content": ca_content,

@@ -51,7 +51,8 @@ _ENGLISH_MARKERS = ("country of origin", "invoice", "date:", "total:", "terms:")
 
 def detect_language(text: str) -> str:
     t = text.lower()
-    if any(m in t for m in ("país de origen", "pais de origen", "factura", "lista de materiales", "número de pieza", "hecho en", "fabricado en")):
+    if re.search(r"\b(?:pa[ií]s de (?:origen|fabricaci[oó]n)|factura|lista de materiales|"
+                 r"n[uú]mero de (?:pieza|parte)|(?:hech[oa]|fabricad[oa]) en)\b", t):
         return "es"
     fr = sum(1 for m in _FRENCH_MARKERS if m in t)
     en = sum(1 for m in _ENGLISH_MARKERS if m in t)

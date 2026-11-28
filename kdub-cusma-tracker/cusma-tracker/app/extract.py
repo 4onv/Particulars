@@ -153,12 +153,12 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
                          (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         if (isinstance(client, MockLLM) and doc["kind"] in ("pdf", "img", "txt", "eml", "docx")
-                and meta.get("origin_parser_version") != 2):
+                and meta.get("origin_parser_version") != 3):
             if existing:
                 hints = meta.get("hints", {})
                 confidence = "low" if hints.get("scan") or hints.get("ocr") else "medium"
                 stats["claims"] += _refresh_origin_claims(conn, doc, pages, confidence)
-            meta["origin_parser_version"] = 2
+            meta["origin_parser_version"] = 3
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?", (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         managed = set()

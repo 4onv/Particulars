@@ -19,6 +19,7 @@
     <div class="row-body finding-body"><p>{{ f.message }}</p>
       {% if f.evidence_doc_id %}<a class="text-link" href="/doc/{{ f.evidence_doc_id }}{% if f.evidence_claim_id %}?claim={{ f.evidence_claim_id }}#c{{ f.evidence_claim_id }}{% endif %}">{{ icon('file-description') }}{{ f.evidence_path|filename or 'Open source' }}</a>{% endif %}
       {% if evidence_request and (f.subject_ref == evidence_request.component or f.evidence_claim_id == evidence_request.source_claim_id) %}{{ request_link(evidence_request) }}{% endif %}
+      {% if f.kind == 'CONFLICT_ORIGIN' %}<a class="button" href="{{ request.url_for('input_detail', component=f.subject_ref).path }}#compare-sources">Compare conflicting sources</a>{% endif %}
       {% if not public_demo %}<div class="actions">
         {% if f.status == 'open' %}<form method="post" action="/flag/{{ f.id }}/acknowledge"><button class="ghost">Acknowledge</button></form>{% endif %}
         {% if f.status != 'resolved' %}<form method="post" action="/flag/{{ f.id }}/resolve"><button>Mark resolved</button></form>

@@ -5,9 +5,10 @@
 {% if not snapshot.inputs %}<div class="panel"><h2>No bill of materials yet</h2><p class="empty">Run the evidence pipeline for this product line to calculate its content ranges.</p></div>
 {% else %}
 {% set uses_usd = snapshot.inputs|selectattr('currency','equalto','USD')|list %}
+{% set fx_preview = uses_usd and not snapshot.fx.resolved %}
 {% if uses_usd or snapshot.fx.resolved %}
 <div class="notice">
-  <div><strong>{{ 'Recorded exchange rate' if snapshot.fx.resolved else 'Exchange rate needed' }}</strong>
+  <div><strong>{{ 'Recorded exchange rate' if snapshot.fx.resolved else 'Preview · exchange rate missing' }}</strong>
     <p>{% if snapshot.fx.resolved %}1 USD = {{ snapshot.fx.usd_cad }} CAD.{% else %}Estimates use a 1.00 USD/CAD preview until a reviewer records a rate.{% endif %}</p></div>
   {% if not public_demo %}<form method="post" action="/worksheet/fx" class="fx">
     <label for="fx">CAD per USD</label><input type="number" step="any" min="0.000001" name="rate" id="fx" value="{{ snapshot.fx.usd_cad if snapshot.fx.resolved else '' }}" placeholder="e.g. 1.37" required>
@@ -17,7 +18,7 @@
 {% for method, title in [('transaction_value','Transaction value'),('net_cost','Net cost')] %}{% set m=snapshot.rvc[method] %}
   <section class="panel"><div class="panel-header"><div><h2>{{ title }}</h2><p>{{ m.formula }}</p></div></div>
     {% for key,label in [('floor','Conservative floor'),('mid','If pending evidence is approved'),('ceiling','Optimistic ceiling')] %}
-    <div class="measure"><div><strong>{{ label }}</strong>{% if m[key] is number and m.threshold is number %}<small>{{ 'Meets' if m[key] >= m.threshold else 'Below' }} illustrative {{ pct(m.threshold) }} threshold</small>{% endif %}</div><b>{{ pct(m[key]) }}</b></div>
+    <div class="measure"><div><strong>{{ label }}</strong>{% if m[key] is number and fx_preview %}<small>Preview · exchange rate missing</small>{% elif m[key] is number and m.threshold is number %}<small>{{ 'Meets' if m[key] >= m.threshold else 'Below' }} illustrative {{ pct(m.threshold) }} threshold</small>{% endif %}</div><b>{{ pct(m[key]) }}</b></div>
     {% endfor %}
     {% if m.floor is none %}<p class="small">Missing cost evidence for this method.</p>{% endif %}
   </section>{% endfor %}
@@ -28,11 +29,17 @@
   <p class="small">The upper estimate assumes unresolved inputs could be Canadian.</p></section>
 <section class="panel"><h2>Input contributions</h2>
   <div class="table-scroll" role="region" aria-label="Input contribution table" tabindex="0"><table>
-  <thead><tr><th>Material</th><th>Value (CAD)</th><th>Origin codes</th><th>Status</th><th>Counts toward RVC floor</th><th>Canadian content</th></tr></thead>
+  <thead><tr><th>Material</th><th>Value (CAD)</th><th>Origin codes</th><th>Status</th><th>How origin affects the RVC floor</th><th>Canadian content</th></tr></thead>
   <tbody>{% for c in snapshot.inputs %}<tr><td><a href="{{ request.url_for('input_detail', component=c.component).path }}">{{ c.component }}</a></td><td>{{ quantity(c.value_cad) }}</td>
-    <td>{{ c.codes|join(', ') or 'Unknown' }}</td><td>{{ badge(c.status) }}</td><td>{{ 'Yes' if c.counts_floor else 'No' }}</td><td>{{ 'Certain' if c.ca_certain else ('Possible' if c.ca_possible else 'No') }}</td></tr>{% endfor %}</tbody>
+    <td>{{ c.codes|join(', ') or 'Unknown' }}</td><td>{{ badge(c.status) }}</td><td>{% if c.counts_floor and c.status == 'conflict' %}Included. All cited origins are regional.
+    {% elif c.counts_floor and c.distinct_origin_docs >= 2 %}Included. {{ c.distinct_origin_docs }} source documents support the regional origin.{% if c.status == 'declared' %} The floor already includes this material, so approval alone leaves the estimate unchanged.{% endif %}
+    {% elif c.counts_floor %}Included. A reviewer approved regional origin evidence.
+    {% elif c.tier == 1 %}Excluded until a reviewer approves the single regional declaration.
+    {% elif c.status == 'unknown' %}Excluded. Origin evidence is missing.
+    {% elif c.status == 'conflict' %}Excluded while the origin conflict is open.
+    {% else %}Excluded. The cited origin falls outside the region.{% endif %}</td><td>{{ 'Included in floor' if c.ca_certain else ('Upper estimate only' if c.ca_possible else 'Excluded') }}</td></tr>{% endfor %}</tbody>
   </table></div></section>
-<section class="panel"><div class="panel-header"><div><h2>Gaps with the most impact</h2><p>Potential percentage-point change if the cited input is confirmed regional or Canadian.</p></div></div>
+<section class="panel"><div class="panel-header"><div><h2>Gaps with the most impact</h2><p>Potential percentage-point gains if an input is confirmed regional for the transaction-value RVC floor or Canadian for the Canadian material floor.</p></div></div>
   {% for s in snapshot.sensitivity %}<a class="compact-row" href="{{ request.url_for('input_detail', component=s.component).path }}"><div class="grow"><strong>{{ s.component }}</strong><small>{{ s.status|capitalize }}</small></div>
     <span>{% if s.rvc_floor_gain %}RVC +{{ s.rvc_floor_gain }} pts{% endif %}{% if s.rvc_floor_gain and s.ca_gain %} · {% endif %}{% if s.ca_gain %}CA +{{ s.ca_gain }} pts{% endif %}</span>{{ icon('chevron-right') }}</a>{% else %}<p class="empty">No gains identified from current records.</p>{% endfor %}
 </section>

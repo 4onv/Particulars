@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, pct, quantity %}
 {% from 'request_link.html' import request_link %}
-{% block opening %}{% include 'intro.html' %}{% endblock %}
+{% block opening %}{% if public_demo or sample_vault %}{% include 'intro.html' %}{% endif %}{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
@@ -12,16 +12,21 @@
   </div>
 </div>
 
-{% if public_demo and public_demo.state != 'proposed' %}
-<div class="notice sample-result"><div><strong>Fastener origin {{ public_demo.state }}</strong>
+{% if public_demo and public_demo.state == 'proposed' %}
+<div class="notice" data-resume-review hidden><strong>Saved fastener review</strong>
+  {% for state, label in [('approved','Resume approved review'), ('rejected','Resume rejected review'), ('confirmation','Resume supplier confirmation')] %}
+  <a class="button" data-resume-state="{{ state }}" href="/_sample/{{ state }}/" hidden>{{ label }}</a>{% endfor %}
+</div>
+{% elif public_demo %}
+<div class="notice sample-result"><div><strong>{{ 'Fastener origin needs supplier confirmation' if public_demo.state == 'confirmation' else 'Fastener origin ' ~ public_demo.state }}</strong>
   <p>The conservative estimate {% if snapshot.rvc.transaction_value.floor == public_demo.baseline %}stays at {{ pct(public_demo.baseline) }}{% else %}moved from {{ pct(public_demo.baseline) }} to {{ pct(snapshot.rvc.transaction_value.floor) }}{% endif %}. The dossier includes your decision.</p></div>
-  <a class="button" href="/_sample/proposed/">Undo decision</a></div>
+  <a class="button" data-review-target="proposed" href="/_sample/proposed/">Undo decision</a></div>
 {% endif %}
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">
     <div class="assembly-text"><span class="assembly-label">Product line</span><strong>{{ product_line }}</strong>
     <span>{{ product_name or 'Material review' }}</span></div>
-    <img src="/static/images/bracket-study.webp" width="220" height="165" alt="" title="Illustrative bracket">
+    {% if sample_vault %}<img src="/static/images/bracket-study.webp" width="220" height="165" alt="" title="Illustrative bracket">{% endif %}
     <span class="assembly-link">{{ icon('layers-subtract') }} Bill of materials {{ icon('arrow-right') }}</span>
   </a>
   {% set metrics = [

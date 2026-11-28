@@ -4,6 +4,19 @@
 {% block content %}
 <a class="back-link" href="/#materials">{{ icon('arrow-left') }} Material inputs</a>
 <div class="page-heading"><div><h1>{{ input.component_item }}</h1><p>{{ input.description }}</p></div>{{ badge(input.status) }}</div>
+{% if conflicting_sources|length > 1 %}
+<section class="panel" id="compare-sources">
+  <h2>Compare conflicting sources</h2>
+  <div class="lower-grid">
+    {% for source in conflicting_sources %}
+    <div><h3>{{ 'Mill report' if source.type == 'mill' else 'Origin statement' }} · {{ source.country }}</h3>
+      <blockquote class="evi">{{ source.quote }}</blockquote>
+      <a class="text-link" href="/doc/{{ source.doc_id }}?claim={{ source.claim_id }}#c{{ source.claim_id }}">Read {{ source.path|filename }} {{ icon('arrow-right') }}</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% if evidence_request and evidence_request.component == input.component_item %}
 <div class="notice"><div><strong>Attachment {{ evidence_request.attachment }}</strong>
   <p>{{ {'draft':'The supplier invoice refers to a separate origin declaration.','received':'The supplier response is ready for review.','verified':'A reviewer verified the origin against the supplier declaration.'}[evidence_request.stage] }}</p></div>

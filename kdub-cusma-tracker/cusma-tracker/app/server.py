@@ -39,9 +39,10 @@ def back_to_review(request, fallback):
     return RedirectResponse(fallback, 303)
 
 
-def create_app(cfg=None, *, public_demo=None):
+def create_app(cfg=None, *, public_demo=None, rules=None):
     cfg = cfg or load_config()
-    rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
+    if rules is None:
+        rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
     app = FastAPI(title=APP_NAME, docs_url="/api/docs")
     app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
@@ -113,7 +114,15 @@ def create_app(cfg=None, *, public_demo=None):
         hs = [dict(r) for r in c.execute(
             "SELECT * FROM hs_suggestions WHERE subject_ref = ?", (component,))]
         c.close()
-        ctx.update({"input": dict(row), "evidence": evidence, "flags": flags, "hs": hs})
+        comparison = {}
+        if row["status"] == "conflict":
+            for source in evidence:
+                if (source["type"] in ("origin", "mill") and source.get("country")
+                        and not source.get("historical") and not source.get("pending_check")
+                        and source.get("claims_status") != "rejected" and source.get("quote")):
+                    comparison.setdefault(source["country"], source)
+        ctx.update({"input": dict(row), "evidence": evidence, "flags": flags, "hs": hs,
+                    "conflicting_sources": list(comparison.values())})
         return templates.TemplateResponse(request, "input_detail.html", ctx)
 
     # ----------------------------- supplier evidence request -----------------------------

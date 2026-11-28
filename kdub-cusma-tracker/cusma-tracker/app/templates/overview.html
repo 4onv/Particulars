@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ product_line }} — origin &amp; content status</h1>
+
+<div class="notice">
+  Every number below traces to document evidence. Nothing is "qualified":
+  the app shows what the documents support, what is missing, and what a person must resolve.
+</div>
+
+{% if demands %}
+<h2>Open buyer demands</h2>
+<div class="card">
+  {% for d in demands %}
+  <div>
+    <span class="badge {{ 'high' if d.predicate == 'demand_cusma' else 'medium' }}">{{ d.predicate }}</span>
+    {{ d.value }} — from <a href="/doc/{{ d.doc_id }}">{{ d.dpath }}</a>
+    <span class="small">(claim #{{ d.id }}, {{ d.status }})</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if snapshot %}
+<div class="kpis">
+  <div class="kpi"><div class="k">RVC (transaction value)</div>
+    <div class="v">{{ snapshot.rvc.transaction_value.floor }}–{{ snapshot.rvc.transaction_value.ceiling }}%</div>
+    <div class="small">floor–ceiling, illustrative threshold {{ snapshot.rvc.transaction_value.threshold }}%</div></div>
+  <div class="kpi"><div class="k">Canadian content</div>
+    <div class="v {% if snapshot.canadian_content.ceiling - snapshot.canadian_content.floor > 20 %}caution{% endif %}">
+      {{ snapshot.canadian_content.floor }}–{{ snapshot.canadian_content.ceiling }}%</div>
+    <div class="small">wide range = unresolved gaps</div></div>
+  <div class="kpi"><div class="k">Unresolved gaps</div>
+    <div class="v bad">{{ snapshot.unresolved|length }}</div>
+    <div class="small">{{ snapshot.fx.basis if not snapshot.fx.resolved else 'FX recorded' }}</div></div>
+</div>
+{% endif %}
+
+<h2>Inputs (from current BOM)</h2>
+<table>
+  <tr><th>Component</th><th>Description</th><th>Qty</th><th>Cost ({{ "per unit" }})</th><th>Supplier</th>
+      <th>Origin</th><th>Status</th><th>Evidence</th><th>Open flags</th></tr>
+  {% for i in inputs %}
+  <tr>
+    <td><a href="/input/{{ i.component_item }}">{{ i.component_item }}</a></td>
+    <td>{{ i.description }}</td>
+    <td>{{ i.qty_per }} {{ i.uom }}</td>
+    <td>{{ i.ext_std_cost }} {{ i.currency }}</td>
+    <td>{{ i.vendor_code or "?" }}</td>
+    <td>{{ i.origin_country or "—" }}</td>
+    <td><span class="badge {{ i.status }}">{{ i.status }}</span></td>
+    <td>{{ i.evidence_count }}</td>
+    <td>{% if i.open_flags %}<span class="badge high">{{ i.open_flags }}</span>{% else %}<span class="badge verified">0</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Priority flags</h2>
+<div class="grid">
+  <div class="card">
+    <h3>High / medium</h3>
+    {% for f in high_flags %}
+    <p style="margin:6px 0">
+      <span class="badge {{ f.severity }}">{{ f.severity }}</span>
+      <b>{{ f.kind }}</b> — {{ f.message }}
+      {% if f.evidence_doc_id %}<a class="small" href="/doc/{{ f.evidence_doc_id }}">[source]</a>{% endif %}
+    </p>
+    {% endfor %}
+    {% if not high_flags %}<p class="small">No open high/medium flags.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h3>Flag mix (open)</h3>
+    <table>
+      {% for f in flags_by_kind %}
+      <tr><td>{{ f.kind }}</td><td><span class="badge {{ f.severity }}">{{ f.severity }}</span></td><td>{{ f.n }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="small"><a href="/flags">Full flag board →</a></p>
+  </div>
+</div>
+
+<div class="nav">
+  <form method="post" action="/pipeline/rebuild" class="inline">
+    <button class="ghost" type="submit">Re-run reconcile + calc (keeps approvals)</button>
+  </form>
+</div>
+{% endblock %}

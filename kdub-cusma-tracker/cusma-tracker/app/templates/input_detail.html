@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ input.component_item }}</h1>
+<div class="small">{{ input.description }} · qty {{ input.qty_per }} {{ input.uom }} ·
+ std cost {{ input.std_cost }} · ext {{ input.ext_std_cost }} {{ input.currency }} ·
+ supplier {{ input.vendor_code or '?' }} · BOM rev {{ input.revision }} (eff {{ input.eff_date }})</div>
+
+<p>Origin status: <span class="badge {{ input.status }}">{{ input.status }}</span>
+ resolved country: <b>{{ input.origin_country or "—" }}</b></p>
+
+<h2>Evidence chain (every value cites its source)</h2>
+{% for e in evidence %}
+<div class="card">
+  <div>
+    <span class="badge {{ 'verified' if e.type in ('origin','mill') else ('low' if e.type in ('draft','uncertainty') else 'medium') }}">{{ e.type }}</span>
+    {% if e.country %}<b>{{ e.country }}</b>{% endif %}
+    <span class="small">{{ e.raw }}</span>
+    {% if e.language == 'fr' %}<span class="badge fr">FR</span>{% endif %}
+    {% if e.claims_status %}<span class="badge {{ e.claims_status }}">claim {{ e.claims_status }}</span>{% endif %}
+  </div>
+  {% if e.quote %}
+  <blockquote class="evi">"{{ e.quote }}"
+    {% if e.doc_id %}— <a href="/doc/{{ e.doc_id }}?claim={{ e.claim_id }}">{{ e.path }} p{{ e.page }}</a>{% else %}— {{ e.path }}{% endif %}
+  </blockquote>
+  {% endif %}
+  {% if e.claims_status and e.claims_status != 'approved' %}
+  <form method="post" action="/claim/{{ e.claim_id }}/approve" class="inline">
+    <button type="submit">Approve evidence</button>
+  </form>
+  <form method="post" action="/claim/{{ e.claim_id }}/reject" class="inline">
+    <button class="warn" type="submit">Reject</button>
+  </form>
+  {% elif e.claims_status == 'approved' %}
+  <form method="post" action="/claim/{{ e.claim_id }}/repropose" class="inline">
+    <button class="ghost" type="submit">Undo approval</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% if not evidence %}<div class="card small">No evidence attached to this input yet.</div>{% endif %}
+
+<h2>HS code suggestions (person confirms)</h2>
+<table>
+  <tr><th>HS code</th><th>Description</th><th>Status</th><th>Actions</th></tr>
+  {% for h in hs %}
+  <tr>
+    <td><b>{{ h.hs_code }}</b></td><td>{{ h.description }}</td>
+    <td><span class="badge {{ h.status }}">{{ h.status }}</span></td>
+    <td>
+      {% if h.status != 'confirmed' %}
+      <form method="post" action="/hs/{{ h.id }}/confirm" class="inline"><button type="submit">Confirm</button></form>
+      {% endif %}
+      {% if h.status != 'rejected' %}
+      <form method="post" action="/hs/{{ h.id }}/reject" class="inline"><button class="warn" type="submit">Reject</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="small">Suggested codes are seeds for a person to confirm against the current tariff
+schedule — they are never treated as classification.</p>
+
+<h2>Flags on this input</h2>
+{% for f in flags %}
+<div class="card">
+  <span class="badge {{ f.severity }}">{{ f.severity }}</span> <b>{{ f.kind }}</b> — {{ f.message }}
+  {% if f.status != 'resolved' %}
+  <form method="post" action="/flag/{{ f.id }}/acknowledge" class="inline"><button class="ghost" type="submit">Acknowledge</button></form>
+  <form method="post" action="/flag/{{ f.id }}/resolve" class="inline"><button type="submit">Mark resolved</button></form>
+  {% endif %}
+</div>
+{% else %}
+<div class="card small">No flags recorded for this input.</div>
+{% endfor %}
+{% endblock %}

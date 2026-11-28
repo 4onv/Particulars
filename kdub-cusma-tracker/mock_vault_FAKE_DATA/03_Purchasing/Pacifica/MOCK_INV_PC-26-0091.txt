@@ -1,0 +1,18 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+PACIFICA COMPONENTS (EXAMPLE) LTD. - DISTRIBUTION
+Unit 7 Meridian Business Park
+orders@pacificacomp.example
+
+Invoice No: PC-26-0091                        Date: 2026-03-21
+Re: Your PO-26-0304
+
+Qty          Description                                    Unit Price      Amount
+2,000 EA     Rubber isolator pad 40A durometer               $2.50         $5,000.00
+
+Country of origin: see Attachment A-1 (country of origin declaration)
+Note: goods shipped from regional fulfilment warehouse.
+
+Terms: Net 30. Currency: CAD. Total: $5,000.00
+---
+MOCK/FAKE data - fictitious invoice created for pipeline testing only.

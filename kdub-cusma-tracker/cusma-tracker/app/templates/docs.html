@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Documents in the evidence store</h1>
+<table>
+  <tr><th>Path</th><th>Kind</th><th>Language</th><th>SHA-256 (short)</th><th>Claims</th><th>Notes</th></tr>
+  {% for d in docs %}
+  <tr>
+    <td><a href="/doc/{{ d.id }}">{{ d.path }}</a></td>
+    <td>{{ d.kind }}</td>
+    <td>{{ d.language or "?" }}{% if d.language == 'fr' %} <span class="badge fr">FR</span>{% endif %}</td>
+    <td class="small" style="font-family:var(--mono)">{{ d.sha256[:12] }}…</td>
+    <td>{{ d.nclaims }}</td>
+    <td class="small">
+      {% if d.duplicate_of %}<span class="badge low">duplicate of {{ d.dup_path }}</span>{% endif %}
+      {% if 'sensitive' in (d.meta_json or '') %}<span class="badge high">sensitive — quarantined</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

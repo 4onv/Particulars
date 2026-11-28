@@ -1,0 +1,20 @@
+X-Mock-Note: [MOCK / FAKE DATA - synthetic test fixture - not real correspondence]
+From: marcus.diaz@bramhaven.example
+To: purchasing@bramhaven.example
+Subject: where do the Pacifica pads actually come from?
+Date: Wed, 30 Sep 2026 14:02:11 -0400
+
+Team,
+
+Following up on the isolator pads (BOM line PC-ISOPAD-40A). We switched
+to Pacifica Components in the spring. The old pads came from a shop in
+Brampton, if I remember right? I have asked Pacifica twice for origin
+papers - their invoice just says "see Attachment A-1", which nobody can
+find. So I honestly don't know if these are US or overseas product.
+
+Also - our company profile says "100% Canadian-made". That used to be
+true when we bought domestic fasteners, but we have been on Boltamer
+(Ohio) since last year. Is that claim still accurate? The website says
+the same thing.
+
+- Marcus

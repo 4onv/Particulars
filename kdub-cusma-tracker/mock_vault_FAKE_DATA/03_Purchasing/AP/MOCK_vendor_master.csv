@@ -1,0 +1,10 @@
+vendor_id,vendor_code,vendor_name,address1,city,prov_state,postal,country,phone,email,currency,terms,tax_reg,status,created
+V0201,MV,"Les Métaux Viger (Exemple) Inc.","2100, rue des Tôliers",Saint-Jean-sur-Richelieu,QC,J3B 9Z9,CA,450-555-0231,facturation@metauxviger.example,CAD,Net 30,TPS 100000002 RT0001 (exemple),Active,2024-06-14
+V0202,NL,Northline Steel Service (Example) Inc.,88 Wharf Road,Hamilton,ON,L8L 9Z9,CA,905-555-0222,ap@northline.example,CAD,Net 30,,Active,2022-09-02
+V0203,BA,"Boltamer Fasteners (Example) LLC",4020 Foundry Parkway,Dayton,OH,45404,US,937-555-0233,sales@boltamer.example,USD,Net 15,,Active,2025-02-11
+V0204,PC,Pacifica Components (Example) Ltd.,Unit 7 Meridian Business Park,,,,,604-555-0244,orders@pacificacomp.example,CAD,Net 30,,Active,2026-04-19
+V0205,KP,Kitchener Powder Coating (Example) Ltd.,45 Ore Court,Kitchener,ON,N2C 9Z9,CA,519-555-0255,office@kpc.example,CAD,Net 15,,Active,2021-03-19
+V0206,WC,"WeldCo Supplies (Example)",12 Industrial Road,Kitchener,ON,N2E 9Z9,CA,519-555-0266,sales@weldco.example,CAD,COD,,Active,2019-08-30
+
+# ERP vendor export 2026-10-30; 6 records
+# MOCK/FAKE data - fictitious company created for pipeline testing, not part of the K-Dub Hacks data room

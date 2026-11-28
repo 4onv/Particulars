@@ -1,0 +1,170 @@
+"""SQLite evidence store. The claim is the core record; everything downstream
+(inputs, flags, RVC snapshots, the UI, exports) is a view over claims.
+
+Schema notes:
+- claims.quote/page attach every proposed value to its source document.
+- claims.status in (proposed, approved, rejected) - AI only ever proposes.
+- doc-level claims use subject_type='doc' and subject_ref=str(doc.id);
+  entity claims use the entity key (vendor_code, component_item, invoice_no...).
+- flags are derived facts: rebuildable at any time. acknowledge/resolve states
+  are preserved across rebuilds by matching (kind, subject_ref, message).
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS docs (
+  id INTEGER PRIMARY KEY,
+  path TEXT NOT NULL,
+  abs_path TEXT,
+  sha256 TEXT NOT NULL,
+  kind TEXT,
+  language TEXT,
+  pages INTEGER DEFAULT 1,
+  size_bytes INTEGER,
+  duplicate_of INTEGER,
+  ingested_at TEXT,
+  meta_json TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS claims (
+  id INTEGER PRIMARY KEY,
+  doc_id INTEGER NOT NULL,
+  page INTEGER DEFAULT 1,
+  quote TEXT,
+  subject_type TEXT NOT NULL,
+  subject_ref TEXT NOT NULL,
+  predicate TEXT NOT NULL,
+  value TEXT,
+  value_type TEXT DEFAULT 'text',
+  language TEXT DEFAULT 'en',
+  confidence TEXT DEFAULT 'medium',
+  status TEXT DEFAULT 'proposed',
+  note TEXT DEFAULT '',
+  created_at TEXT,
+  reviewed_at TEXT,
+  reviewed_by TEXT
+);
+CREATE TABLE IF NOT EXISTS suppliers (
+  id INTEGER PRIMARY KEY,
+  vendor_code TEXT UNIQUE,
+  name TEXT,
+  normalized_name TEXT,
+  country TEXT,
+  currency TEXT,
+  provenance TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS inputs (
+  id INTEGER PRIMARY KEY,
+  product_line TEXT,
+  component_item TEXT UNIQUE,
+  description TEXT,
+  qty_per REAL,
+  uom TEXT,
+  std_cost REAL,
+  ext_std_cost REAL,
+  currency TEXT,
+  vendor_code TEXT,
+  supplier_id INTEGER,
+  revision TEXT,
+  eff_date TEXT,
+  status TEXT DEFAULT 'unknown',
+  origin_country TEXT,
+  evidence_json TEXT DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS hs_suggestions (
+  id INTEGER PRIMARY KEY,
+  subject_ref TEXT,
+  hs_code TEXT,
+  description TEXT,
+  rationale TEXT DEFAULT '',
+  source TEXT DEFAULT 'seed',
+  status TEXT DEFAULT 'proposed',
+  created_at TEXT,
+  reviewed_at TEXT,
+  reviewed_by TEXT
+);
+CREATE TABLE IF NOT EXISTS flags (
+  id INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL,
+  severity TEXT DEFAULT 'info',
+  subject_type TEXT DEFAULT '',
+  subject_ref TEXT DEFAULT '',
+  message TEXT NOT NULL,
+  evidence_doc_id INTEGER,
+  evidence_claim_id INTEGER,
+  status TEXT DEFAULT 'open',
+  created_at TEXT,
+  resolved_at TEXT
+);
+CREATE TABLE IF NOT EXISTS rvc_runs (
+  id INTEGER PRIMARY KEY,
+  created_at TEXT,
+  fx_usd_cad REAL,
+  fx_source TEXT,
+  snapshot_json TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY,
+  ts TEXT,
+  actor TEXT,
+  action TEXT,
+  entity_type TEXT,
+  entity_id TEXT,
+  before_json TEXT,
+  after_json TEXT
+);
+CREATE TABLE IF NOT EXISTS llm_cache (
+  key TEXT PRIMARY KEY,
+  response TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS kv (
+  k TEXT PRIMARY KEY,
+  v TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_claims_subject ON claims(subject_type, subject_ref);
+CREATE INDEX IF NOT EXISTS idx_claims_doc ON claims(doc_id);
+CREATE INDEX IF NOT EXISTS idx_flags_status ON flags(status);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def connect(db_path: str | Path) -> sqlite3.Connection:
+    db_path = Path(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def audit(conn: sqlite3.Connection, actor: str, action: str,
+          entity_type: str = "", entity_id: str = "",
+          before: dict | None = None, after: dict | None = None) -> None:
+    conn.execute(
+        "INSERT INTO audit_log (ts, actor, action, entity_type, entity_id, before_json, after_json)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (now(), actor, action, entity_type, str(entity_id),
+         json.dumps(before, ensure_ascii=False) if before is not None else None,
+         json.dumps(after, ensure_ascii=False) if after is not None else None),
+    )
+    conn.commit()
+
+
+def kv_set(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute("INSERT INTO kv (k, v) VALUES (?, ?)"
+                 " ON CONFLICT(k) DO UPDATE SET v = excluded.v", (key, value))
+    conn.commit()
+
+
+def kv_get(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    row = conn.execute("SELECT v FROM kv WHERE k = ?", (key,)).fetchone()
+    return row["v"] if row else default

@@ -1,0 +1,20 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+NORTHLINE STEEL SERVICE (EXAMPLE) INC.
+88 Wharf Road, Hamilton, Ontario
+
+Invoice No: NL-26-1107                        Date: 2026-02-26
+Bill to: Bramhaven Precision (Example) Inc., Brantford, Ontario
+Your PO: PO-26-0211
+
+Qty        Description                              Unit Price      Amount
+40 SH      Hot rolled sheet 4.76mm 44W              $128.40         $5,136.00
+Material spec: CSA G40.21-44W
+Heat No: 552301 (mill test report attached)
+
+Country of origin: Canada
+Rolled and processed at our Hamilton facility.
+
+Terms: Net 30. Currency: CAD. Total: $5,136.00
+---
+MOCK/FAKE data - fictitious invoice created for pipeline testing only.

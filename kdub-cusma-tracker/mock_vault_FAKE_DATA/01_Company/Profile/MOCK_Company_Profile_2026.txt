@@ -1,0 +1,27 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+BRAMHAVEN PRECISION (EXAMPLE) INC. - COMPANY PROFILE 2026
+=========================================================
+
+About us: Bramhaven Precision (Example) Inc. is a 40-person precision
+machining and fabrication shop in Brantford, Ontario, serving equipment
+and automotive customers across North America and Europe.
+
+Capabilities: CNC machining, laser cutting, press braking, MIG/TIG
+welding, welding of steel and aluminum assemblies, outsourced powder
+coating, assembly and design support.
+
+WHY BRAMHAVEN:
+
+* Built 100% Canadian-made. Every Bramhaven bracket - steel, aluminum,
+  hardware and finish - is made from Canadian materials in our
+  Brantford plant.
+* ISO 9001:2015 certified quality management system.
+* Fully documented domestic supply chain.
+* All input materials sourced from Canadian suppliers.
+
+Product lines include the BRK-2200 stanchion mount bracket assembly.
+Contact: sales@bramhaven.example | 519-555-0100
+
+---
+MOCK/FAKE data - fictitious company created for pipeline testing only.

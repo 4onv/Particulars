@@ -1,0 +1,10 @@
+invoice_no,vendor_code,vendor_name,date,currency,amount,status,notes
+NL-26-1107,V0202,Northline Steel Service (Example) Inc.,2026-02-26,CAD,5136.00,Paid,
+MV-26-0231,V0201,"Les Métaux Viger (Exemple) Inc.",2026-03-14,CAD,4416.00,Paid,
+BA-26-0582,V0203,"Boltamer Fasteners (Example) LLC",2026-03-05,USD,675.00,Paid,
+PC-26-0091,V0204,Pacifica Components (Example) Ltd.,2026-03-21,CAD,5000.00,Paid,
+KP-26-0214,V0205,Kitchener Powder Coating (Example) Ltd.,2026-02-08,CAD,2100.00,Paid,no document on file
+WC-26-0077,V0206,"WeldCo Supplies (Example)",2026-01-30,CAD,185.00,Paid,no document on file
+
+# AP invoice register export 2026-11-14; direct entry rows
+# MOCK/FAKE data - fictitious company created for pipeline testing, not part of the K-Dub Hacks data room

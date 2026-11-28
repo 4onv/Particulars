@@ -1,0 +1,11 @@
+item,amount,currency,notes
+direct_materials_cad_lines,61.55,CAD,alu 18.40 + steel 32.10 + coating 4.20 + pads 5.00 + wire 1.85 (per BRK-2200 unit, BOM rev C)
+fastener_kit,6.75,USD,invoice BA-26-0582
+direct_labour,38.75,CAD,per unit
+manufacturing_overhead,12.30,CAD,standard rate 2026
+inbound_freight,3.10,CAD,per unit
+total_cost_per_unit,115.70,CAD,plus 6.75 USD fastener line (FX rate not on file)
+selling_price_per_unit,142.50,CAD,effective 2026-01-01
+
+# costing sheet BRK-2200, prepared 2026-03-20
+# MOCK/FAKE data - fictitious company created for pipeline testing, not part of the K-Dub Hacks data room

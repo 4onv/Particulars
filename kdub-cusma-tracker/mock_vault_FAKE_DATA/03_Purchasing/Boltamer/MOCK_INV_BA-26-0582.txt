@@ -1,0 +1,17 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+BOLTAMER FASTENERS (EXAMPLE) LLC
+4020 Foundry Parkway, Dayton, Ohio 45404, USA
+
+Invoice No: BA-26-0582                        Date: 2026-03-05
+Ship to: Bramhaven Precision (Example) Inc., Brantford, ON, Canada
+Your PO: PO-26-0299
+
+Qty          Description                                    Unit Price      Amount
+100 KITS     M10x40 hex bolt + nut, black oxide               $6.75         $675.00
+
+Country of origin: U.S.A.
+Product of U.S.A. FOB Dayton, Ohio.
+Terms: Net 15. Currency: USD. Total: $675.00 USD
+---
+MOCK/FAKE data - fictitious invoice created for pipeline testing only.

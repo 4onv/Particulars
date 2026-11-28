@@ -1,0 +1,15 @@
+[MOCK / FAKE DATA - synthetic test fixture]
+[SCANNED COPY - OCR TEXT, PAGE SKEW, DEGRADED READ QUALITY]
+
+FACTURE / INVOICE
+Les Metaux Viger (Exemple) Inc.
+2100, rue des Tdiers, Saint-Jean-sur-Richelieu (Qu6bec) J3B 9Z9
+
+Facture n0 MV-26-023l                              Date : 2O26-O3-l4
+Client : Bramhaven Precisi0n WOrks (Example) Inc., BrantfOrd (OntariO)
+Votre commande : PO-26-0207
+
+P1ace a1uminium 6O6l-T6 6,35 mm      24      184,OO $ CAD     4 4l6,OO $ CAD
+
+Pays d'0rigine : Can ada
+T0tal : 4 4l6,OO $ CAD

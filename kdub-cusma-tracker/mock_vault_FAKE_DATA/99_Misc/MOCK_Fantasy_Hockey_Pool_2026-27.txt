@@ -1,0 +1,12 @@
+[MOCK / FAKE DATA - irrelevant noise file, included to test noise filtering]
+
+BRAMHAVEN FANTASY HOCKEY POOL 2026-27
+Draft sheet - $20 entry
+
+Marcus:  McDavid, Draisaitl, Hedman
+Steve:  Matthews, Makar, Hellebuyck
+Dan:    Kucherov, Panarin, Hughes
+Joan:   Bedard, Pettersson, Werenski
+
+Leader after week 3: Marcus (114 pts)
+Reminder: trash talk belongs in the group chat, not the AP inbox.

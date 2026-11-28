@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Export dossier</h1>
+<div class="notice">
+  The dossier is generated from <b>the current evidence state</b>. If claims are still
+  <i>proposed</i>, the export says so — an unfinished review is visibly unfinished.
+  {{ review.approved }} claims approved / {{ review.proposed }} pending.
+</div>
+<div class="nav">
+  <a class="btn" href="/export/latest/json">Download dossier (JSON)</a>
+  <a class="btn" href="/export/latest/csv">Download per-input table (CSV)</a>
+</div>
+{% if files %}
+<div class="card small">Generated: {{ files.json }} and {{ files.csv }}</div>
+{% endif %}
+{% endblock %}

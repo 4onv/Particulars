@@ -1,0 +1,22 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+CERTIFICATE OF REGISTRATION - QUALITY MANAGEMENT SYSTEM
+QMS Certifications Inc. (Example), Toronto, Ontario
+
+Certificate No.: QMS-CA-2022-3391
+
+This is to certify that:
+
+Bramhaven Precision (Example) Inc.
+Brantford, Ontario
+
+complies with ISO 9001:2015 for the scope:
+precision machining and fabrication of metal brackets and welded assemblies.
+
+Issue date: 2022-08-10
+Expiry date: 2025-08-09
+
+(printed hardcopy scanned for records)
+---
+MOCK/FAKE data - fictitious certificate created for pipeline testing only.
+No real certification body or company is referenced.

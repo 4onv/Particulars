@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Flag board</h1>
+<div class="nav">
+  <a class="btn" href="/flags?status=open">Open</a>
+  <a class="btn" href="/flags?status=acknowledged">Acknowledged</a>
+  <a class="btn" href="/flags?status=resolved">Resolved</a>
+  <a class="btn" href="/flags?status=all">All</a>
+</div>
+<table>
+  <tr><th>Severity</th><th>Kind</th><th>Subject</th><th>Message &amp; evidence</th><th>Status</th><th>Actions</th></tr>
+  {% for f in flags %}
+  <tr>
+    <td><span class="badge {{ f.severity }}">{{ f.severity }}</span></td>
+    <td><b>{{ f.kind }}</b></td>
+    <td class="small">{{ f.subject_ref }}</td>
+    <td>{{ f.message }}
+      {% if f.evidence_doc_id %}<a class="small" href="/doc/{{ f.evidence_doc_id }}">[open source doc]</a>{% endif %}</td>
+    <td><span class="badge {{ 'verified' if f.status == 'resolved' else ('medium' if f.status == 'acknowledged' else 'high') }}">{{ f.status }}</span></td>
+    <td>
+      {% if f.status == 'open' %}
+      <form method="post" action="/flag/{{ f.id }}/acknowledge" class="inline"><button class="ghost" type="submit">Ack</button></form>
+      {% endif %}
+      {% if f.status != 'resolved' %}
+      <form method="post" action="/flag/{{ f.id }}/resolve" class="inline"><button type="submit">Resolve</button></form>
+      {% else %}
+      <form method="post" action="/flag/{{ f.id }}/reopen" class="inline"><button class="ghost" type="submit">Reopen</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="small">No flags under this filter.</td></tr>
+  {% endfor %}
+</table>
+<p class="small">Flags are derived, rebuildable facts about the evidence. Acknowledged/resolved
+states survive pipeline re-runs — this board is the review queue.</p>
+{% endblock %}

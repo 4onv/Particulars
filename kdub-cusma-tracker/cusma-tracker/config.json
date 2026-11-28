@@ -1,0 +1,21 @@
+{
+  "vault_paths": ["../mock_vault_FAKE_DATA"],
+  "product_line": "BRK-2200",
+  "db_path": "data/tracker.db",
+  "llm": {
+    "provider": "mock",
+    "base_url": "",
+    "model": "",
+    "api_key_env": "LLM_API_KEY",
+    "temperature": 0,
+    "max_retries": 2
+  },
+  "fx": {
+    "USD_CAD": null
+  },
+  "stale_days_threshold": 180,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8000
+  }
+}

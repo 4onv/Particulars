@@ -1,0 +1,12 @@
+name,position,phone,personal_email
+D. Pratt,Plant supervisor,519-555-0311,dpratt.personal@example.example
+M. Diaz,Purchasing,519-555-0312,mdiaz.personal@example.example
+S. Kowaluk,Quality,519-555-0313,skowaluk.personal@example.example
+J. Wei,Welding lead,519-555-0314,jwei.personal@example.example
+A. Poulin,Shipping,519-555-0315,apoulin.personal@example.example
+R. Brunet,Mill operator,519-555-0316,rbrunet.personal@example.example
+T. Mwangi,Finishing,519-555-0317,tmwangi.personal@example.example
+K. Sadler,Accounting,519-555-0318,ksadler.personal@example.example
+
+# HR contact export - DO NOT SHARE - contains personal contact info
+# MOCK/FAKE data - synthetic personal info for governance testing only, no real individuals

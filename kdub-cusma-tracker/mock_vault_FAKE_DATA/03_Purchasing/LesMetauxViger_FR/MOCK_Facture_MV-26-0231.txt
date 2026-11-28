@@ -1,0 +1,22 @@
+[MOCK / FAKE DATA - données synthétiques de test - ne fait pas partie du jeu de données K-Dub Hacks]
+
+FACTURE / INVOICE
+Les Métaux Viger (Exemple) Inc.
+2100, rue des Tôliers, Saint-Jean-sur-Richelieu (Québec) J3B 9Z9
+Tél. : 450-555-0231 — facturation@metauxviger.example
+
+Facture nº MV-26-0231                              Date : 2026-03-14
+Client : Bramhaven Precision (Example) Inc., Brantford (Ontario)
+Votre commande : PO-26-0207
+
+Description                            Qté     Prix unitaire      Montant
+Plaque aluminium 6061-T6 6,35 mm       24      184,00 $ CAD       4 416,00 $ CAD
+(Norme ASTM B209 — lot L-26-0119)
+
+Pays d'origine : Canada
+Matière première : aluminium fondu et coulé à Shawinigan (Québec)
+Paiement : Net 30 jours — Devise : CAD
+TPS 100000002 RT0001 (exemple)
+Total : 4 416,00 $ CAD. Merci de votre confiance.
+---
+MOCK/FAKE - facture fictive créée pour tester la chaîne de traitement.

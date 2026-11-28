@@ -1,0 +1,18 @@
+[MOCK / FAKE DATA - synthetic test fixture - not part of the K-Dub Hacks data room]
+
+MILL TEST REPORT - EN 10204 TYPE 3.1
+Northline Steel Service (Example) Inc., Hamilton, Ontario
+
+Report No: NL-MTR-26-0093          Date: 2026-02-26          Heat No: 552301
+Invoice ref: NL-26-1107
+Product: Hot-rolled steel sheet 4.76 mm, CSA G40.21-44W
+Chemical composition: C 0.18%  Mn 1.10%  P 0.012%  S 0.006%
+Mechanical: Yield 315 MPa. Tensile: 465 MPa.
+
+STEEL ORIGIN:
+Melted and poured at: Gary, Indiana, USA
+Hot-rolled at: Hamilton, Ontario, Canada
+Country of origin (per mill certificate): USA
+
+---
+MOCK/FAKE data - fictitious mill test report created for pipeline testing only.

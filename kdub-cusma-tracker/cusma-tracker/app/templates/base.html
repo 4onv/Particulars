@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ app_name }} — {{ product_line }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <span class="brand">{{ app_name }}</span>
+  <a href="/">Overview</a>
+  <a href="/worksheet">RVC worksheet</a>
+  <a href="/flags">Flags ({{ open_flags }})</a>
+  <a href="/docs">Documents</a>
+  <a href="/export">Export</a>
+  <span style="opacity:.9">review: {{ review.approved }} approved / {{ review.proposed }} pending</span>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  {{ disclaimer }}<br>
+  Product line {{ product_line }} — evidence-first audit trail: AI proposes, code calculates, a person decides.
+</footer>
+</body>
+</html>

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>RVC &amp; Canadian content worksheet — {{ snapshot.product_line }}</h1>
+
+{% if not snapshot.fx.resolved %}
+<div class="notice">
+  <b>FX rate missing.</b> The vault contains a USD-priced input but no exchange rate.
+  Values below use an <i>assumed 1.00 preview — not evidence</i>. Record a rate to make this a
+  real calculation. {% if snapshot.unresolved %}Also open: {{ snapshot.unresolved|length }} unresolved gaps.{% endif %}
+</div>
+<form method="post" action="/worksheet/fx" class="fx">
+  <label>Record USD/CAD rate (your decision, audited):</label>
+  <input type="number" step="0.0001" name="rate" placeholder="e.g. 1.37" required>
+  <button type="submit">Record rate</button>
+</form>
+{% else %}
+<div class="notice">FX recorded: 1 USD = {{ snapshot.fx.usd_cad }} CAD (human-recorded decision,
+visible in the audit log). Change: <form method="post" action="/worksheet/fx" class="inline">
+<input type="number" step="0.0001" name="rate" value="{{ snapshot.fx.usd_cad }}" style="width:90px">
+<button class="ghost" type="submit">Update</button></form></div>
+{% endif %}
+
+<h2>Bounded scenarios (uncertainty made visible, never guessed away)</h2>
+<div class="grid">
+{% for method, label in [("transaction_value", "Transaction value method"), ("net_cost", "Net cost method")] %}
+  <div class="card">
+    <h3>{{ label }}</h3>
+    <div class="small">{{ snapshot.rvc[method].formula }}</div>
+    <table>
+      <tr><th>Scenario</th><th>RVC</th><th>vs illustrative {{ snapshot.rvc[method].threshold }}%</th></tr>
+      {% set m = snapshot.rvc[method] %}
+      <tr><td>Conservative floor (unreviewed claims don't count)</td><td><b>{{ m.floor }}%</b></td>
+          <td>{{ "supports" if m.floor >= m.threshold else "does not support" }}</td></tr>
+      <tr><td>After claim approvals</td><td><b>{{ m.mid }}%</b></td>
+          <td>{{ "supports" if m.mid >= m.threshold else "does not support" }}</td></tr>
+      <tr><td>Optimistic ceiling</td><td><b>{{ m.ceiling }}%</b></td>
+          <td>{{ "supports" if m.ceiling >= m.threshold else "does not support" }}</td></tr>
+    </table>
+  </div>
+{% endfor %}
+</div>
+
+<div class="card">
+  <h3>Canadian content of material inputs</h3>
+  <div class="kpis">
+    <div class="kpi"><div class="k">CA certain</div><div class="v">{{ snapshot.canadian_content.floor }}%</div>
+      <div class="small">{{ snapshot.canadian_content.ca_floor_value }} of
+      {{ snapshot.canadian_content.materials_total_cad }} CAD</div></div>
+    <div class="kpi"><div class="k">CA possible (ceiling)</div><div class="v">{{ snapshot.canadian_content.ceiling }}%</div>
+      <div class="small">if unknowns &amp; conflicts resolve Canadian</div></div>
+  </div>
+</div>
+
+<h2>Per-input contributions</h2>
+<table>
+  <tr><th>Component</th><th>Value (CAD {{ "assumed fx" if not snapshot.fx.resolved else "at recorded fx" }})</th>
+      <th>Origin codes</th><th>Status</th><th>Counts toward floor?</th><th>Counts toward CA?</th></tr>
+  {% for c in snapshot.inputs %}
+  <tr>
+    <td><a href="/input/{{ c.component }}">{{ c.component }}</a></td>
+    <td>{{ c.value_cad }}</td>
+    <td>{{ c.codes or "unknown" }}</td>
+    <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
+    <td>{{ "yes" if c.counts_floor else "not yet" }}</td>
+    <td>{{ "certain" if c.ca_certain else ("possible" if c.ca_possible else "no") }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Close these gaps first (sensitivity)</h2>
+<table>
+  <tr><th>Component</th><th>If confirmed…</th><th>RVC floor gain</th><th>CA content gain</th></tr>
+  {% for s in snapshot.sensitivity %}
+  <tr>
+    <td><a href="/input/{{ s.component }}">{{ s.component }}</a></td>
+    <td>{{ s.component }} resolves as documented/regional</td>
+    <td>{{ "+" ~ s.rvc_floor_gain ~ " pts" if s.rvc_floor_gain else "—" }}</td>
+    <td>{{ "+" ~ s.ca_gain ~ " pts" if s.ca_gain else "—" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if snapshot.unresolved %}
+<h2>Unresolved (the honest result)</h2>
+<ul>{% for u in snapshot.unresolved %}<li>{{ u }}</li>{% endfor %}</ul>
+{% endif %}
+
+<p class="small">{{ snapshot.phrasing_note }} Thresholds shown are from illustrative rules in
+rules.json — a person must verify current rule text before relying on any comparison.</p>
+{% endblock %}

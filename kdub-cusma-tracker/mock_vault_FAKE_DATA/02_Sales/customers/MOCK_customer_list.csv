@@ -1,0 +1,11 @@
+cust_id,cust_code,name,address1,city,prov_state,postal,country,currency,terms,contact,email,status
+C2001,AMH,Atlas Material Handling Corp (Example),3300 Example Parkway,Toledo,OH,43699,US,USD,Net 45,R. Okafor,r.okafor@atlas-mh.example,Active
+C2002,EHI,Eurohandel Industriebedarf GmbH (Example),Beispielstrasse 14,Bremen,,28199,DE,EUR,Net 30,K. Sommer,k.sommer@eurohandel.example,Active
+C2003,GVE,Grand Valley Equipment (Example) Inc.,1200 Example Line,Woodstock,ON,N4S 9Z9,CA,CAD,Net 60,I. Patel,ipatel@grandvalley.example,Active
+C2101,MISC01,Misc. customer #01,[redacted],[redacted],ON,,CA,CAD,Net 30,[redacted],[redacted],Active
+C2102,MISC02,Misc. customer #02,[redacted],[redacted],ON,,CA,CAD,Net 30,[redacted],[redacted],Active
+C2103,MISC03,Misc. customer #03,[redacted],[redacted],ON,,CA,CAD,Net 30,[redacted],[redacted],Inactive
+C2104,MISC04,Misc. customer #04,[redacted],[redacted],ON,,CA,CAD,Net 30,[redacted],[redacted],Active
+
+# ERP customer export 2026-10-30; 7 records; small accounts redacted for data room
+# MOCK/FAKE data - fictitious company created for pipeline testing, not part of the K-Dub Hacks data room

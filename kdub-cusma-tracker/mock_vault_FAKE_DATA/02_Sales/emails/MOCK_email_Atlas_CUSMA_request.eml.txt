@@ -1,0 +1,23 @@
+X-Mock-Note: [MOCK / FAKE DATA - synthetic test fixture - not real correspondence]
+From: r.okafor@atlas-mh.example
+To: purchasing@bramhaven.example
+Cc: broker@glc-customs.example
+Subject: USMCA/CUSMA certification request - PO AM-26-3312 (240x BRK-2200)
+Date: Thu, 12 Nov 2026 09:14:21 -0500
+
+Hi Marcus,
+
+Our customs broker requires certification of origin under USMCA/CUSMA for
+PO AM-26-3312 (240 units, BRK-2200 stanchion mount brackets). To file the
+entry they will need:
+
+- country of origin for each material/component input
+- a regional value content statement for the assembly
+- the HTS classification for the finished bracket
+
+Please note that with the current tariff situation we can only claim
+preference if the documentary support is in order. Can you send this by
+November 27?
+
+Thanks,
+Rob Okafor - Atlas Material Handling Corp (Example), Toledo OH

@@ -1,0 +1,20 @@
+[MOCK / FAKE DATA - données synthétiques de test - ne fait pas partie du jeu de données K-Dub Hacks]
+
+CERTIFICAT D'USINE / CERTIFICAT MATIÈRE — EN 10204 TYPE 3.1
+Les Métaux Viger (Exemple) Inc., Saint-Jean-sur-Richelieu (Québec)
+
+Certificat nº L-26-0119                  Date d'émission : 2026-03-14
+Facture réf. : MV-26-0231
+Client : Bramhaven Precision (Example) Inc., Brantford (Ontario)
+
+Matériau : Plaque d'aluminium 6061-T6
+Épaisseur : 6,35 mm — Dimensions : 1220 mm x 2440 mm
+Quantité : 24 plaques — Norme : ASTM B209 — Fusion nº 4471-L
+Analyse chimique : Si 0,60 % — Fe 0,35 % — Cu 0,28 % — Mg 1,10 % — Cr 0,18 %
+
+Origine : aluminium fondu et coulé à Shawinigan (Québec), Canada
+Pays d'origine : Canada
+
+Signé : Claire Beauvais, Directrice, assurance qualité
+---
+MOCK/FAKE - certificat fictif créé pour tester la chaîne de traitement.

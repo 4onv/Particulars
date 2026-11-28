@@ -1,0 +1,608 @@
+"""Reconciliation: build entities, attach evidence to inputs, resolve origin
+status, and raise flags. Flags are derived facts - rebuildable at any time -
+and acknowledged/resolved states survive rebuilds.
+
+Every flag message cites documents. The reconciler never decides anything:
+status "conflict" means "humans must look", never "the answer is X".
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import re
+from datetime import date, datetime, timedelta
+
+from .db import audit, now
+from .llm import name_similarity, normalize_country
+
+TWO_LETTER_CODES = {"CA", "US", "MX", "CN", "TW", "DE", "FR", "GB", "IT", "JP", "KR",
+                    "IN", "BR", "VN", "TH", "PH", "MX"}
+
+
+def _q(s) -> str:
+    return (s or "").strip()
+
+
+def _d(s):
+    try:
+        return datetime.strptime(_q(s)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+
+
+def _draft_code(value: str) -> str | None:
+    v = re.sub(r"[^A-Za-z]", "", _q(value)).upper()
+    return v if v in TWO_LETTER_CODES else None
+
+
+# ------------------------------------------------------------------ main entry
+
+def reconcile(conn, cfg, rules, actor: str = "pipeline") -> dict:
+    today = date.today()
+    pl = cfg.product_line
+    regional = set(rules.get("regional_countries", ["CA", "US", "MX"]))
+
+    prior = {}
+    for r in conn.execute("SELECT * FROM flags WHERE status != 'open'"):
+        prior[(r["kind"], r["subject_ref"], r["message"])] = r["status"]
+    conn.execute("DELETE FROM flags")
+    conn.execute("DELETE FROM inputs")
+    conn.execute("DELETE FROM suppliers")
+    kept_hs = {}
+    for r in conn.execute("SELECT * FROM hs_suggestions WHERE status != 'proposed'"):
+        kept_hs[(r["subject_ref"], r["hs_code"])] = dict(r)
+    conn.execute("DELETE FROM hs_suggestions")
+
+    flag_rows: list[dict] = []
+
+    def add_flag(kind, severity, stype, sref, message, doc_id=None, claim_id=None):
+        flag_rows.append({
+            "kind": kind, "severity": severity, "subject_type": stype,
+            "subject_ref": str(sref), "message": message,
+            "evidence_doc_id": doc_id, "evidence_claim_id": claim_id,
+            "status": prior.get((kind, str(sref), message), "open"),
+        })
+
+    suppliers = _build_suppliers(conn)
+    doc2sup = _link_docs_to_suppliers(conn, suppliers)
+
+    inputs, current_eff = _build_inputs(conn, cfg, pl, suppliers, add_flag)
+    _attach_evidence(conn, inputs, doc2sup, suppliers)
+    _resolve_inputs(conn, inputs, add_flag, regional)
+
+    _check_certs(conn, today, add_flag)
+    _check_duplicates(conn, doc2sup, add_flag)
+    _check_ap(conn, inputs, suppliers, add_flag)
+    _check_attachment_refs(conn, inputs, add_flag)
+    _check_marketing(conn, doc2sup, inputs, add_flag)
+    _check_currency(conn, inputs, cfg, add_flag)
+    _check_stale(conn, current_eff, cfg, add_flag)
+    _check_noise(conn, add_flag)
+
+    for row in flag_rows:
+        conn.execute(
+            "INSERT INTO flags (kind, severity, subject_type, subject_ref, message,"
+            " evidence_doc_id, evidence_claim_id, status, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (row["kind"], row["severity"], row["subject_type"], row["subject_ref"],
+             row["message"], row["evidence_doc_id"], row["evidence_claim_id"],
+             row["status"], now()))
+
+    _seed_hs(conn, rules, pl, inputs, kept_hs)
+
+    counts: dict[str, int] = {}
+    for r in conn.execute("SELECT kind, COUNT(*) AS n FROM flags GROUP BY kind"):
+        counts[r["kind"]] = r["n"]
+    audit(conn, actor, "reconcile", "product_line", pl, None,
+          {"flags": len(flag_rows), "inputs": len(inputs), "by_kind": counts})
+    conn.commit()
+    return {"flags": len(flag_rows), "inputs": len(inputs), "by_kind": counts,
+            "current_eff_date": current_eff}
+
+
+# ------------------------------------------------------------------ suppliers
+
+def _build_suppliers(conn) -> dict:
+    suppliers: dict[str, dict] = {}
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE subject_type = 'supplier' ORDER BY id"):
+        code = _q(c["subject_ref"]).upper()
+        if not code:
+            continue
+        s = suppliers.setdefault(code, {"vendor_code": code, "name": "", "country": None,
+                                        "currency": None, "claims": []})
+        if c["predicate"] == "name" and _q(c["value"]):
+            s["name"] = _q(c["value"])
+        elif c["predicate"] == "country" and _q(c["value"]):
+            s["country"] = normalize_country(c["value"]) or _q(c["value"]).upper()
+        elif c["predicate"] == "currency" and _q(c["value"]):
+            s["currency"] = _q(c["value"]).upper()
+        s["claims"].append(c["id"])
+    out = {}
+    for code, s in suppliers.items():
+        cur = conn.execute(
+            "INSERT INTO suppliers (vendor_code, name, normalized_name, country, currency, provenance)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (code, s["name"], s["name"].lower(), s["country"], s["currency"],
+             json.dumps({"claim_ids": s["claims"]})))
+        s["id"] = cur.lastrowid
+        out[code] = s
+    return out
+
+
+def _link_docs_to_suppliers(conn, suppliers) -> dict:
+    doc2sup: dict[int, str] = {}
+    rows = conn.execute(
+        "SELECT doc_id, MIN(value) AS company FROM claims"
+        " WHERE subject_type = 'doc' AND predicate = 'company_line'"
+        " GROUP BY doc_id").fetchall()
+    for r in rows:
+        best, best_score = None, 0.0
+        for code, s in suppliers.items():
+            score = name_similarity(r["company"] or "", s.get("name", ""))
+            if score > best_score:
+                best, best_score = code, score
+        if best is not None and best_score >= 0.75:
+            doc2sup[r["doc_id"]] = best
+    return doc2sup
+
+
+# ------------------------------------------------------------------ inputs
+
+def _build_inputs(conn, cfg, pl, suppliers, add_flag):
+    revs: dict[str, dict] = {}
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE subject_type = 'bom_line' ORDER BY id"):
+        if (c["predicate"] == "parent_item" and _q(c["value"]).upper() != pl.upper()):
+            continue
+        if c["predicate"] == "parent_item" and _q(c["value"]).upper() == pl.upper():
+            rev = _q(c["note"].replace("bom rev=", "")) or "?"
+            revs.setdefault(rev, {"eff": None, "comps": {}})
+            continue
+        m = re.search(r"rev=([A-Za-z0-9]+)", c["note"] or "")
+        rev = m.group(1) if m else "?"
+        comp = _q(c["subject_ref"])
+        if not comp:
+            continue
+        slot = revs.setdefault(rev, {"eff": None, "comps": {}})["comps"].setdefault(
+            comp, {})
+        if c["predicate"] == "eff_date" and _d(c["value"]):
+            revs[rev]["eff"] = _q(c["value"])
+        slot[c["predicate"]] = _q(c["value"])
+
+    if not revs:
+        add_flag("NO_BOM", "high", "product_line", pl,
+                 f"No BOM evidence found for product line {pl} - cannot compute content.")
+        return {}, None
+
+    current_rev = max(revs.items(), key=lambda kv: (kv[1]["eff"] or "", kv[0]))[0]
+    current = revs[current_rev]
+    current_eff = _d(current["eff"]) or date.today()
+
+    for legacy_rev, legacy in revs.items():
+        if legacy_rev == current_rev:
+            continue
+        notes = []
+        for comp, cur in current["comps"].items():
+            old = legacy["comps"].get(comp)
+            if not old:
+                notes.append(f"{comp}: present in {current_rev} only (added)")
+            elif old.get("std_cost") and cur.get("std_cost") and old["std_cost"] != cur["std_cost"]:
+                notes.append(f"{comp}: std_cost {old['std_cost']} -> {cur['std_cost']}")
+        for comp, old in legacy["comps"].items():
+            if comp not in current["comps"]:
+                notes.append(f"{comp}: dropped in {current_rev}")
+        if legacy.get("eff"):
+            notes.append(f"legacy eff_date {legacy['eff']} vs current {current['eff']}")
+        add_flag("REVISION_CONFLICT", "info", "product_line", pl,
+                 f"Superseded BOM revision '{legacy_rev}' exists; '{current_rev}' is current. "
+                 f"Only '{current_rev}' feeds calculations. Differences: " + "; ".join(notes[:6]))
+
+    inputs: dict[str, dict] = {}
+    for comp, row in current["comps"].items():
+        vendor_code = _q(row.get("vendor_code")).upper() or None
+        sup = suppliers.get(vendor_code) if vendor_code else None
+        currency = (sup or {}).get("currency") or "CAD"
+        try:
+            qty = float(row.get("qty_per") or 0)
+        except ValueError:
+            qty = 0.0
+        try:
+            std = float(row.get("std_cost") or 0)
+        except ValueError:
+            std = 0.0
+        try:
+            ext = float(row.get("ext_std_cost") or 0)
+        except ValueError:
+            ext = qty * std
+        data = {
+            "product_line": pl, "component_item": comp,
+            "description": row.get("component_desc", ""),
+            "qty_per": qty, "uom": row.get("uom", ""), "std_cost": std,
+            "ext_std_cost": ext, "currency": currency, "vendor_code": vendor_code,
+            "supplier_id": (sup or {}).get("id"), "revision": current_rev,
+            "eff_date": current["eff"] or "", "evidence": [],
+            "status": None, "origin": None,
+        }
+        cur = conn.execute(
+            "INSERT INTO inputs (product_line, component_item, description, qty_per, uom,"
+            " std_cost, ext_std_cost, currency, vendor_code, supplier_id, revision, eff_date,"
+            " evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (pl, comp, data["description"], qty, data["uom"], std, ext, currency,
+             vendor_code, data["supplier_id"], current_rev, data["eff_date"], "[]"))
+        data["id"] = cur.lastrowid
+        inputs[comp] = data
+
+    if any(vendor_code and vendor_code not in suppliers for vendor_code in
+           [v.get("vendor_code") for v in current["comps"].values()]):
+        add_flag("UNKNOWN_VENDOR", "medium", "product_line", pl,
+                 f"Current BOM references vendor code(s) not present in any vendor master claim.")
+    return inputs, current["eff"]
+
+
+# ------------------------------------------------------------------ evidence
+
+def _attach_evidence(conn, inputs, doc2sup, suppliers):
+    doc_claims: dict[int, dict] = {}
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE subject_type = 'doc' ORDER BY id"):
+        doc_claims.setdefault(c["doc_id"], {}).setdefault(c["predicate"], []).append(c)
+
+    comp_by_vendor: dict[str, list[str]] = {}
+    for comp, data in inputs.items():
+        if data.get("vendor_code"):
+            comp_by_vendor.setdefault(data["vendor_code"], []).append(comp)
+
+    for comp, data in inputs.items():
+        evidence = []
+        vendor = data.get("vendor_code")
+        linked_docs = []
+        if vendor:
+            linked_docs = [d for d, v in doc2sup.items() if v == vendor]
+        for did in linked_docs:
+            preds = doc_claims.get(did, {})
+            doc_row = conn.execute("SELECT path FROM docs WHERE id = ?", (did,)).fetchone()
+            path = doc_row["path"] if doc_row else str(did)
+            has_multiple = len(comp_by_vendor.get(vendor, [])) > 1
+
+            for c in preds.get("origin_country", []):
+                evidence.append({
+                    "type": "origin", "country": _q(c["value"]).upper() or None,
+                    "raw": _q(c["value"]), "doc_id": did, "path": path,
+                    "page": c["page"], "quote": c["quote"], "claim_id": c["id"],
+                    "claims_status": c["status"], "language": c["language"],
+                    "confidence": c["confidence"], "pending_check": has_multiple,
+                })
+            for c in preds.get("origin_mill_location", []):
+                val = _q(c["value"])
+                evidence.append({
+                    "type": "mill", "country": val.upper() if len(val) == 2 and val.upper() in TWO_LETTER_CODES else None,
+                    "raw": _q(c["note"] or val), "doc_id": did, "path": path,
+                    "page": c["page"], "quote": c["quote"], "claim_id": c["id"],
+                    "claims_status": c["status"], "language": c["language"],
+                    "confidence": c["confidence"], "pending_check": has_multiple,
+                })
+            for c in preds.get("origin_attachment_ref", []):
+                evidence.append({
+                    "type": "attachment_ref", "country": None, "raw": _q(c["value"]),
+                    "doc_id": did, "path": path, "page": c["page"], "quote": c["quote"],
+                    "claim_id": c["id"], "claims_status": c["status"],
+                    "language": c["language"], "confidence": c["confidence"],
+                })
+            for c in preds.get("invoice_no", []):
+                evidence.append({
+                    "type": "invoice_no", "country": None, "raw": _q(c["value"]),
+                    "doc_id": did, "path": path, "page": c["page"], "quote": c["quote"],
+                    "claim_id": c["id"], "claims_status": c["status"],
+                    "language": c["language"], "confidence": c["confidence"],
+                })
+
+        for c in conn.execute(
+                "SELECT * FROM claims WHERE subject_type = 'input' AND subject_ref = ?",
+                (comp,)):
+            if c["predicate"] == "draft_origin_country":
+                evidence.append({
+                    "type": "draft", "country": _draft_code(c["value"]),
+                    "raw": _q(c["value"]),
+                    "doc_id": c["doc_id"], "path": "", "page": c["page"],
+                    "quote": c["quote"], "claim_id": c["id"],
+                    "claims_status": c["status"], "language": c["language"],
+                    "confidence": c["confidence"],
+                })
+            elif c["predicate"] == "origin_uncertainty_reported":
+                evidence.append({
+                    "type": "uncertainty", "country": None, "raw": _q(c["value"]),
+                    "doc_id": c["doc_id"], "path": "", "page": c["page"],
+                    "quote": c["quote"], "claim_id": c["id"],
+                    "claims_status": c["status"], "language": c["language"],
+                    "confidence": c["confidence"],
+                })
+
+        if data.get("vendor_code"):
+            sup = suppliers.get(data["vendor_code"], {})
+            evidence.append({
+                "type": "domicile", "country": sup.get("country"),
+                "raw": f"vendor master domicile: {sup.get('name', data['vendor_code'])}",
+                "doc_id": None, "path": "vendor master", "page": 1,
+                "quote": "", "claim_id": None, "claims_status": None,
+                "language": "en", "confidence": "info",
+            })
+        data["evidence"] = evidence
+        paths = {e["path"] for e in evidence if e["path"]}
+        for e in evidence:
+            if e["doc_id"]:
+                dr = conn.execute("SELECT path FROM docs WHERE id = ?", (e["doc_id"],)).fetchone()
+                if dr:
+                    e["path"] = dr["path"]
+                    paths.add(dr["path"])
+
+
+def _resolve_inputs(conn, inputs, add_flag, regional):
+    for comp, data in inputs.items():
+        doc_evidence = [e for e in data["evidence"]
+                        if e["type"] in ("origin", "mill") and e.get("country")]
+        codes = sorted({e["country"] for e in doc_evidence})
+        approved = [e for e in doc_evidence if e["claims_status"] == "approved"]
+
+        if len(codes) > 1:
+            data["status"], data["origin"] = "conflict", None
+        elif len(codes) == 1:
+            data["origin"] = codes[0]
+            data["status"] = "verified" if approved else "declared"
+        else:
+            data["status"], data["origin"] = "unknown", None
+
+        upd = conn.execute(
+            "UPDATE inputs SET status = ?, origin_country = ?, evidence_json = ? WHERE id = ?",
+            (data["status"], data["origin"], json.dumps(data["evidence"], ensure_ascii=False),
+             data["id"]))
+
+        drafts = [e for e in data["evidence"] if e["type"] == "draft" and e.get("country")]
+        uncertain = [e for e in data["evidence"] if e["type"] in ("attachment_ref", "uncertainty")]
+
+        if len(codes) > 1:
+            cited = "; ".join(f"{e['path']} p{e['page']}: {e['country']}"
+                             for e in doc_evidence[:4])
+            draft_note = f" Human draft agrees with {sorted({e['country'] for e in drafts})}." if drafts else ""
+            add_flag("CONFLICT_ORIGIN", "high", comp if comp else "input", comp,
+                     f"Conflicting origin evidence for {comp}: documents state {codes}. "
+                     f"Person must resolve. Evidence: {cited}.{draft_note}",
+                     doc_evidence[0]["doc_id"], doc_evidence[0]["claim_id"])
+        elif len(codes) == 0:
+            sev = "high" if uncertain else "medium"
+            why = (" invoice refers to an attachment that is not in the vault and staff "
+                   "email states origin is unknown" if uncertain
+                   else " no origin document found; only vendor domicile/draft data")
+            add_flag("UNKNOWN_ORIGIN", sev, "input", comp,
+                     f"Origin of {comp} is unknown -{why}. Excluded from confident claims.",
+                     doc_evidence[0]["doc_id"] if doc_evidence else None,
+                     doc_evidence[0]["claim_id"] if doc_evidence else None)
+            if drafts:
+                dv = sorted({e["country"] for e in drafts})
+                add_flag("DRAFT_UNVERIFIED", "low", "input", comp,
+                         f"Human draft asserts origin {dv} for {comp} with no documentary "
+                         f"support. Draft never counts as evidence.")
+        elif drafts and any(d["country"] not in codes for d in drafts):
+            d0 = [d for d in drafts if d["country"] not in codes][0]
+            add_flag("DRAFT_CONFLICT", "low", "input", comp,
+                     f"Human draft tracks {comp} as {d0['country']} but documents state "
+                     f"{codes[0]}. Check which is right before certifying.")
+
+
+# ------------------------------------------------------------------ checks
+
+def _check_certs(conn, today, add_flag):
+    iso_marketed = conn.execute(
+        "SELECT COUNT(*) AS n FROM claims WHERE predicate = 'marketing_iso_claim'"
+    ).fetchone()["n"]
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE predicate = 'cert_expiry_date'"):
+        exp = _d(c["value"])
+        if not exp:
+            continue
+        doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c["doc_id"],)).fetchone()
+        path = doc["path"] if doc else "?"
+        if exp < today:
+            extra = (" The company publicly claims ISO 9001:2015 certification."
+                     if iso_marketed else "")
+            add_flag("EXPIRED_CERT", "high", "cert", path,
+                     f"Certificate referenced in {path} expired {c['value']} "
+                     f"({(today - exp).days} days ago).{extra}",
+                     c["doc_id"], c["id"])
+        else:
+            add_flag("CERT_VALID_UNTIL", "info", "cert", path,
+                     f"Certificate in {path} valid until {c['value']}.",
+                     c["doc_id"], c["id"])
+
+
+def _check_duplicates(conn, doc2sup, add_flag):
+    for d in conn.execute("SELECT * FROM docs WHERE duplicate_of IS NOT NULL"):
+        canon = conn.execute("SELECT path FROM docs WHERE id = ?", (d["duplicate_of"],)).fetchone()
+        add_flag("DUPLICATE_FILE", "low", "doc", d["path"],
+                 f"{d['path']} is byte-identical (same SHA-256) to "
+                 f"{canon['path'] if canon else '?'} - kept one canonical copy, "
+                 f"excluded duplicate from analysis.",
+                 d["id"])
+
+    inv = {}
+    for c in conn.execute(
+            "SELECT c.*, d.path AS dpath FROM claims c JOIN docs d ON d.id = c.doc_id"
+            " WHERE c.predicate = 'invoice_no' AND d.duplicate_of IS NULL"):
+        inv[c["doc_id"]] = (c["value"], c["dpath"])
+    done = set()
+    for d1, (v1, p1) in inv.items():
+        for d2, (v2, p2) in inv.items():
+            if d1 >= d2 or (d1, d2) in done:
+                continue
+            if doc2sup.get(d1) != doc2sup.get(d2) or doc2sup.get(d1) is None:
+                continue
+            ratio = difflib.SequenceMatcher(None, str(v1), str(v2)).ratio()
+            if 0.85 <= ratio < 1.0:
+                done.add((d1, d2))
+                add_flag("NEAR_DUPLICATE", "low", "doc", p2,
+                         f"{p2} looks like a scanned/degraded copy of {p1} "
+                         f"(invoice {v2} vs {v1}, similarity {ratio:.2f}). "
+                         f"Verify OCR quality; low-confidence citations from it.",
+                         d2)
+
+
+def _supplier_to_input(inputs, vendors_map, vendor_code):
+    comps = [c for c, i in inputs.items() if i["vendor_code"] == vendor_code]
+    return comps[0] if len(comps) == 1 else None
+
+
+def _check_ap(conn, inputs, suppliers, add_flag):
+    vendors_map = {i["vendor_code"]: comp for comp, i in inputs.items()
+                   if i.get("vendor_code")}
+    rows = {}
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE subject_type = 'ap_entry' ORDER BY id"):
+        slot = rows.setdefault(_q(c["subject_ref"]), {})
+        if c["predicate"] in ("vendor_code", "date", "amount", "currency", "note"):
+            slot[c["predicate"]] = _q(c["value"])
+    doc_invs = {r["value"] for r in conn.execute(
+        "SELECT DISTINCT value FROM claims WHERE predicate = 'invoice_no'")}
+    for inv, slot in rows.items():
+        if inv in doc_invs:
+            continue
+        vendor = slot.get("vendor_code", "?")
+        comp = vendors_map.get(vendor)
+        add_flag("MISSING_DOCUMENT", "medium", "input" if comp else "supplier",
+                 comp or vendor,
+                 f"AP register lists invoice {inv} (vendor {vendor}, amount "
+                 f"{slot.get('amount', '?')} {slot.get('currency', '')}, "
+                 f"note: '{slot.get('note', '')}') but no such document exists in the vault. "
+                 + (f"Affects input {comp}." if comp else ""))
+
+
+def _check_attachment_refs(conn, inputs, add_flag):
+    # Only an invoice deferring its origin declaration to an attachment counts as
+    # an unfulfilled reference. Mentions elsewhere (e.g. an internal email
+    # discussing the missing attachment) are hearsay, not the attachment itself.
+    refs = {}
+    for c in conn.execute(
+            "SELECT * FROM claims WHERE predicate = 'origin_attachment_ref'"):
+        refs.setdefault(_q(c["value"]).upper(), []).append(c)
+    all_doc_ids = {r["id"] for r in conn.execute("SELECT id FROM docs")}
+    for ref, claims in refs.items():
+        if len({c["doc_id"] for c in claims}) > 1:
+            continue
+        c = claims[0]
+        doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c["doc_id"],)).fetchone()
+        add_flag("MISSING_DOCUMENT", "medium", "input", c["subject_ref"] if c["subject_type"] == "input" else (doc["path"] if doc else "?"),
+                 f"Attachment '{ref}' is referenced by {doc['path'] if doc else '?'} "
+                 f"but does not exist anywhere in the vault.")
+
+
+def _check_marketing(conn, doc2sup, inputs, add_flag, ):
+    claims = list(conn.execute("SELECT * FROM claims WHERE predicate IN"
+                               " ('marketing_claim', 'marketing_iso_claim')"))
+    if not claims:
+        return
+    bad = []
+    for comp, data in inputs.items():
+        doc_evidence = [e for e in data["evidence"]
+                        if e["type"] in ("origin", "mill") and e.get("country")]
+        codes = {e["country"] for e in doc_evidence}
+        if codes - {"CA"}:
+            bad.append(f"{comp} ({sorted(codes & (codes - {'CA'}))})")
+        elif data["status"] == "unknown" and "service" not in comp.lower():
+            bad.append(f"{comp} (origin unknown)")
+    if bad:
+        c0 = claims[0]
+        doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c0["doc_id"],)).fetchone()
+        add_flag("PUBLIC_CLAIM_CONFLICT", "medium", "product_line",
+                 claims[0]["predicate"],
+                 f"Company publicly claims '{c0['value']}' but documents show: "
+                 + ", ".join(bad) + ". Public claims contradict the evidence - a person "
+                   "must decide what the company tells buyers.",
+                 c0["doc_id"], c0["id"])
+
+
+def _check_currency(conn, inputs, cfg, add_flag):
+    usd = [comp for comp, i in inputs.items() if (i.get("currency") or "").upper() == "USD"]
+    if not usd:
+        return
+    stored = None
+    for r in conn.execute("SELECT v FROM kv WHERE k = 'fx_usd_cad'"):
+        try:
+            stored = float(r["v"])
+        except (TypeError, ValueError):
+            stored = None
+    rate = stored if stored is not None else cfg.fx.get("USD_CAD")
+    if rate is None:
+        add_flag("CURRENCY_GAP", "medium", "product_line", cfg.product_line,
+                 f"Input(s) priced in USD ({', '.join(usd)}) but no FX rate on file "
+                 f"anywhere in the vault. RVC cannot close without an auditable rate.")
+    else:
+        add_flag("CURRENCY_RATE_ON_FILE", "info", "product_line", cfg.product_line,
+                 f"USD input(s) ({', '.join(usd)}) convert at "
+                 f"{rate} USD/CAD from {'UI decision' if stored is not None else 'config'}.")
+
+
+def _check_stale(conn, current_eff, cfg, add_flag):
+    eff = _d(current_eff) or date.today()
+    boundary = eff - timedelta(days=cfg.stale_days_threshold)
+    rows = conn.execute(
+        "SELECT c.doc_id, c.value AS d, d.path AS path FROM claims c"
+        " JOIN docs d ON d.id = c.doc_id"
+        " WHERE c.predicate = 'doc_date' AND d.duplicate_of IS NULL")
+    for r in rows:
+        dte = _d(r["d"])
+        if dte and dte < boundary:
+            add_flag("STALE_EVIDENCE", "info", "doc", r["path"],
+                     f"{r['path']} is dated {r['d']}, before the current BOM effective "
+                     f"period boundary {boundary.isoformat()}. Kept as history; must not "
+                     f"silently feed current-period content calculations.",
+                     r["doc_id"])
+
+
+def _check_noise(conn, add_flag):
+    for d in conn.execute(
+            "SELECT d.*, (SELECT COUNT(*) FROM claims WHERE doc_id = d.id) AS n"
+            " FROM docs d WHERE d.duplicate_of IS NULL"):
+        meta = json.loads(d["meta_json"] or "{}")
+        if meta.get("sensitive"):
+            add_flag("SENSITIVE_FILE", "info", "doc", d["path"],
+                     f"Sensitive file quarantined - filename indicates personal data; "
+                     f"its content was never read into the evidence store. Only this "
+                     f"metadata record exists; the decision is in the audit log.",
+                     d["id"])
+            continue
+        if d["kind"] in ("manifest", "readme") or meta.get("skipped"):
+            continue
+        if d["n"] == 0:
+            add_flag("NO_TRADE_CONTENT", "info", "doc", d["path"],
+                     f"{d['path']} yielded no trade-relevant claims - likely noise or "
+                     f"internal chatter. Excluded from trade evidence.",
+                     d["id"])
+
+
+# ------------------------------------------------------------------ HS seeding
+
+def _seed_hs(conn, rules, pl, inputs, kept_hs):
+    pl_rules = rules.get("product_lines", {}).get(pl, {})
+    seeds = dict(pl_rules.get("component_hs_seed", {}))
+    fg = pl_rules.get("finished_good_hs_suggestion") or {}
+    rows = [(pl, fg.get("hs_code", ""), fg.get("description", ""),
+             fg.get("rationale", ""))]
+    for comp, data in inputs.items():
+        seed = seeds.get(comp) or {}
+        rows.append((comp, seed.get("hs_code", ""), seed.get("description", ""),
+                     "seed mapping - verify against current tariff schedule"))
+    for subject, code, desc, rationale in rows:
+        if not code:
+            continue
+        kept = kept_hs.get((subject, code))
+        if kept:
+            conn.execute(
+                "INSERT INTO hs_suggestions (subject_ref, hs_code, description, rationale,"
+                " source, status, created_at, reviewed_at, reviewed_by)"
+                " VALUES (?, ?, ?, ?, 'seed', ?, ?, ?, ?)",
+                (subject, code, desc, rationale, kept["status"], kept["created_at"],
+                 kept["reviewed_at"], kept["reviewed_by"]))
+        else:
+            conn.execute(
+                "INSERT INTO hs_suggestions (subject_ref, hs_code, description, rationale,"
+                " source, status, created_at) VALUES (?, ?, ?, ?, 'seed', 'proposed', ?)",
+                (subject, code, desc, rationale, now()))

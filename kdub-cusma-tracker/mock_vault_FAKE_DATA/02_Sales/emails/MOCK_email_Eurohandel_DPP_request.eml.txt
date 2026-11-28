@@ -1,0 +1,21 @@
+X-Mock-Note: [MOCK / FAKE DATA - synthetic test fixture - not real correspondence]
+From: k.sommer@eurohandel.example
+To: sales@bramhaven.example
+Subject: Digital Product Passport (DPP) data for BRK-2200 orders from Jan 2027
+Date: Wed, 18 Nov 2026 03:41:12 +0100
+
+Hello,
+
+Under the EU's new Digital Product Passport requirements we will need
+product data for the BRK-2200 assemblies we distribute. Please provide:
+
+- material composition
+- country of origin
+- supplier chain information
+- any environmental or repair documentation you hold
+
+Koennen Sie uns das vollstaendige Datenpaket bis Jahresende zusenden?
+
+Best regards,
+Katrin Sommer
+Eurohandel Industriebedarf GmbH (Example), Bremen

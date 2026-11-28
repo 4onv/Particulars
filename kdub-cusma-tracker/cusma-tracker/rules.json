@@ -1,0 +1,30 @@
+{
+  "disclaimer": "All rules, thresholds and HS codes below are ILLUSTRATIVE scaffolding used to organize evidence. This application never makes origin, classification or legal determinations; a person confirms every rule reference against current rule text.",
+  "regional_countries": ["CA", "US", "MX"],
+  "product_lines": {
+    "BRK-2200": {
+      "description": "STANCHION MOUNT BRACKET ASSY (welded steel/aluminium bracket assembly)",
+      "finished_good_hs_suggestion": {
+        "hs_code": "7326.90",
+        "description": "Other articles of iron or steel",
+        "rationale": "Steel-dominant welded assembly per BOM RevC value split. Alternative: 7616.99 (other articles of aluminium) if the aluminium-dominant reading is confirmed by a person."
+      },
+      "rule_of_origin": {
+        "label": "Illustrative product-specific rule of origin - VERIFY against current CUSMA Chapter 4 annex and rule text",
+        "rvc_thresholds": { "transaction_value": 45.0, "net_cost": 60.0 },
+        "tariff_shift": {
+          "target_heading": "7326",
+          "excluded_source_headings": ["7326"],
+          "note": "Illustrative pattern: change to heading 73.26 from any other heading; note that certain steel articles carry melt-and-pour style origin clauses on steel inputs - which is exactly why the mill-vs-invoice conflict on RM-STL-HR-476 must be resolved by a person."
+        }
+      },
+      "component_hs_seed": {
+        "RM-ALU-6061-63": { "hs_code": "7606.12", "description": "Aluminium alloy plates/sheet, thickness > 0.2 mm" },
+        "RM-STL-HR-476": { "hs_code": "7208.39", "description": "Flat-rolled hot-rolled steel sheet (illustrative)" },
+        "HW-FST-KIT-M10": { "hs_code": "7318.15", "description": "Threaded bolts and similar fasteners of iron or steel" },
+        "PC-ISOPAD-40A": { "hs_code": "4016.93", "description": "Other articles of vulcanised rubber" },
+        "CN-WIRE-ER70": { "hs_code": "8311.10", "description": "Welding wire" }
+      }
+    }
+  }
+}

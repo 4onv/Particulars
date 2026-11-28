@@ -1,0 +1,10 @@
+component,description,supplier,country_of_origin,evidence_source,confidence,notes
+RM-ALU-6061-63,Plate 6061-T6,Les Métaux Viger,CA,Facture MV-26-0231,high,
+RM-STL-HR-476,HR sheet 44W,Northline Steel,CA,Invoice NL-26-1107,high,per supplier invoice
+HW-FST-KIT-M10,Fastener kit,Boltamer,CA?,invoice BA-26-0582,low,verify - ships from a warehouse somewhere?
+SV-PWD-COAT,Coating service,Kitchener Powder Coating,CA,,high,Canadian vendor
+PC-ISOPAD-40A,Isolator pad,Pacifica Components,US?,,low,couldn't locate A-1; asked twice
+CN-WIRE-ER70,MIG wire,WeldCo Supplies,CA,,medium,assumed
+
+# DRAFT origin tracker - maintained by M. Diaz - UNVERIFIED - for review only
+# MOCK/FAKE data - fictitious company created for pipeline testing, not part of the K-Dub Hacks data room

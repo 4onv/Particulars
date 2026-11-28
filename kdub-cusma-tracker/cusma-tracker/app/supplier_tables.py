@@ -16,8 +16,10 @@ MILL_COUNTRY = re.compile(
 
 def _delimited_origins(lines):
     """DOCX table cells are separated by pipes. TSV exports retain their tabs."""
-    part_labels = {"item code", "part no", "part number", "sku", "numero de piece", "reference article", "code article"}
-    origin_labels = {"country of origin", "pays d'origine", "country of manufacture", "pays de fabrication"}
+    part_labels = {"item code", "part no", "part number", "sku", "numero de piece", "reference article", "code article",
+                   "numero de parte", "numero de pieza", "codigo de articulo", "codigo de componente"}
+    origin_labels = {"country of origin", "pays d'origine", "country of manufacture", "pays de fabrication",
+                     "pais de origen", "pais de fabricacion"}
     layout = None
     for line in lines:
         delimiter = "|" if "|" in line else "\t" if "\t" in line else None
@@ -68,10 +70,10 @@ def _invoice_rows(lines):
 
 def item_claims(doc, pages):
     for page_no, page in enumerate(pages, 1):
-        if re.search(r"^\s*(?:invoice|facture)\b", page, re.I | re.M):
+        if header := re.search(r"^\s*(invoice|facture|factura)\b", page, re.I | re.M):
             for item, country, quote in _delimited_origins(page.splitlines()):
                 yield _claim(doc["id"], page_no, quote, "input", item, "invoice_item_country",
-                             country, "country", language="fr" if re.search(r"^\s*facture\b", page, re.I | re.M) else "en",
+                             country, "country", language={"facture": "fr", "factura": "es"}.get(header[1].lower(), "en"),
                              note="part-specific invoice origin column")
             for item, lines, country_last in _invoice_rows(page.splitlines()):
                 row = lines[0].strip()

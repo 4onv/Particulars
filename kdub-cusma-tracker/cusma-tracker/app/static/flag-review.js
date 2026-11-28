@@ -2,17 +2,32 @@
 (() => {
   const site = new URL("../", document.currentScript.src);
   const states = {
-    open: ["Open", "À vérifier"], confirmed: ["Confirmed", "Confirmé"], acknowledged: ["Acknowledged", "Pris en compte"],
-    dismissed: ["Dismissed", "Écarté"], resolved: ["Fixed", "Corrigé"]
+    open: ["Open", "À vérifier", "Abierta"], confirmed: ["Confirmed", "Confirmé", "Confirmada"],
+    acknowledged: ["Acknowledged", "Pris en compte", "Revisada"], dismissed: ["Dismissed", "Écarté", "Descartada"],
+    resolved: ["Fixed", "Corrigé", "Corregida"]
   };
   const actions = {
     confirm: {to: "confirmed", from: ["open", "acknowledged"]}, dismiss: {to: "dismissed", from: ["open", "acknowledged"]},
     resolve: {to: "resolved", from: ["confirmed", "acknowledged"]}, reopen: {to: "open", from: ["confirmed", "acknowledged", "resolved", "dismissed"]}
   };
-  const language = () => document.documentElement.lang === "fr" ? 1 : 0;
+  const language = () => ({fr: 1, es: 2})[document.documentElement.lang] || 0;
+  const formatters = ["en-CA", "fr-CA", "es-MX"].map(locale => new Intl.DateTimeFormat(locale, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+  }));
   let inventory = new Map();
   let prefix;
   let lastNotice;
+
+  function readDecision(key) {
+    const stored = JSON.parse(localStorage.getItem(key));
+    if (!stored || !Object.hasOwn(states, stored.status)) return null;
+    // The first reader saved only the latest transition and its timestamp.
+    const events = Array.isArray(stored.history) ? stored.history : [stored];
+    const history = events.filter(event => event && Object.hasOwn(states, event.status) &&
+      typeof event.reviewed_at === "string" && Number.isFinite(Date.parse(event.reviewed_at)))
+      .map(({status, reviewed_at}) => ({status, reviewed_at, source: "device"}));
+    return {status: stored.status, reviewed_at: history.at(-1)?.reviewed_at, history};
+  }
 
   function load() {
     const source = document.querySelector("[data-flag-index]");
@@ -27,10 +42,9 @@
       if (!Array.isArray(row)) continue;
       const [id, key, original, subject, severity, kind] = row;
       if (!Number.isSafeInteger(id) || !/^[\da-f]{24}$/.test(key) || !Object.hasOwn(states, original)) continue;
-      let stored;
-      try { stored = JSON.parse(localStorage.getItem(prefix + key)); } catch { /* Browser storage can be disabled. */ }
-      const decision = stored && Object.hasOwn(states, stored.status) ? stored : null;
-      inventory.set(String(id), {key, subject, severity, kind, status: decision?.status || original, decision});
+      let decision;
+      try { decision = readDecision(prefix + key); } catch { /* Browser storage can be disabled. */ }
+      inventory.set(String(id), {key, subject, severity, kind, original, status: decision?.status || original, decision});
     }
   }
 
@@ -38,8 +52,51 @@
     for (const element of document.querySelectorAll(selector)) element.textContent = String(value);
   }
 
+  function displayDeviceHistory(row, events, lang) {
+    let block = row.querySelector("[data-flag-history]");
+    if (!block && events?.length) {
+      // Earlier device workspaces already contain review controls. Upgrade them in place.
+      block = document.createElement("div");
+      block.className = "flag-history";
+      block.dataset.flagHistory = "";
+      const title = document.createElement("h4");
+      title.dataset.en = "Decision history";
+      title.dataset.fr = "Historique des décisions";
+      title.dataset.es = "Historial de decisiones";
+      title.textContent = title.dataset[document.documentElement.lang] || title.dataset.en;
+      block.append(title, document.createElement("ol"));
+      row.querySelector("[data-flag-actions]")?.append(block);
+    }
+    if (!block) return;
+    const list = block.querySelector("ol");
+    for (const old of list.querySelectorAll("[data-device-review]")) old.remove();
+    for (const event of events || []) {
+      const entry = document.createElement("li");
+      entry.dataset.deviceReview = "";
+      const label = document.createElement("b");
+      label.dataset.verbatim = "";
+      label.textContent = (event.status === "open" ? ["Reopened", "Rouvert", "Reabierta"] : states[event.status])[lang];
+      const time = document.createElement("time");
+      time.dateTime = event.reviewed_at;
+      time.dataset.reviewTime = event.reviewed_at;
+      time.dataset.verbatim = "";
+      entry.append(label, " ", time);
+      list.prepend(entry);
+    }
+    block.hidden = !list.childElementCount;
+  }
+
+  function formatTimes() {
+    for (const element of document.querySelectorAll("time[data-review-time]")) {
+      const date = new Date(element.dataset.reviewTime);
+      if (Number.isNaN(+date)) continue;
+      element.dateTime = date.toISOString();
+      element.textContent = formatters[language()].format(date);
+    }
+  }
+
   function render() {
-    if (!prefix) return;
+    if (!prefix) { formatTimes(); return; }
     const lang = language();
     const totals = {all: inventory.size};
     const byKind = new Map();
@@ -87,12 +144,14 @@
       const status = flag.status;
       row.hidden = filter !== "all" && filter !== queueFor(flag);
       const guide = row.querySelector("[data-flag-guide]");
-      if (guide && guides?.[status]?.[lang]) {
+      if (guide && guides?.[status]) {
         guide.dataset.verbatim = "";
-        guide.textContent = guides[status][lang];
+        guide.textContent = guides[status][lang] || window.ParticularsText(guides[status][0]);
       }
+      displayDeviceHistory(row, flag.decision?.history, lang);
       for (const button of row.querySelectorAll("[data-flag-action]")) button.hidden = !actions[button.dataset.flagAction]?.from?.includes(status);
     }
+    formatTimes();
     board.querySelector("[data-flag-empty]").hidden = Boolean(totals[filter]);
     if (lastNotice) message(lastNotice);
   }
@@ -108,10 +167,12 @@
     const link = panel.querySelector("a");
     const text = panel.querySelector("[role=status]");
     if (saved.error) {
-      text.textContent = ["Couldn’t save this decision. Allow browser storage and try again.", "Impossible d’enregistrer la décision. Autorisez le stockage dans le navigateur, puis réessayez."][language()];
+      text.textContent = ["Couldn’t save this decision. Allow browser storage and try again.", "Impossible d’enregistrer la décision. Autorisez le stockage dans le navigateur, puis réessayez.", "No se pudo guardar la decisión. Permite el almacenamiento en el navegador y vuelve a intentarlo."][language()];
       link.hidden = true;
     } else {
-      text.textContent = language() ? "Décision enregistrée. " + states[saved.status][1] + "." : "Decision saved. " + states[saved.status][0] + ".";
+      const lang = language();
+      text.textContent = ["Decision saved. ", "Décision enregistrée. ", "Decisión guardada. "][lang] +
+        states[saved.status][lang] + " · " + formatters[lang].format(new Date(saved.reviewed_at));
       link.hash = "flag-" + saved.id;
       link.hidden = false;
     }
@@ -126,24 +187,34 @@
     hint.className = "notice"; hint.dataset.oldFlagPack = "";
     hint.dataset.en = "This earlier workspace supports viewing flags. Add the original ZIP again to record decisions.";
     hint.dataset.fr = "Cet ancien espace permet de consulter les signalements. Ajoutez à nouveau le ZIP d’origine pour enregistrer des décisions.";
-    hint.textContent = language() ? hint.dataset.fr : hint.dataset.en;
+    hint.dataset.es = "Este espacio anterior permite consultar las alertas. Vuelve a agregar el ZIP original para registrar decisiones.";
+    hint.textContent = hint.dataset[document.documentElement.lang] || hint.dataset.en;
     const link = document.createElement("a");
     link.className = "button"; link.href = site.href; link.rel = "external";
-    link.dataset.en = "Add workspace"; link.dataset.fr = "Ajouter un espace";
-    link.textContent = language() ? link.dataset.fr : link.dataset.en;
+    link.dataset.en = "Add workspace"; link.dataset.fr = "Ajouter un espace"; link.dataset.es = "Agregar espacio de trabajo";
+    link.textContent = link.dataset[document.documentElement.lang] || link.dataset.en;
     document.querySelector("nav.filter-tabs").before(hint, link);
   }
 
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const button = event.target.closest("button[data-flag-action]");
     if (!button || !prefix) return;
     const id = button.closest("[data-flag-id]")?.dataset.flagId;
     const flag = inventory.get(id);
     const action = actions[button.dataset.flagAction];
     if (!flag || !action?.from.includes(flag.status)) return;
+    const storageKey = prefix + flag.key;
+    const save = () => {
+      const current = readDecision(storageKey);
+      if (!action.from.includes(current?.status || flag.original)) return;
+      const decision = {status: action.to, reviewed_at: new Date().toISOString(), source: "device"};
+      const history = [...(current?.history || []), decision];
+      localStorage.setItem(storageKey, JSON.stringify({status: decision.status, reviewed_at: decision.reviewed_at, history}));
+      lastNotice = {id, ...decision};
+    };
     try {
-      localStorage.setItem(prefix + flag.key, JSON.stringify({status: action.to, reviewed_at: new Date().toISOString()}));
-      lastNotice = {id, status: action.to};
+      if (navigator.locks) await navigator.locks.request(storageKey, save);
+      else save();
     } catch { lastNotice = {error: true}; }
     refresh();
     document.querySelector("[data-flag-feedback]")?.focus();
@@ -160,7 +231,8 @@
       const decision = inventory.get(String(flag.id))?.decision;
       if (decision) {
         flag.status = decision.status;
-        flag.reviewed_at = decision.reviewed_at;
+        flag.review_history = [...(flag.review_history || []), ...decision.history];
+        if (decision.reviewed_at) flag.reviewed_at = decision.reviewed_at;
       }
       if (flag.status === "open") {
         if (!open.has(flag.subject_ref)) open.set(flag.subject_ref, []);

@@ -45,7 +45,7 @@
 <section class="panel"><h2>Cited claims <small>({{ citing_claims|length }})</small></h2>
 {% for c in citing_claims %}<details class="index-row evidence-row" {% if focus_claim and c.id == focus_claim.id %}open{% endif %}>
   <summary><span class="record-name"><i class="row-icon">{{ icon('file-certificate') }}</i><span><strong><span>{{ c.predicate|replace('_',' ')|capitalize }}</span> · <span data-verbatim>{{ c.value }}</span></strong>
-  <small>#{{ c.id }} · <span data-verbatim>{{ c.subject_ref }}</span> · p. {{ c.page }}{% if c.language == 'fr' %} · <span>French</span>{% endif %}</small></span></span>{{ badge(c.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
+  <small>#{{ c.id }} · <span data-verbatim>{{ c.subject_ref }}</span> · p. {{ c.page }}{% if c.language in ('fr','es') %} · <span>{{ 'Spanish' if c.language == 'es' else 'French' }}</span>{% endif %}</small></span></span>{{ badge(c.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
   <div class="row-body finding-body"><p>Source confidence · {{ c.confidence }}</p>{% if c.quote %}<blockquote class="evi">{{ c.quote }}</blockquote>{{ guide(c.reading) }}{% endif %}
     {% if not (sample_claim and c.id == focus_claim.id) %}{{ review_actions(c.id, c.status, public_demo) }}{% endif %}</div>
 </details>{% else %}<p class="empty">No trade claims cite this file.</p>{% endfor %}</section>

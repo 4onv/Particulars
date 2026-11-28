@@ -16,4 +16,4 @@ httpx>=0.27,<0.29
 # breaks the pipeline - the affected document is recorded as "skipped: dependency missing".
 #
 # Optional offline OCR for image-only PDF pages and photos: rapidocr-onnxruntime.
-# Alternatively install pytesseract plus the Tesseract binary and eng/fra languages.
+# Alternatively install pytesseract plus the Tesseract binary and eng/fra/spa language data.

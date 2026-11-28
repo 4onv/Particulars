@@ -14,7 +14,7 @@
   {% for sheet in ['style.css','preferences.css','intro.css','workspace-entry.css'] %}<link rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
   <script src="{{ asset('workspace.js') }}"></script>
   <script defer src="static/vendor/purify.min.js"></script>
-  {% for script in ['fr.js','preferences.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
+  {% for script in ['fr.js','es.js','preferences.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
 </head>
 <body class="entry-page" data-import-worker="{{ asset('import-worker.js') }}">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -29,7 +29,7 @@
     <script src="{{ asset('preference-bootstrap.js') }}"></script>
     <link rel="icon" href="static/mark.svg">
     {% for sheet in ['style.css','evidence-request.css','preferences.css','evidence-assistant.css','country-report.css','review-tools.css'] %}<link data-workspace-asset rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
-    {% for script in ['fr.js','preferences.js','flag-review.js','sample.js','evidence-request.js','evidence-assistant-engine.js','evidence-assistant.js','review-tools.js','navigation.js','workspace.js'] %}<script data-workspace-asset defer src="{{ asset(script) }}"></script>{% endfor %}
+    {% for script in ['fr.js','es.js','preferences.js','flag-review.js','sample.js','evidence-request.js','evidence-assistant-engine.js','evidence-assistant.js','review-tools.js','navigation.js','workspace.js'] %}<script data-workspace-asset defer src="{{ asset(script) }}"></script>{% endfor %}
   </template>
   <section class="entry-hero" aria-labelledby="entry-title">
     <div class="entry-copy">
@@ -47,7 +47,7 @@
         </div>
         <label class="scan-option"><input type="checkbox" id="scan-ocr" aria-describedby="scan-hint">
           <span data-fr="Lire les documents numérisés avec la ROC">Read scanned documents with OCR</span></label>
-        <small id="scan-hint" data-fr="La reconnaissance de texte en français et en anglais s’exécute sur cet appareil et peut prendre quelques minutes.">English and French text recognition runs on this device and can take a few minutes.</small>
+        <small id="scan-hint" data-fr="La reconnaissance de texte en français, en anglais et en espagnol s’exécute sur cet appareil et peut prendre quelques minutes." data-es="El reconocimiento de texto en inglés, francés y español se ejecuta en este dispositivo y puede tardar unos minutos.">English, French and Spanish text recognition runs on this device and can take a few minutes.</small>
         <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
       </div>
       <div class="entry-selection" id="choose-product" hidden>

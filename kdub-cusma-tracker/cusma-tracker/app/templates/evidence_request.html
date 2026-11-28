@@ -39,8 +39,8 @@
     <section class="panel request-compose">
       <div class="panel-header"><div><h2>Supplier request</h2><p>Copy the subject and message into your email to the supplier.</p></div></div>
       <div class="request-envelope" data-request-draft>
-        <div><span>Subject</span> <strong data-draft-subject data-fr="{{ item.subject_fr }}">{{ item.subject }}</strong></div>
-        <p class="request-letter" data-draft-body data-fr="{{ item.body_fr }}">{{ item.body }}</p>
+        <div><span>Subject</span> <strong data-draft-subject data-fr="{{ item.subject_fr }}" data-es="{{ item.subject_es }}">{{ item.subject }}</strong></div>
+        <p class="request-letter" data-draft-body data-fr="{{ item.body_fr }}" data-es="{{ item.body_es }}">{{ item.body }}</p>
       </div>
       <div class="actions"><button type="button" class="js-only" data-copy-request>Copy request</button><span class="small" role="status" data-copy-status></span></div>
     </section>

@@ -63,7 +63,7 @@ ZIP analysis uses a Web Worker with a self-hosted Pyodide runtime, SQLite and
 the same Python extraction and reconciliation code as the desktop tracker. The
 worker reads CSV/TSV, XLSX, DOCX, emails, text and PDF text layers. Before choosing
 a source ZIP, enable **Read scanned documents with OCR** to have the browser
-recognize English and French text on JPEGs, PNGs and PDF pages containing one
+recognize English, French and Spanish text on JPEGs, PNGs and PDF pages containing one
 visible, uncropped JPEG scan. Cropped images, overlays and other PDF image formats
 remain available for manual review. Each import attempts up to 64 candidate pages
 within a five-minute recognition budget, starting with scanned PDFs. The report
@@ -109,9 +109,13 @@ have their own rows. Expand any populated country to see its denominator, the
 materials counted, citations and outstanding evidence. Monetary content appears
 separately in the RVC worksheet.
 
-### Read supplier evidence in English or French
+### Review a flag’s decision history
 
-Choose **English** or **Français** at the top of the workspace. Open an invoice
+Open a finding under **Review flags** to see its timestamped decisions. Public samples and ZIP imports keep this history in the browser. On a private FastAPI server, decisions use the server clock. To also record the connecting IP address, set `"record_review_ip": true` inside the `server` object in the private configuration and restart the reviewer. The setting defaults to off. Run `python -m app review-history --flag 4` against that workspace to inspect the private record. When a reverse proxy connects to the reviewer, the recorded address belongs to that proxy. IP addresses stay out of the web interface and dossier downloads.
+
+### Read supplier evidence in English, French or Spanish
+
+Choose **English**, **Français** or **Español** at the top of the workspace. Open an invoice
 or a mill certificate to see its translation alongside the original. The
 highlighted passage and dossier citations always use the original wording.
 The missing-evidence workflow also copies the supplier request in the selected language.
@@ -121,9 +125,9 @@ buyer correspondence. The private app reads optional machine translations from
 `tracker.readings.json` beside `tracker.db`. Treat this file as private vault data.
 For reviewed material or product names, a private workspace can also keep
 `tracker.labels.json` beside the database. Map the exact source wording to an object
-such as `{"fr": "Plaque de montage"}`. The dashboard, material picker, worksheet
+such as `{"fr": "Plaque de montage", "es": "Placa de montaje"}`. The dashboard, material picker, worksheet
 and material record use these display labels. Exports retain the source wording.
-To generate it after importing new documents, install the optional translation tools
+To generate English and French reading copies after importing new documents, install the optional translation tools
 in a separate Python environment and run the generator from this directory:
 
 ```sh
@@ -172,7 +176,7 @@ python -m app --config ../fixtures/rivage/config.json serve
 ```
 
 Open **Documents → Column mapping** for a bill of materials to inspect its source
-headings and recognized rows. Supported English and French headers map to assembly,
+headings and recognized rows. Supported English, French and Spanish headers map to assembly,
 component and quantity, plus fields such as currency and unit cost. If two columns
 could represent the same field, inspect the finding, put the intended heading in
 `bom_columns`, and rerun `pipeline`. Supplier statements retain a document, page
@@ -182,7 +186,7 @@ An optional pricing CSV can specify `product_line,selling_price_cad,net_cost_cad
 for each assembly. The worksheet uses the selected product’s row. A workspace
 can add its own `rules.json` when it has product-specific rules to review.
 
-The in-browser evidence assistant classifies English and French questions about a
+The in-browser evidence assistant classifies English, French and Spanish questions about a
 selected material and answers from its imported records. New document types or
 unrecognized table structures may need a mapping or an adapter. The public site
 contains two static demonstration workspaces. Each company's own import runs locally.

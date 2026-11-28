@@ -8,6 +8,7 @@
   python -m app demo                    pipeline + exports + printed summary
   python -m app export                  write dossier JSON/CSV
   python -m app serve                   launch the review UI (http://127.0.0.1:8000)
+  python -m app review-history --flag 4  inspect decisions and recorded connection IPs locally
   python -m app reset                   back up the database and start fresh
 """
 from __future__ import annotations
@@ -23,7 +24,7 @@ from uuid import uuid4
 
 from . import APP_NAME, DISCLAIMER
 from .config import load_config
-from .db import connect
+from .db import connect, flag_review_history
 
 
 def _fmt_flags(conn) -> None:
@@ -104,8 +105,11 @@ def main(argv=None):
     p.add_argument("--db", help="override database path")
     p.add_argument("--vault", help="override vault path (repeatable)", action="append")
     p.add_argument("--fresh", action="store_true", help="back up and clear the database first")
-    p.add_argument("command", help="ingest|extract|reconcile|calc|pipeline|demo|export|serve|reset")
+    p.add_argument("command", help="ingest|extract|reconcile|calc|pipeline|demo|export|serve|review-history|reset")
+    p.add_argument("--flag", type=int, help="flag ID for review-history")
     args = p.parse_args(argv)
+    if args.command == "review-history" and (args.flag is None or args.flag < 1):
+        p.error("review-history requires a positive --flag ID")
 
     if args.config and not Path(args.config).is_file():
         p.error(f"Workspace configuration file does not exist: {args.config}")
@@ -127,6 +131,16 @@ def main(argv=None):
         print("Workspace ready for a fresh run.")
         return 0
     conn = connect(cfg.db_path)
+
+    if args.command == "review-history":
+        with closing(conn):
+            rows = flag_review_history(conn, flag_id=args.flag, include_peer_ip=True).get(args.flag, [])
+        print(f"Decision history for flag #{args.flag} (UTC)")
+        for event in rows:
+            print(f"  {event['reviewed_at']}  {event['status']}  {event.get('peer_ip', 'IP not recorded')}")
+        if not rows:
+            print("  No decisions recorded.")
+        return 0
 
     if args.command in ("ingest", "pipeline", "demo"):
         from .ingest import ingest
@@ -176,7 +190,7 @@ def main(argv=None):
         from .server import create_app
         app = create_app(cfg, rules=rules)
         uvicorn.run(app, host=cfg.server.get("host", "127.0.0.1"),
-                    port=int(cfg.server.get("port", 8000)))
+                    port=int(cfg.server.get("port", 8000)), proxy_headers=cfg.server.get("record_review_ip") is not True)
         return 0
 
     conn.close()

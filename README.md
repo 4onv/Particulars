@@ -10,7 +10,7 @@ supplier evidence, review decision and regional value content estimate.
 Drop a company ZIP anywhere on the homepage or select **Choose ZIP**. The browser
 indexes the archive and asks which assembly to analyze if it finds several.
 For scans, enable **Read scanned documents with OCR** before dropping the source ZIP.
-English and French recognition runs on your device. The dashboard reports how many
+English, French and Spanish text recognition runs on your device. The dashboard reports how many
 candidate pages yielded text. In **Review flags**, expand **What’s in this count?**
 for a breakdown of material issues and file checks across the ZIP. **File notes**
 keeps informational observations available alongside the review queue.
@@ -43,7 +43,7 @@ within reach as you scroll. Particulars remembers your choices across pages and 
 In Bramhaven, open **AI evidence assistant** and choose the rubber isolator pad.
 Ask **“What paperwork are we waiting for?”** The assistant identifies Attachment A-1
 and links to the invoice passage that mentions it. Try the steel sheet to compare two
-conflicting origin statements. Questions can be in English or French. The assistant
+conflicting origin statements. You can ask questions in English, French or Spanish. The assistant
 classifies them on your device and builds its answer from the selected material’s
 current record. Open a citation to inspect the original before making a decision.
 
@@ -87,7 +87,7 @@ was opened in a separate tab.
 
 Choose **Confirm issue** when the finding needs follow-up, or **Dismiss flag** if it
 doesn’t apply. A confirmed issue can be marked fixed, and a closed flag can be reopened.
-The public examples and imported workspaces save these decisions in the current browser.
+Open a flag and look under **Decision history** to see when it was confirmed, dismissed, fixed or reopened. The public examples and ZIP workspaces save decisions and their timestamps in the current browser. GitHub Pages does not collect a reviewer’s IP address. A private server can optionally record the connection address for its operator.
 
 For an offline presentation in a supported browser, open **Export dossier** while connected
 and select **Save demo for offline use**. Wait for the confirmation before disconnecting.
@@ -109,11 +109,11 @@ Open [the local dashboard](http://127.0.0.1:8000). The default configuration use
 included synthetic vault and runs offline. Opening or refreshing the homepage starts
 the intro. Select **Skip intro** or press Escape to go straight to the dashboard.
 
-The language setting changes how you read supplier evidence. Each source keeps
+Choose **English**, **Français** or **Español** in the header. The setting also applies to the evidence assistant, review controls and supplier request drafts. Each source keeps
 its original wording for review and dossier citations.
 
 Use **On this device** to reopen a saved company and assembly, or select **Choose ZIP**
-again for another. The browser workspace supports document and claim drilldowns, the bilingual assistant,
+again for another. The browser workspace supports document and claim drilldowns, the multilingual assistant,
 and dossier downloads. To edit claims or record an incoming supplier reply, run
 the FastAPI reviewer against the same source database and regenerate the file.
 

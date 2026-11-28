@@ -137,6 +137,7 @@ function currentDevicePage(html) {
   const seen = new Set();
   const before = {
     "fr.js": "review-tools.css",
+    "preferences.js": "es.js",
     "sample.js": "flag-review.js",
     "navigation.js": "review-tools.js",
   };

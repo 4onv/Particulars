@@ -36,7 +36,7 @@ def _translations(entry):
     if not isinstance(entry, dict):
         return {}
     return {lang: value for lang, value in entry.items()
-            if lang in ("en", "fr") and isinstance(value, str) and value.strip()}
+            if lang in ("en", "fr", "es") and isinstance(value, str) and value.strip()}
 
 
 def reading(catalog, text):

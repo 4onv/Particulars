@@ -51,6 +51,8 @@ _ENGLISH_MARKERS = ("country of origin", "invoice", "date:", "total:", "terms:")
 
 def detect_language(text: str) -> str:
     t = text.lower()
+    if any(m in t for m in ("país de origen", "pais de origen", "factura", "lista de materiales", "número de pieza", "hecho en", "fabricado en")):
+        return "es"
     fr = sum(1 for m in _FRENCH_MARKERS if m in t)
     en = sum(1 for m in _ENGLISH_MARKERS if m in t)
     if fr and en and fr >= en:
@@ -163,7 +165,11 @@ def _ocr_text(image):
             import pytesseract
         except ImportError as exc:
             raise ReaderUnavailable("No local OCR engine installed") from exc
-        return pytesseract.image_to_string(image, lang="eng+fra")
+        available = set(pytesseract.get_languages(config=""))
+        languages = "+".join(code for code in ("eng", "fra", "spa") if code in available)
+        if not languages:
+            raise ReaderUnavailable("Install English, French or Spanish Tesseract language data")
+        return pytesseract.image_to_string(image, lang=languages)
     words, _ = engine(image)
     return "\n".join(line[1] for line in (words or []))
 

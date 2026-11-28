@@ -19,7 +19,7 @@ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
 ALIASES = {
     "canada": "CA", "can": "CA", "cdn": "CA", "cana": "CA", "canadaca": "CA",
     "usa": "US", "us": "US", "unitedstates": "US", "etatsunis": "US", "uusa": "US",
-    "united states of america": "US", "etats-unis d'amerique": "US",
+    "united states of america": "US", "ee uu": "US", "eeuu": "US", "eua": "US", "etats-unis d'amerique": "US",
     "mex": "MX", "mexico": "MX", "mexique": "MX", "china": "CN", "chine": "CN", "taiwan": "TW",
     "germany": "DE", "allemagne": "DE", "deutschland": "DE", "france": "FR",
 }

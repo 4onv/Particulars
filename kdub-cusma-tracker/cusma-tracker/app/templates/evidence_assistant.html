@@ -59,7 +59,7 @@
     <a class="ask-citation" href="/doc/{{ source.doc_id }}{% if source.claim_id %}?claim={{ source.claim_id }}#c{{ source.claim_id }}{% endif %}">
       {{ icon('file-description') }}<span data-verbatim>{{ source.name }}{% if source.page %} · p.&nbsp;{{ source.page }}{% endif %}</span>{{ icon('arrow-up-right') }}
     </a>
-    {% if source.quote %}<blockquote data-verbatim{% if source.language in ('en','fr') %} lang="{{ source.language }}"{% endif %}>{{ source.quote }}</blockquote>
+    {% if source.quote %}<blockquote data-verbatim{% if source.language in ('en','fr','es') %} lang="{{ source.language }}"{% endif %}>{{ source.quote }}</blockquote>
     {{ guide(source.reading) }}{% endif %}
   </li></template>
   {% endfor %}

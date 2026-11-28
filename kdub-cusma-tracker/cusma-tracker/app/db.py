@@ -200,6 +200,24 @@ def kv_set(conn: sqlite3.Connection, key: str, value: str, *, commit: bool = Tru
         conn.commit()
 
 
+def flag_review_history(conn, *, flag_id=None, include_peer_ip=False):
+    """For a current finding, include only decisions since its creation. Only the local CLI requests IPs."""
+    network = "json_extract(a.after_json, '$.peer_ip')" if include_peer_ip else "NULL"
+    on_flag = " AND f.id=?" if flag_id is not None else ""
+    histories = {}
+    for fid, status, timestamp, address in conn.execute(
+            f"SELECT f.id, substr(a.action, 6), a.ts, {network} FROM audit_log a JOIN flags f"
+            " ON a.entity_id=CAST(f.id AS TEXT) AND (f.created_at IS NULL OR a.ts>=f.created_at)"
+            " WHERE a.entity_type='flag' AND a.action IN ('flag:confirmed','flag:acknowledged',"
+            "'flag:resolved','flag:dismissed','flag:open')" + on_flag + " ORDER BY a.id",
+            (flag_id,) if flag_id is not None else ()):
+        event = {"status": status, "reviewed_at": timestamp, "source": "server"}
+        if include_peer_ip and address:
+            event["peer_ip"] = address
+        histories.setdefault(fid, []).append(event)
+    return histories
+
+
 def kv_get(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
     row = conn.execute("SELECT v FROM kv WHERE k = ?", (key,)).fetchone()
     return row["v"] if row else default

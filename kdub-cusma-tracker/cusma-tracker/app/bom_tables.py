@@ -9,21 +9,21 @@ from .llm import MockLLM, _claim
 
 
 ALIASES = {
-    "parent_item": ("assembly", "assembly id", "assembly number", "assembly no", "parent part", "parent sku", "finished product", "finished good", "product sku", "produit fini", "référence produit", "code assemblage", "numéro d’assemblage", "article parent", "assemblage"),
-    "component_item": ("component", "component id", "component sku", "component code", "child part", "part number", "material code", "component part number", "component p/n", "part no", "sku", "composant", "référence composant", "réf composant", "code pièce", "numéro de pièce", "article enfant"),
-    "qty_per": ("qty", "quantity", "quantity per", "quantity per assembly", "qty per assembly", "usage quantity", "quantité", "qté", "quantité par assemblage", "qté par assemblage"),
-    "component_desc": ("description", "part description", "component description", "désignation", "description composant", "libellé"),
-    "std_cost": ("unit cost", "standard cost", "cost per unit", "coût unitaire", "coût standard", "prix unitaire"),
-    "ext_std_cost": ("extended cost", "line cost", "coût étendu", "coût total", "coût de ligne"),
-    "cost_currency": ("currency", "currency code", "devise", "monnaie"),
-    "vendor_code": ("supplier id", "vendor id", "supplier code", "code fournisseur", "identifiant fournisseur"),
-    "supplier_name": ("supplier", "vendor name", "supplier name", "fournisseur", "nom fournisseur"),
-    "uom": ("unit", "unit of measure", "unité", "unité de mesure"),
-    "parent_rev": ("revision", "revision code", "révision", "indice de révision"),
-    "eff_date": ("effective date", "valid from", "date d’effet", "date de prise d’effet"),
-    "bom_origin_statement": ("origin", "country of origin", "pays d’origine", "origine"),
-    "hs_suggestion": ("suggested hs code", "hs code", "code sh"),
-    "material_source": ("make buy", "make or buy", "fabriqué ou acheté"),
+    "parent_item": ("assembly", "assembly id", "assembly number", "assembly no", "parent part", "parent sku", "finished product", "finished good", "product sku", "produit fini", "référence produit", "code assemblage", "numéro d’assemblage", "article parent", "assemblage", "ensamble", "ensamblaje", "producto terminado", "número de ensamble", "artículo padre"),
+    "component_item": ("component", "component id", "component sku", "component code", "child part", "part number", "material code", "component part number", "component p/n", "part no", "sku", "composant", "référence composant", "réf composant", "code pièce", "numéro de pièce", "article enfant", "componente", "código de componente", "número de parte", "número de pieza"),
+    "qty_per": ("qty", "quantity", "quantity per", "quantity per assembly", "qty per assembly", "usage quantity", "quantité", "qté", "quantité par assemblage", "qté par assemblage", "cantidad", "cantidad por ensamble", "cantidad por ensamblaje"),
+    "component_desc": ("description", "part description", "component description", "désignation", "description composant", "libellé", "descripción", "descripción del componente"),
+    "std_cost": ("unit cost", "standard cost", "cost per unit", "coût unitaire", "coût standard", "prix unitaire", "costo unitario", "costo estándar"),
+    "ext_std_cost": ("extended cost", "line cost", "coût étendu", "coût total", "coût de ligne", "costo total", "costo extendido"),
+    "cost_currency": ("currency", "currency code", "devise", "monnaie", "moneda", "divisa"),
+    "vendor_code": ("supplier id", "vendor id", "supplier code", "code fournisseur", "identifiant fournisseur", "código de proveedor"),
+    "supplier_name": ("supplier", "vendor name", "supplier name", "fournisseur", "nom fournisseur", "proveedor", "nombre del proveedor"),
+    "uom": ("unit", "unit of measure", "unité", "unité de mesure", "unidad", "unidad de medida"),
+    "parent_rev": ("revision", "revision code", "révision", "indice de révision", "revisión"),
+    "eff_date": ("effective date", "valid from", "date d’effet", "date de prise d’effet", "fecha de vigencia"),
+    "bom_origin_statement": ("origin", "country of origin", "pays d’origine", "origine", "origen", "país de origen"),
+    "hs_suggestion": ("suggested hs code", "hs code", "code sh", "código SA"),
+    "material_source": ("make buy", "make or buy", "fabriqué ou acheté", "fabricar o comprar"),
 }
 REQUIRED = ("parent_item", "component_item", "qty_per")
 NUMERIC = ("qty_per", "std_cost", "ext_std_cost")
@@ -119,7 +119,7 @@ def _candidate(lines, kind, configured):
             component_header = {_normal(c["header"]) for c in columns if c["field"] == "component_item"}
             explicit_component = component_header & {
                 "component", "component id", "component sku", "component code", "component item",
-                "child part", "component part number", "composant", "reference composant", "article enfant",
+                "child part", "component part number", "composant", "reference composant", "article enfant", "componente", "codigo de componente",
                 configured.get("component_item")}
             if ("parent_item" in fields and fields & {"component_item", "qty_per"} or
                     explicit_component and "qty_per" in fields):
@@ -128,11 +128,12 @@ def _candidate(lines, kind, configured):
 
 
 def _table(doc, page, sheet, start, body_start, delimiter, columns, lines):
-    issues, issues_fr = [], []
+    issues, issues_fr, issues_es = [], [], []
 
-    def problem(en, fr):
+    def problem(en, fr, es):
         issues.append(en)
         issues_fr.append(fr)
+        issues_es.append(es)
 
     indices = defaultdict(list)
     for column in columns:
@@ -142,11 +143,13 @@ def _table(doc, page, sheet, start, body_start, delimiter, columns, lines):
     duplicates = [f for f, positions in indices.items() if len(positions) > 1]
     if missing:
         fields = ", ".join(missing)
-        problem(f"Map the missing fields: {fields}.", f"Associez les champs manquants : {fields}.")
+        problem(f"Map the missing fields: {fields}.", f"Associez les champs manquants : {fields}.",
+                f"Asigna las columnas de los campos que faltan: {fields}.")
     if duplicates:
         fields = ", ".join(duplicates)
         problem(f"Multiple headers match these fields: {fields}. Select one heading per field.",
-                f"Plusieurs colonnes correspondent à ces champs : {fields}. Choisissez une colonne par champ.")
+                f"Plusieurs colonnes correspondent à ces champs : {fields}. Choisissez une colonne par champ.",
+                f"Varios encabezados corresponden a estos campos: {fields}. Elige uno por campo.")
     claims, seen = [], set()
     if not issues:
         reader = csv.reader(lines, delimiter=delimiter, strict=True)
@@ -160,25 +163,29 @@ def _table(doc, page, sheet, start, body_start, delimiter, columns, lines):
                     continue
                 if any(v.strip() for v in values[len(columns):]):
                     problem(f"Row {source_row} has more values than its header. Check the column separators or quotation marks.",
-                            f"La ligne {source_row} contient plus de valeurs que son en-tête. Vérifiez les séparateurs ou les guillemets.")
+                            f"La ligne {source_row} contient plus de valeurs que son en-tête. Vérifiez les séparateurs ou les guillemets.",
+                            f"La fila {source_row} tiene más valores que el encabezado. Revisa los separadores o las comillas.")
                     break
                 data = {field: values[pos[0]].strip() if pos[0] < len(values) else "" for field, pos in indices.items()}
                 if not data["parent_item"] and not data["component_item"] and not data["qty_per"]:
                     continue
                 if any(not data[k] for k in REQUIRED):
-                    problem(f"Row {source_row} is missing a required value.", f"Il manque une valeur obligatoire à la ligne {source_row}.")
+                    problem(f"Row {source_row} is missing a required value.", f"Il manque une valeur obligatoire à la ligne {source_row}.",
+                            f"Falta un valor obligatorio en la fila {source_row}.")
                     break
                 invalid = next((f for f in NUMERIC if data.get(f) and _number(data[f]) is None), None)
                 if invalid:
                     problem(f"Row {source_row} needs an unambiguous nonnegative number for {invalid}.",
-                            f"À la ligne {source_row}, indiquez un nombre positif ou nul sans ambiguïté pour {invalid}.")
+                            f"À la ligne {source_row}, indiquez un nombre positif ou nul sans ambiguïté pour {invalid}.",
+                            f"En la fila {source_row}, ingresa un número no negativo sin ambigüedad para {invalid}.")
                     break
                 revision = data.pop("parent_rev", "")
                 component = data.pop("component_item")
                 key = (data["parent_item"], revision, component)
                 if key in seen:
                     problem(f"Row {source_row} repeats a component in the same assembly and revision.",
-                            f"La ligne {source_row} répète un composant dans le même assemblage et la même révision.")
+                            f"La ligne {source_row} répète un composant dans le même assemblage et la même révision.",
+                            f"La fila {source_row} repite un componente del mismo ensamble y revisión.")
                     break
                 seen.add(key)
                 for field, value in data.items():
@@ -189,11 +196,13 @@ def _table(doc, page, sheet, start, body_start, delimiter, columns, lines):
                                              language=doc["language"] or "und", confidence="high",
                                              note=f"mapped BOM rev={revision}"))
         except csv.Error:
-            problem("The table contains a malformed or oversized field.", "Le tableau contient un champ mal formé ou trop long.")
+            problem("The table contains a malformed or oversized field.", "Le tableau contient un champ mal formé ou trop long.",
+                    "La tabla contiene un campo con formato incorrecto o demasiado largo.")
         if not seen and not issues:
-            problem("No material rows follow the header.", "Aucune ligne de matière ne suit l’en-tête.")
+            problem("No material rows follow the header.", "Aucune ligne de matière ne suit l’en-tête.",
+                    "No hay filas de materiales después del encabezado.")
     return {"page": page, "sheet": sheet, "header_row": start+1, "columns": columns,
-            "issues": issues, "issues_fr": issues_fr, "legacy": False,
+            "issues": issues, "issues_fr": issues_fr, "issues_es": issues_es, "legacy": False,
             "row_count": 0 if issues else len(seen), "claims": [] if issues else claims}
 
 
@@ -201,6 +210,7 @@ def _legacy_table(page, sheet, start, fields, count, derived=None):
     return {"page": page, "sheet": sheet, "header_row": start + 1, "columns": fields,
             "issues": [] if count else ["No material rows follow the header."],
             "issues_fr": [] if count else ["Aucune ligne de matière ne suit l’en-tête."],
+            "issues_es": [] if count else ["No hay filas de materiales después del encabezado."],
             "legacy": bool(count), "row_count": count, "claims": [], "derived": derived or {}}
 
 

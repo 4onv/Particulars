@@ -1,17 +1,23 @@
 {% set state_labels = {
-  'open': ('Open','À vérifier'), 'confirmed': ('Confirmed','Confirmés'),
-  'acknowledged': ('Acknowledged','Pris en compte'), 'resolved': ('Fixed','Corrigés'),
-  'dismissed': ('Dismissed','Écartés'), 'all': ('All','Tous'), 'notes': ('File notes','Notes du dossier')
+  'open': ('Open','À vérifier','Abierta'), 'confirmed': ('Confirmed','Confirmés','Confirmadas'),
+  'acknowledged': ('Acknowledged','Pris en compte','Revisadas'), 'resolved': ('Fixed','Corrigés','Corregidas'),
+  'dismissed': ('Dismissed','Écartés','Descartadas'), 'all': ('All','Tous','Todas'), 'notes': ('File notes','Notes du dossier','Notas del expediente')
 } %}
 {% macro flag_badge(id, status) -%}
-<span class="badge {{ status }}" data-flag-status="{{ id }}" data-fr="{{ {'confirmed':'Confirmé','resolved':'Corrigé','dismissed':'Écarté'}.get(status, state_labels[status][1]) }}">{{ state_labels[status][0] }}</span>
+<span class="badge {{ status }}" data-flag-status="{{ id }}" data-fr="{{ {'confirmed':'Confirmé','resolved':'Corrigé','dismissed':'Écarté'}.get(status, state_labels[status][1]) }}" data-es="{{ {'confirmed':'Confirmada','resolved':'Corregida','dismissed':'Descartada','acknowledged':'Revisada'}.get(status, state_labels[status][2]) }}">{{ state_labels[status][0] }}</span>
 {%- endmacro %}
+
+{% set history_labels = {
+  'open': ('Reopened','Rouvert','Reabierta'), 'confirmed': ('Confirmed','Confirmé','Confirmada'),
+  'acknowledged': ('Acknowledged','Pris en compte','Revisada'), 'resolved': ('Fixed','Corrigé','Corregida'),
+  'dismissed': ('Dismissed','Écarté','Descartada')
+} %}
 
 {% macro finding_label(kind) -%}
 {% set labels = {
-  'UNREADABLE_DOCUMENT': ('File needs readable text', 'Texte du fichier à obtenir'),
-  'MISSING_DOCUMENT': ('Unmatched document reference', 'Référence sans document correspondant'),
-  'NO_TRADE_CONTENT': ('No trade claim extracted', 'Aucune déclaration commerciale extraite')
+  'UNREADABLE_DOCUMENT': ('File needs readable text', 'Texte du fichier à obtenir','El archivo necesita texto legible'),
+  'MISSING_DOCUMENT': ('Unmatched document reference', 'Référence sans document correspondant','Referencia sin documento correspondiente'),
+  'NO_TRADE_CONTENT': ('No trade claim extracted', 'Aucune déclaration commerciale extraite','No se extrajo ninguna declaración comercial')
 } %}
-{% if kind in labels %}<span data-fr="{{ labels[kind][1] }}">{{ labels[kind][0] }}</span>{% else %}{{ kind|replace('_',' ')|capitalize }}{% endif %}
+{% if kind in labels %}<span data-fr="{{ labels[kind][1] }}" data-es="{{ labels[kind][2] }}">{{ labels[kind][0] }}</span>{% else %}{{ kind|replace('_',' ')|capitalize }}{% endif %}
 {%- endmacro %}

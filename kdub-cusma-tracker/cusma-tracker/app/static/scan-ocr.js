@@ -20,7 +20,7 @@ export async function transcribe(py, tasks, runtimeRoot, progress) {
     const {default: tesseract} = await import(new URL("tesseract.esm.min.js", assets).href);
     let rejectWorker;
     failure = new Promise((_, reject) => { rejectWorker = reject; });
-    const creation = tesseract.createWorker(["eng", "fra"], 1, {
+    const creation = tesseract.createWorker(["eng", "fra", "spa"], 1, {
       workerPath: new URL("worker.min.js", assets).href,
       langPath: assets.href,
       // Tesseract picks the bundled SIMD LSTM core when supported and the scalar core otherwise.

@@ -28,6 +28,7 @@
     "The assistant could not read this record. Open the evidence chain below.": "L’assistant n’a pas pu lire ce dossier. Consultez les justificatifs ci-dessous.",
     "French": "français",
     "English": "anglais",
+    "Spanish": "espagnol",
     "English and French": "anglais et français",
     "Withheld": "non divulguée",
     "Mill": "Aciérie",

@@ -4,7 +4,7 @@
   <span class="country-name">
     {% if group.code|length == 2 %}<i class="country-flag" aria-hidden="true"></i>
     {% else %}<i class="country-marker" aria-hidden="true">{{ icon('flag-3' if group.code == 'conflict' else 'file-description') }}</i>{% endif %}
-    <span data-fr="{{ group.label_fr }}">{{ group.label }}</span>
+    <span data-fr="{{ group.label_fr }}" data-es="{{ group.label_es }}">{{ group.label }}</span>
   </span>
   <span class="country-track" aria-hidden="true">
     <i style="width: {{ group.percent }}%">

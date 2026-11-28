@@ -21,6 +21,13 @@ const messages = {
     retry: "Try again", sharingUnavailable: "Sharing unavailable", browserDownload: "Open the workspace in your browser to download the dossier.",
     share: "Share evidence dossier", shareFailed: "Could not share the dossier", retryShare: "Open the export page and try again."
   },
+  es: {
+    loading: "Abriendo el espacio de trabajo", unavailable: "Espacio de trabajo no disponible", address: "Verifica la dirección del espacio de trabajo",
+    connection: "Revisa tu conexión. Si el espacio es local, conecta tu teléfono a la misma red que la computadora donde se ejecuta Particulars.",
+    configuration: "Configura EXPO_PUBLIC_WORKSPACE_URL con la dirección HTTP o HTTPS del espacio de trabajo y reinicia Expo.",
+    retry: "Volver a intentar", sharingUnavailable: "No se puede compartir", browserDownload: "Abre el espacio de trabajo en tu navegador para descargar el expediente.",
+    share: "Compartir expediente", shareFailed: "No se pudo compartir el expediente", retryShare: "Abre la página de exportación y vuelve a intentarlo."
+  },
   fr: {
     loading: "Ouverture de l’espace de travail", unavailable: "Espace de travail inaccessible", address: "Vérifiez l’adresse de l’espace de travail",
     connection: "Vérifiez votre connexion. Pour ouvrir un espace de travail local, connectez votre téléphone au même réseau que l’ordinateur qui exécute Particulars.",
@@ -140,7 +147,8 @@ export default function App() {
   const [preferences, setPreferences] = useState(savedPreferences);
   const systemTheme = useColorScheme();
   const theme = preferences?.theme ?? (systemTheme === "dark" ? "dark" : "light");
-  const language = preferences?.language ?? (Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith("fr") ? "fr" : "en");
+  const deviceLanguage = Intl.DateTimeFormat().resolvedOptions().locale.split("-")[0];
+  const language = preferences?.language ?? (Object.hasOwn(messages, deviceLanguage) ? deviceLanguage : "en");
   const palette = palettes[theme];
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(palette.paper).catch(() => {});

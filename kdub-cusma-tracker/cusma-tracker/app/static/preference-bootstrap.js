@@ -9,6 +9,6 @@
   root.dataset.theme = ["dark", "light"].includes(savedTheme) ? savedTheme
     : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   const preferred = (navigator.languages || [navigator.language])
-    .map(tag => tag.split("-")[0]).find(code => code === "en" || code === "fr");
-  root.lang = ["en", "fr"].includes(savedLanguage) ? savedLanguage : (preferred || "en");
+    .map(tag => tag.split("-")[0]).find(code => ["en", "fr", "es"].includes(code));
+  root.lang = ["en", "fr", "es"].includes(savedLanguage) ? savedLanguage : (preferred || "en");
 })();

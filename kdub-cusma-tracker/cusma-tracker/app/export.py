@@ -13,7 +13,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import APP_NAME, DISCLAIMER
-from .db import now
+from .db import flag_review_history, now
 
 
 def flag_inventory(conn):
@@ -86,6 +86,12 @@ def build_dossier(conn, rules) -> dict:
 
     flags = [dict(r) for r in conn.execute(
         "SELECT id, kind, severity, subject_ref, message, status FROM flags ORDER BY severity, id")]
+    histories = flag_review_history(conn)
+    for flag in flags:
+        history = histories.get(flag["id"], [])
+        flag["review_history"] = history
+        if history:
+            flag["reviewed_at"] = history[-1]["reviewed_at"]
 
     return {
         "app": APP_NAME,

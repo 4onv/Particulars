@@ -9,6 +9,7 @@ import io
 import json
 import sys
 from contextlib import closing
+from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import quote as url_quote, urlsplit
 
@@ -23,7 +24,7 @@ else:
 
 from . import APP_NAME, DISCLAIMER
 from .config import PROJECT_ROOT, load_config
-from .db import audit, connect, kv_get, kv_set, now, usd_cad_rate
+from .db import audit, connect, flag_review_history, kv_get, kv_set, now, usd_cad_rate
 from .calc import run_calc
 from .bom_tables import inspect_bom_tables
 from .export import build_dossier, flag_inventory, write_dossier_csv
@@ -64,6 +65,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
     workspaces = public_demo.get("workspaces", []) if public_demo else []
     workspace_key = public_demo.get("workspace_key") if public_demo else None
     selected = next((w for w in workspaces if w["key"] == workspace_key), {})
+    record_review_ip = not public_demo and cfg.server.get("record_review_ip") is True
     workspace_name = ((cfg.workspace_name or cfg.product_line) if public_demo and public_demo.get("device_pack") else
                       selected.get("name") or cfg.workspace_name or ("Bramhaven Precision" if sample else ""))
 
@@ -262,8 +264,14 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             if row["status"] != new_status:
                 c.execute("UPDATE flags SET status=?, resolved_at=? WHERE id=?",
                           (new_status, now() if new_status in ("resolved", "dismissed") else None, flag_id))
+                decision = {"status": new_status}
+                if record_review_ip and request.client:
+                    try:
+                        decision["peer_ip"] = str(ip_address(request.client.host))
+                    except ValueError:
+                        pass  # Some ASGI transports have no IP peer.
                 audit(c, "web-ui", f"flag:{new_status}", "flag", str(flag_id),
-                      before={"status": row["status"]}, after={"status": new_status}, commit=False)
+                      before={"status": row["status"]}, after=decision, commit=False)
                 run_calc(c, cfg, rules, actor="web-ui", commit=False)
         review_tab = "notes" if row["severity"] == "info" and new_status == "open" else new_status
         return RedirectResponse(f"/flags?status={review_tab}#flag-{flag_id}", 303)
@@ -316,12 +324,16 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 "SELECT fd.flag_id, d.id, d.path FROM flag_documents fd JOIN flags f ON f.id=fd.flag_id"
                 " JOIN docs d ON d.id=fd.doc_id WHERE d.id IS NOT f.evidence_doc_id ORDER BY d.path, d.id"):
             secondary_sources.setdefault(source["flag_id"], []).append(source)
+        histories = flag_review_history(c)
         for finding in rows:
+            finding["review_history"] = histories.get(finding["id"], [])
             finding["other_documents"] = secondary_sources.get(finding["id"], [])
             for issue in json.loads(finding.pop("mapping_issues") or "[]"):
                 page, row = issue["page"], issue["header_row"]
                 if finding["message"] == f"BOM table on page {page}, row {row}: {issue['en']}":
                     finding["message_fr"] = f"Nomenclature à la page {page}, ligne {row}. {issue['fr']}"
+                    if issue.get("es"):
+                        finding["message_es"] = f"Lista de materiales en la página {page}, fila {row}. {issue['es']}"
                     break
         counts = dict(c.execute(f"SELECT {queue}, COUNT(*) FROM flags f GROUP BY 1"))
         counts["all"] = sum(counts.values())
@@ -329,7 +341,8 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             "SELECT kind, SUM(status='open' AND severity!='info') AS n FROM flags"
             " WHERE severity!='info' GROUP BY kind ORDER BY n DESC, kind")]
         c.close()
-        ctx.update({"flags": rows, "status_filter": status, "counts": counts, "review_kinds": kinds})
+        ctx.update({"flags": rows, "status_filter": status, "counts": counts, "review_kinds": kinds,
+                    "record_review_ip": record_review_ip})
         return templates.TemplateResponse(request, "flags.html", ctx)
 
     # ----------------------------- document browser -----------------------------

@@ -149,6 +149,7 @@ def test_citations_belong_to_the_source_page(env, client):
 def test_flag_review_is_reversible_and_does_not_assign_origin(env, client):
     conn, _ = env
     flag = conn.execute("SELECT id FROM flags WHERE kind='CONFLICT_ORIGIN'").fetchone()[0]
+    decisions = []
     for action, status in [("confirm", "confirmed"), ("resolve", "resolved"), ("reopen", "open"),
                            ("dismiss", "dismissed"), ("reopen", "open")]:
         location = f"/flags?status={status}#flag-{flag}"
@@ -159,7 +160,46 @@ def test_flag_review_is_reversible_and_does_not_assign_origin(env, client):
         finding = next(f for f in dossier["flags"] if f["id"] == flag)
         material = next(i for i in dossier["inputs"] if i["component"] == finding["subject_ref"])
         assert finding["status"] == status and material["origin_status"] == "conflict"
+        decisions.append(status)
+        assert [e["status"] for e in finding["review_history"]] == decisions
+        assert finding["reviewed_at"] == finding["review_history"][-1]["reviewed_at"]
+        assert all(e["reviewed_at"].endswith("Z") and e["source"] == "server" for e in finding["review_history"])
         assert dossier["rvc_snapshot"]["open_flags"] == sum(f["status"] == "open" for f in dossier["flags"])
+
+
+def test_connection_ip_is_optional_and_private_to_server_operator(env, capsys):
+    from app.__main__ import main
+
+    conn, cfg = env
+    flag = conn.execute("SELECT id FROM flags WHERE kind='CONFLICT_ORIGIN'").fetchone()[0]
+    peer = "2001:db8::17"
+    headers = {"X-Forwarded-For": "192.0.2.28", "Forwarded": "for=192.0.2.28"}
+    with TestClient(create_app(cfg), client=(peer, 53000), follow_redirects=False) as http:
+        assert http.post(f"/flag/{flag}/confirm", headers=headers).status_code == 303
+    cfg.server["record_review_ip"] = True
+    # Historical releases could reuse flag IDs. A retired finding's decision must stay out of this one.
+    conn.execute("INSERT INTO audit_log(ts, action, entity_type, entity_id, after_json)"
+                 " VALUES('2000-01-01T00:00:00Z', 'flag:resolved', 'flag', ?, ?)",
+                 (str(flag), json.dumps({"status": "resolved", "peer_ip": "192.0.2.99"})))
+    conn.commit()
+    with TestClient(create_app(cfg), client=(peer, 53000), follow_redirects=False) as http:
+        for _ in range(2):
+            assert http.post(f"/flag/{flag}/resolve", headers=headers).status_code == 303
+        assert "records the connection IP" in http.get("/flags?status=all").text
+    assert main(["--db", str(cfg.db_path), "review-history", "--flag", str(flag)]) == 0
+    local_history = capsys.readouterr().out
+    assert "confirmed  IP not recorded" in local_history and local_history.count(peer) == 1
+    assert "192.0.2.28" not in local_history
+    assert "192.0.2.99" not in local_history
+    # A device pack built from the same DB keeps the dates and strips connection metadata.
+    for demo in (None, {"workspace_key": "device", "device_pack": True}):
+        with TestClient(create_app(cfg, public_demo=demo)) as http:
+            html = http.get("/flags?status=all").text
+            dossier = http.get("/export/latest/json")
+            assert peer not in html + dossier.text and "peer_ip" not in dossier.text
+            assert "data-review-time=" in html
+            history = next(f for f in dossier.json()["flags"] if f["id"] == flag)["review_history"]
+            assert [e["status"] for e in history] == ["confirmed", "resolved"]
 
 
 def test_failed_recalculation_rolls_back_the_decision(env, client, monkeypatch):

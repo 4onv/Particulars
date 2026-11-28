@@ -5,6 +5,7 @@ and the review-reward loop (approving evidence raises the floor)."""
 from __future__ import annotations
 
 import json
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -15,9 +16,39 @@ from app.db import connect, kv_set, now
 from app.export import export_dossier
 from app.extract import extract_all
 from app.ingest import ingest
+from app.llm import make_client
 from app.reconcile import reconcile
 
 RULES = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
+
+
+def test_remote_extraction_cache_respects_source_and_provider(tmp_path, monkeypatch):
+    cfg = {"provider": "openai-compat", "base_url": "https://first.invalid", "model": "test"}
+    doc = {"id": 1, "path": "invoice.txt"}
+    pages = ["Country of origin: Canada"]
+    calls = []
+
+    def fake_chat(self, prompt):
+        calls.append(prompt)
+        return json.dumps({"claims": [{"predicate": "origin_country", "value": "CA",
+                                       "quote": "Canada", "confidence": "high"}]})
+
+    with closing(connect(tmp_path / "cache.db")) as conn:
+        client = make_client(cfg, conn=conn)
+        monkeypatch.setattr(type(client), "_chat", fake_chat)
+        assert client.extract(doc, pages)[0]["confidence"] == "high"
+        conn.commit()
+    with closing(connect(tmp_path / "cache.db")) as conn:
+        client = make_client(cfg, conn=conn)
+        assert client.extract(doc, pages)[0]["page"] == 1
+        assert len(calls) == 1
+        assert client.extract(doc, ["Changed invoice"])[0]["confidence"] == "low"
+        make_client(dict(cfg, base_url="https://second.invalid"), conn=conn).extract(doc, pages)
+        assert len(calls) == 3
+        monkeypatch.setattr(type(client), "_chat", lambda self, prompt: "{}")
+        with pytest.raises(ValueError, match="claims list"):
+            client.extract(doc, ["Invalid provider response"])
+        assert conn.execute("SELECT COUNT(*) FROM llm_cache").fetchone()[0] == 3
 
 
 def _kinds(conn):

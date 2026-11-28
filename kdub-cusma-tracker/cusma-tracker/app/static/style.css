@@ -278,3 +278,26 @@ mark.hl { color: var(--ink); background: #ffe386; padding: 2px; scroll-margin-to
   from { opacity: .25; transform: translateY(-3px) }
   to { opacity: 1; transform: none }
 }
+
+/* Only the work surface turns over. Navigation stays painted and usable. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto }
+  :root { view-transition-name: none }
+  #main { view-transition-name: workspace-page }
+  ::view-transition { pointer-events: none }
+  ::view-transition-group(workspace-page) { animation: none }
+  ::view-transition-old(workspace-page) {
+    animation: page-dismiss 80ms ease-out both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(workspace-page), .page-entering #main {
+    transform-origin: 50% 0;
+    animation: page-arrive 240ms cubic-bezier(.2,.78,.25,1) backwards;
+    mix-blend-mode: normal;
+  }
+}
+@keyframes page-arrive {
+  from { opacity: .35; transform: translateY(12px) scale(.988) }
+  to { opacity: 1; transform: none }
+}
+@keyframes page-dismiss { to { opacity: 0 } }

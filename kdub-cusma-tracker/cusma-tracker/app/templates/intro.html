@@ -5,7 +5,10 @@
     <div class="intro-name" tabindex="-1" autofocus>{{ wordmark() }}</div>
     <div class="phone-stage" aria-hidden="true">
       <template data-phone-preview><img src="/static/images/iphone-17-pro-max-poster.webp" alt=""></template>
-      <template data-phone-turn><img src="/static/images/iphone-17-pro-max-turntable.webp" alt=""></template>
+      <template data-phone-turn>
+        <img data-format="avif" src="/static/images/iphone-17-pro-max-turntable.avif" alt="">
+        <img data-format="webp" src="/static/images/iphone-17-pro-max-turntable.webp" alt="">
+      </template>
     </div>
     <p class="intro-copy">See where each part<br> comes from.</p>
   </div>

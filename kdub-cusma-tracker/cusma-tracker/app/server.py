@@ -48,36 +48,29 @@ def create_app(cfg=None, *, public_demo=None):
     def conn():
         return connect(cfg.db_path)
 
-    def base_ctx(request):
-        c = conn()
-        review = {"proposed": 0, "approved": 0, "rejected": 0}
-        for r in c.execute("SELECT status, COUNT(*) AS n FROM claims GROUP BY status"):
-            if r["status"] in review:
-                review[r["status"]] = r["n"]
+    def base_ctx(request, c):
         open_flags = c.execute(
             "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
-        supplier_request = evidence_request(c, cfg.product_line)
-        c.close()
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
                 "sample_vault": bool(cfg.vault_paths) and all(
                     Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths),
-                "product_line": cfg.product_line, "review": review, "open_flags": open_flags,
-                "evidence_request": supplier_request}
+                "product_line": cfg.product_line, "open_flags": open_flags}
 
     # ----------------------------- overview -----------------------------
     @app.get("/")
     def overview(request: Request):
-        ctx = base_ctx(request)
         c = conn()
+        ctx = base_ctx(request, c)
+        ctx["evidence_request"] = evidence_request(c, cfg.product_line)
         inputs = []
         for row in c.execute(
-                "SELECT i.*, s.name AS supplier_name FROM inputs i LEFT JOIN suppliers s"
-                " ON i.supplier_id=s.id WHERE i.product_line=? ORDER BY i.id", (cfg.product_line,)):
+                "SELECT i.*, s.name AS supplier_name, COALESCE(f.n, 0) AS open_flags"
+                " FROM inputs i LEFT JOIN suppliers s ON i.supplier_id=s.id"
+                " LEFT JOIN (SELECT subject_ref, COUNT(*) AS n FROM flags"
+                " WHERE status='open' GROUP BY subject_ref) f ON f.subject_ref=i.component_item"
+                " WHERE i.product_line=? ORDER BY i.id", (cfg.product_line,)):
             ev = json.loads(row["evidence_json"] or "[]")
-            nflags = c.execute(
-                "SELECT COUNT(*) AS n FROM flags WHERE subject_ref = ? AND status = 'open'",
-                (row["component_item"],)).fetchone()["n"]
-            inputs.append(dict(row, evidence_count=sum(bool(e.get("doc_id")) for e in ev), open_flags=nflags,
+            inputs.append(dict(row, evidence_count=sum(bool(e.get("doc_id")) for e in ev),
                                status=row["status"] or "unknown"))
         shot_row = c.execute(
             "SELECT snapshot_json FROM rvc_runs ORDER BY id DESC LIMIT 1").fetchone()
@@ -103,14 +96,16 @@ def create_app(cfg=None, *, public_demo=None):
     # ----------------------------- input detail -----------------------------
     @app.get("/input/{component}")
     def input_detail(request: Request, component: str):
-        ctx = base_ctx(request)
         c = conn()
+        ctx = base_ctx(request, c)
         row = c.execute("SELECT * FROM inputs WHERE component_item = ?",
                          (component,)).fetchone()
         if not row:
             c.close()
             return templates.TemplateResponse(request, "missing.html", {**ctx, "what": component}, status_code=404)
         evidence = json.loads(row["evidence_json"] or "[]")
+        if any(e["type"] == "attachment_ref" for e in evidence):
+            ctx["evidence_request"] = evidence_request(c, cfg.product_line, component)
         evidence.sort(key=lambda e: (bool(e.get("historical")), e.get("claims_status") == "rejected",
                                      e["type"] not in ("origin", "mill")))
         flags = [dict(r) for r in c.execute(
@@ -129,8 +124,8 @@ def create_app(cfg=None, *, public_demo=None):
         return details
 
     def request_view(request, component, submitted=None, error=None):
-        ctx = base_ctx(request)
         with closing(conn()) as c:
+            ctx = base_ctx(request, c)
             ctx["evidence_request"] = get_request(c, component)
         ctx.update(error=str(error) if error else None, submitted=submitted or {})
         return templates.TemplateResponse(request, "evidence_request.html", ctx,
@@ -224,8 +219,8 @@ def create_app(cfg=None, *, public_demo=None):
     # ----------------------------- worksheet -----------------------------
     @app.get("/worksheet")
     def worksheet(request: Request):
-        ctx = base_ctx(request)
         c = conn()
+        ctx = base_ctx(request, c)
         row = c.execute("SELECT snapshot_json FROM rvc_runs ORDER BY id DESC LIMIT 1").fetchone()
         snapshot = json.loads(row["snapshot_json"]) if row else None
         rate, _ = usd_cad_rate(c, cfg.fx)
@@ -251,20 +246,14 @@ def create_app(cfg=None, *, public_demo=None):
     # ----------------------------- flags board -----------------------------
     @app.get("/flags")
     def flags_board(request: Request, status: str = "open"):
-        ctx = base_ctx(request)
         c = conn()
-        q = ("SELECT * FROM flags WHERE status = ?"
-             " ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
-             " WHEN 'low' THEN 2 ELSE 3 END, id") if status != "all" else \
-            "SELECT * FROM flags ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'medium'"\
-            " THEN 1 WHEN 'low' THEN 2 ELSE 3 END, id"
-        params = (status,) if status != "all" else ()
-        rows = [dict(r) for r in c.execute(q, params)]
-        for r in rows:
-            if r["evidence_doc_id"]:
-                d = c.execute("SELECT path FROM docs WHERE id = ?",
-                              (r["evidence_doc_id"],)).fetchone()
-                r["evidence_path"] = d["path"] if d else None
+        ctx = base_ctx(request, c)
+        ctx["evidence_request"] = evidence_request(c, cfg.product_line)
+        where = "" if status == "all" else " WHERE f.status = ?"
+        rows = [dict(r) for r in c.execute(
+            "SELECT f.*, d.path AS evidence_path FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
+            + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
+            " WHEN 'low' THEN 2 ELSE 3 END, f.id", () if status == "all" else (status,))]
         counts = [dict(r) for r in c.execute(
             "SELECT status, COUNT(*) AS n FROM flags GROUP BY status")]
         c.close()
@@ -274,24 +263,22 @@ def create_app(cfg=None, *, public_demo=None):
     # ----------------------------- document browser -----------------------------
     @app.get("/docs")
     def docs_list(request: Request):
-        ctx = base_ctx(request)
         c = conn()
-        rows = []
-        for d in c.execute("SELECT * FROM docs ORDER BY id"):
-            nclaims = c.execute("SELECT COUNT(*) AS n FROM claims WHERE doc_id = ?",
-                                (d["id"],)).fetchone()["n"]
-            dup = c.execute("SELECT path FROM docs WHERE id = ?",
-                             (d["duplicate_of"],)).fetchone() if d["duplicate_of"] else None
-            rows.append(dict(d, nclaims=nclaims, sensitive=json.loads(d["meta_json"] or "{}").get("sensitive", False),
-                             dup_path=dup["path"] if dup else None))
+        ctx = base_ctx(request, c)
+        rows = c.execute(
+            "SELECT d.id, d.path, d.kind, d.language, d.sha256, d.duplicate_of, original.path AS dup_path,"
+            " json_extract(NULLIF(d.meta_json, ''), '$.sensitive') AS sensitive, COALESCE(n.total, 0) AS nclaims"
+            " FROM docs d LEFT JOIN docs original ON original.id=d.duplicate_of"
+            " LEFT JOIN (SELECT doc_id, COUNT(*) AS total FROM claims GROUP BY doc_id) n ON n.doc_id=d.id"
+            " ORDER BY d.id").fetchall()
         c.close()
         ctx.update({"docs": rows})
         return templates.TemplateResponse(request, "docs.html", ctx)
 
     @app.get("/doc/{doc_id}")
     def doc_view(request: Request, doc_id: int, claim: int | None = None):
-        ctx = base_ctx(request)
         c = conn()
+        ctx = base_ctx(request, c)
         d = c.execute("SELECT * FROM docs WHERE id = ?", (doc_id,)).fetchone()
         if not d:
             c.close()
@@ -327,7 +314,12 @@ def create_app(cfg=None, *, public_demo=None):
     # ----------------------------- export -----------------------------
     @app.get("/export")
     def export_now(request: Request):
-        return templates.TemplateResponse(request, "export.html", base_ctx(request))
+        with closing(conn()) as c:
+            ctx = base_ctx(request, c)
+            review = {"proposed": 0, "approved": 0, "rejected": 0}
+            review.update(c.execute("SELECT status, COUNT(*) FROM claims GROUP BY status"))
+            ctx["review"] = review
+        return templates.TemplateResponse(request, "export.html", ctx)
 
     @app.get("/export/latest/{ext}")
     def export_latest(ext: str):

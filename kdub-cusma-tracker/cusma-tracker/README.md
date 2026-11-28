@@ -142,7 +142,9 @@ rebuilds), document browser, and dossier export.
 - **Optional real LLM:** any OpenAI-compatible endpoint — set `llm.provider` to
   `openai-compat`, add `base_url`, `model`, and `api_key_env` in `config.json` (e.g. a
   DeepSeek key). Model output must quote the document verbatim; unlocatable quotes are
-  demoted to low confidence.
+  demoted to low confidence. The local tracker caches the provider's response for an
+  identical document prompt, endpoint, model and temperature. Reusing it checks
+  the citations against the source again and saves an API call.
 - **Everything else:** Python standard library + FastAPI/Jinja2 for the UI.
 
 ## Tests

@@ -10,6 +10,7 @@ import argparse
 from collections import deque
 from contextlib import closing
 from dataclasses import replace
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -60,7 +61,7 @@ def page_file(route: str, state: str, evidence_stage: str = "draft") -> PurePosi
     return root / path / "index.html"
 
 
-def render_site(client: TestClient, output: Path, state: str, evidence_stage: str):
+def render_site(client: TestClient, output: Path, state: str, evidence_stage: str, asset_versions: dict):
     remaining = deque(["/"])
     visited = set()
     while remaining:
@@ -104,6 +105,8 @@ def render_site(client: TestClient, output: Path, state: str, evidence_stage: st
             relative = posixpath.relpath(target, current.parent)
             if target.name == "index.html":
                 relative = posixpath.dirname(relative) + "/" if "/" in relative else "./"
+            elif target in asset_versions:
+                relative += "?v=" + asset_versions[target]
             node.set(attr, relative + ("#" + fragment if fragment else ""))
         destination.write_bytes(html.tostring(document, encoding="utf-8", method="html", doctype="<!doctype html>"))
     return len(visited)
@@ -120,6 +123,11 @@ def build(output: Path):
     if any(output.iterdir()):
         raise ValueError(f"Choose an empty output directory: {output}")
     shutil.copytree(PROJECT_ROOT / "app" / "static", output / "static")
+    # Pages share the same cached scripts and styles across every dossier state.
+    asset_versions = {
+        PurePosixPath(file.relative_to(output).as_posix()): hashlib.sha256(file.read_bytes()).hexdigest()[:12]
+        for file in (output / "static").rglob("*") if file.suffix in {".css", ".js"}
+    }
     rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
     with TemporaryDirectory() as scratch:
         # Never use an operator's configured vault, database or LLM in a public build.
@@ -159,7 +167,7 @@ def build(output: Path):
                 with TestClient(create_app(sample, public_demo=demo), follow_redirects=False) as client:
                     if action:
                         post_sample(client, f"/claim/{origin['claim_id']}/{action}", {})
-                    count = render_site(client, output, state, stage)
+                    count = render_site(client, output, state, stage, asset_versions)
                     print(f"{state}/{stage}: {count} pages and downloads", flush=True)
 
 

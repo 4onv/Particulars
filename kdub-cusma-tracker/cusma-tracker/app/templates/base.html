@@ -12,7 +12,15 @@
   <link rel="stylesheet" href="/static/style.css">
   {% block extra_head %}{% endblock %}
   {% if path == '/' %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
-  <script src="/static/workspace.js"></script>
+  <script src="/static/workspace.js"{% if path != '/' %} defer{% endif %}></script>
+  {% if public_demo %}
+  <script type="speculationrules">
+    {"prefetch": [{
+      "where": {"selector_matches": "a.nav-link:not([aria-current]):not([href*='#']), a.metric-card:not([href*='#']), a.text-link:not([href*='#'])"},
+      "eagerness": "moderate"
+    }]}
+  </script>
+  {% endif %}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>

@@ -249,3 +249,19 @@ mark.hl { color: var(--ink); background: #ffe386; padding: 2px; scroll-margin-to
   .metric-card { padding: 8px }.metric-strip { gap: 6px }.metric-label { font-size: 12px }
   .panel { padding: 12px }.badge { padding-inline: 5px }
 }
+.sample-review-form fieldset { display: grid; gap: .85rem; max-width: 34rem; margin: 1rem 0 0; border: 0; padding: 0; }
+.sample-review-form label { display: grid; gap: .35rem; }
+.sample-review-form select, .sample-review-form textarea {
+  width: 100%; min-height: 44px; padding: .65rem;
+  background: var(--surface, #fff); color: inherit; border: 1px solid var(--line, #aaa);
+  border-radius: .35rem; font: inherit; font-size: max(1rem, 16px);
+}
+.sample-review-form button { justify-self: start; min-height: 44px; }
+.install-help { max-width: 24rem; }
+.install-help summary { cursor: pointer; min-height: 44px; align-content: center; }
+[data-review-reason] { overflow-wrap: anywhere; white-space: pre-wrap; }
+[data-expo-view] .install-help, [data-expo-view] .mobile-brand { display: none; }
+[data-download-status]:empty { display: none; }
+@media (display-mode: standalone) {
+  .install-help { display: none; }
+}

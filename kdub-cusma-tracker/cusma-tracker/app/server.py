@@ -38,9 +38,10 @@ def back_to_review(request, fallback):
     return RedirectResponse(fallback, 303)
 
 
-def create_app(cfg=None, *, public_demo=None):
+def create_app(cfg=None, *, public_demo=None, rules=None):
     cfg = cfg or load_config()
-    rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
+    if rules is None:
+        rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
     app = FastAPI(title=APP_NAME, docs_url="/api/docs")
     app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 

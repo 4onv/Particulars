@@ -9,7 +9,9 @@
   const navigation = performance.getEntriesByType("navigation")[0]?.type;
   const internalVisit = document.referrer.startsWith(siteBase.href);
   const arriving = navigation === "reload" || (!internalVisit && navigation !== "back_forward");
-  const autoPlay = overview && arriving && !location.hash && !reducedMotion.matches
+  const phoneLayout = window.matchMedia("(max-width: 700px), (display-mode: standalone)").matches
+    || window.navigator.standalone;
+  const autoPlay = overview && !phoneLayout && arriving && !location.hash && !reducedMotion.matches
     && typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
   if (autoPlay) root.classList.add("intro-pending");
 

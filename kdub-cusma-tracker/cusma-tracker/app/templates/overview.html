@@ -5,15 +5,23 @@
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
-    {% if public_demo %}<a class="button primary" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
+    {% if public_demo %}<a class="button primary" href="{{ public_demo.steel_url }}">{{ icon('flag-3') }} Investigate conflicting steel origin</a>
     {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
   </div>
 </div>
 
-{% if public_demo and public_demo.state != 'proposed' %}
-<div class="notice sample-result"><div><strong>Fastener origin {{ public_demo.state }}</strong>
-  <p>The conservative estimate {% if snapshot.rvc.transaction_value.floor == public_demo.baseline %}stays at {{ pct(public_demo.baseline) }}{% else %}moved from {{ pct(public_demo.baseline) }} to {{ pct(snapshot.rvc.transaction_value.floor) }}{% endif %}. The dossier includes your decision.</p></div>
-  <a class="button" href="/_sample/proposed/">Undo decision</a></div>
+{% if public_demo %}
+<div class="notice"><div><strong>Bramhaven Precision · fictional sample</strong>
+  <p>This workspace uses synthetic records. The official Avonbrook data room is private.</p></div>
+  <div class="actions"><a class="button" href="{{ public_demo.invoice_url }}#try-review">Try a review</a>
+    <details class="install-help"><summary>Install on your phone</summary>
+      <p><strong>Android Chrome</strong> Open the browser menu and choose Add to Home screen or Install app.</p>
+      <p><strong>iPhone Safari</strong> Open Share, choose Add to Home Screen, and enable Open as Web App if shown.</p>
+    </details>
+  </div>
+</div>
+{% if public_demo.state == 'proposed' %}<p data-resume-review hidden><a class="button" href="/_sample/approved/export/" data-decision="approved" hidden>Resume approved review</a>
+  <a class="button" href="/_sample/confirmation/export/" data-decision="confirmation" hidden>Resume supplier confirmation review</a></p>{% endif %}
 {% endif %}
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">

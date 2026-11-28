@@ -37,12 +37,28 @@
 {%- endmacro %}
 
 {% macro review_actions(id, status, demo, approve_label='Approve') %}
-{% if not demo or demo.claim_id == id %}
+{% if demo and demo.claim_id == id %}
+{% if demo.state == 'proposed' %}
+<form class="sample-review-form" data-sample-review>
+  <fieldset disabled>
+  <label>Decision<select name="decision" required>
+    <option value="approved">Approve origin claim</option>
+    <option value="confirmation">Needs supplier confirmation</option>
+  </select></label>
+  <label>Reason<textarea name="reason" rows="3" maxlength="500" required></textarea></label>
+  <button class="primary" type="submit">Save decision and open dossier</button>
+  <p role="status" data-review-message></p>
+  </fieldset>
+  <a hidden data-review-target="approved" href="/_sample/approved/export/"></a>
+  <a hidden data-review-target="confirmation" href="/_sample/confirmation/export/"></a>
+</form>
+<noscript><p>Enable JavaScript to record a decision and its reason in the public sample.</p></noscript>
+{% else %}<a class="button" href="/export">View review in dossier</a>{% endif %}
+{% elif not demo %}
 <div class="actions">
   {% for action, target, label, style in [('approve','approved',approve_label,'primary'),('reject','rejected','Reject','warn'),('repropose','proposed','Undo decision','ghost')] %}
     {% if status != target %}
-      {% if demo %}<a class="button {{ style }}" href="/_sample/{{ target }}/">{{ label }}</a>
-      {% else %}<form method="post" action="/claim/{{ id }}/{{ action }}"><button class="{{ style }}">{{ label }}</button></form>{% endif %}
+      <form method="post" action="/claim/{{ id }}/{{ action }}"><button class="{{ style }}">{{ label }}</button></form>
     {% endif %}
   {% endfor %}
 </div>

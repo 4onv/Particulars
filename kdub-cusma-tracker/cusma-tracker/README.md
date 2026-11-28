@@ -1,6 +1,6 @@
 # Particulars
 
-**K-Dub Hacks 2026 · Track 2 · Your Data, Working for You**
+**K-Dub Hacks 2026 · Track A · Your Data, Working for You**
 
 An evidence-first CUSMA content tracker for a small Canadian manufacturer. It ingests a
 messy document vault (invoices, BOMs, mill certificates, French-only supplier documents,
@@ -23,30 +23,44 @@ floor from **87.51% to 92.25%** at the assumed 1.00 CAD per USD. The worksheet, 
 and JSON dossier update with the decision. Use **Undo decision** to return the claim
 to proposed.
 
-The opening animation plays when you open or refresh the homepage. Following links
+The opening animation plays when you open or refresh the homepage on desktop. Following links
 within the workspace goes directly to the content. **Skip intro** and Escape open the
 dashboard immediately. With reduced motion enabled, the dashboard opens directly.
 The bracket image is an illustration. The evidence viewer shows the stored source text.
 
 ### Public sample on GitHub Pages
 
-The [public workspace](https://4onv.github.io/Particulars/) opens with the studio reveal.
-**Review sample invoice** leads to the fastener origin statement. Each decision opens
-its corresponding dashboard and dossier. The public sample includes read-only views
-of the other materials, documents, flags and classifications. Run the local workspace
-for independent review of every claim and for exchange-rate entry.
+The [public workspace](https://4onv.github.io/Particulars/) uses the fictional
+Bramhaven vault. **Investigate conflicting steel origin** opens the invoice and
+mill report side by side. **Try a review** opens the fastener claim with approval
+and supplier confirmation options. The browser keeps the review reason and
+includes it in the downloaded JSON dossier.
 
-The Pages workflow builds the three sample outcomes through the real review endpoint,
-using a fresh database and the shipped fictional vault each time. To reproduce the
-static site locally, run `python -m app.pages PATH_TO_EMPTY_DIRECTORY` and serve
-that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
+The Pages workflow generates the baseline and supplier-confirmation previews from
+the same pending claims. It generates the approved preview through the FastAPI
+claim review endpoint. To build the installable sample, run
+`python -m app.pages PATH_TO_EMPTY_DIRECTORY` and serve the result over HTTPS.
+On localhost, HTTP also supports service workers. Android and iPhone installation
+steps are in the [project README](../../README.md#install-the-web-app-on-android-or-iphone).
 
-### Real event data — licensing warning
+### Private Avonbrook run
 
-The real K-Dub Hacks dataset (the Avonbrook data room) is provided for this event only
-and **must never be committed to this or any public repository**. This repo ships only
-`mock_vault_FAKE_DATA/` — a synthetic, clearly-labeled fictitious fixture — plus its
-answer key. If you point the app at the real data room locally, keep it out of git.
+Keep the organizer-supplied Avonbrook vault outside the repository in company-controlled
+storage. In a private directory, copy `config.json` and `rules.json` from the tracker.
+Set `vault_paths` to the absolute path of the official vault, `db_path` to a fresh
+SQLite file in that private directory, and `product_line` to the parent item code
+in the official BOM. Keep the extraction provider set to `mock` for offline
+extraction.
+
+```sh
+python -m app --config PATH_TO_PRIVATE_CONFIG pipeline
+python -m app --config PATH_TO_PRIVATE_CONFIG serve
+```
+
+For the official demo recording, start with the pipeline processing the Avonbrook
+vault. Open one French supplier record under **Documents**, follow its cited passage
+to the matching material input, then show the worksheet and dossier. The public
+Pages build always uses the shipped Bramhaven fixture.
 
 ## Quick start
 
@@ -121,9 +135,8 @@ rebuilds), document browser, and dossier export.
 
 - `mock_vault_FAKE_DATA/` (one level up) is a **fictitious** test fixture vault with 14
   planted issues (see `MOCK_VAULT_FAKE_DATA_ANSWER_KEY.md`): the app must discover them
-  cold, and the pytest suite verifies it does. Never mix mock data into real analysis and
-  never demo with mock data.
-- **Real data room:** point `config.json` → `vault_paths` at the Avonbrook folder and pick
+  cold, and the pytest suite verifies it does. Use this fixture for public exploration.
+- **Real data room:** point the private configuration’s `vault_paths` at the Avonbrook folder and pick
   the product line. The reader layer handles native PDFs, scanned PDFs/photos (with
   Tesseract installed), XLSX, DOCX, EML, CSV and TXT, in English and French.
 

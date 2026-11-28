@@ -42,6 +42,10 @@ COUNTRY_NAMES = {
 
 def normalize_country(raw: str) -> str | None:
     value = (raw or "").strip()
+    # In free-text declarations "No" or "si" can answer a question. Uppercase
+    # NO and SI remain valid ISO codes for Norway and Slovenia.
+    if value.lower() in {"no", "si"} and not value.isupper():
+        return None
     if value.upper() in COUNTRY_CODES:
         return value.upper()
     key = _country_key(value).removesuffix(".")

@@ -45,9 +45,18 @@ def test_spanish_invoice_links_only_the_stated_item_origins(tmp_path):
         vault.writestr("proveedores.csv", "Código de proveedor,Nombre del proveedor\nTN,Taller Norte\n")
         vault.writestr("compras/factura.txt",
                        "Taller Norte\nFACTURA No. TX-250\nEnviar a: Estados Unidos\n"
-                       "País de origen | Número de parte\nMéxico | R101\nCanadá? | R102\n")
+                       "País de origen | Número de parte\nMéxico | R101\nNo | R102\n")
     result = analyze_archive(archive)
     assert result["type"] == "done"
     dossier = json.loads(result["pack"]["files"]["downloads/particulars-dossier.json"])
     assert {r["component"]: r["origin_country"] for r in dossier["inputs"]} == {"R101": "MX", "R102": None}
     assert [(f["kind"], f["subject_ref"]) for f in dossier["flags"]] == [("UNKNOWN_ORIGIN", "R102")]
+
+
+def test_french_billing_address_alone_does_not_mark_an_invoice_as_spanish():
+    from app.countries import normalize_country
+    from app.readers import detect_language
+
+    assert detect_language("Facture — pays d’origine : Canada\nfacturation@exemple.test") == "fr"
+    assert detect_language("FACTURA\nPaís de origen: México") == "es"
+    assert normalize_country("NO") == "NO" and normalize_country("SI") == "SI"

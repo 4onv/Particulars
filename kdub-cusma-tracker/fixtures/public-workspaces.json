@@ -1,5 +1,12 @@
 [
   {
+    "key": "avonbrook",
+    "name": "Add or open workspace",
+    "name_fr": "Ajouter ou ouvrir un espace",
+    "subtitle": "Company ZIP or saved file",
+    "subtitle_fr": "Archive ZIP de l’entreprise ou dossier enregistré"
+  },
+  {
     "key": "bramhaven",
     "name": "Bramhaven Precision",
     "subtitle": "BRK-2200 · Mounting bracket",

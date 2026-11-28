@@ -14,7 +14,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from .db import audit, kv_get, kv_set, now, usd_cad_rate
-from .countries import normalize_country
+from .countries import normalize_country, strip_accents
 from .llm import name_similarity
 
 def _q(s) -> str:
@@ -71,11 +71,11 @@ def reconcile(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict
         })
 
     suppliers = _build_suppliers(conn)
-    doc2sup = _link_docs_to_suppliers(conn, suppliers)
+    doc2sup, issuers = _link_docs_to_suppliers(conn, suppliers)
 
     inputs, current_eff = _build_inputs(conn, cfg, pl, suppliers, add_flag)
     stale_docs = _check_stale(conn, current_eff, cfg, add_flag)
-    _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs)
+    _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers)
     _resolve_inputs(conn, inputs, add_flag, regional)
 
     _check_certs(conn, today, add_flag)
@@ -143,7 +143,7 @@ def _build_suppliers(conn) -> dict:
     return out
 
 
-def _link_docs_to_suppliers(conn, suppliers) -> dict:
+def _link_docs_to_suppliers(conn, suppliers):
     doc2sup: dict[int, str] = {}
     rows = conn.execute(
         "SELECT doc_id, MIN(value) AS company FROM active_claims"
@@ -157,7 +157,27 @@ def _link_docs_to_suppliers(conn, suppliers) -> dict:
                 best, best_score = code, score
         if best is not None and best_score >= 0.75:
             doc2sup[r["doc_id"]] = best
-    return doc2sup
+    # In extracted invoice tables a billing address can be mistaken for a
+    # company line. An exact supplier masthead takes precedence over fuzzy text.
+    def issuer_key(text):
+        return re.sub(r"[^a-z0-9]", "", strip_accents(text).lower())
+
+    issuers, confirmed = {}, {}
+    for code, supplier in suppliers.items():
+        name = issuer_key(supplier["name"])
+        if name:
+            issuers.setdefault(name, []).append(code)
+    for doc in conn.execute("SELECT id, meta_json FROM docs WHERE duplicate_of IS NULL"
+                            " AND kind IN ('pdf','img','txt','docx')"):
+        pages = json.loads(doc["meta_json"] or "{}").get("pages") or []
+        if pages:
+            first = next((line for line in pages[0].splitlines()
+                          if line.strip() and not line.startswith("[Local OCR")), "")
+            matched = issuers.get(issuer_key(first), [])
+            if len(matched) == 1:
+                doc2sup[doc["id"]] = matched[0]
+                confirmed[doc["id"]] = matched[0]
+    return doc2sup, confirmed
 
 
 # ------------------------------------------------------------------ inputs
@@ -228,6 +248,10 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
     for comp, row in current["comps"].items():
         vendor_code = _q(row.get("vendor_code")).upper() or None
         if not vendor_code and row.get("supplier_name"):
+            alias = cfg.supplier_aliases.get(row["supplier_name"], "")
+            if alias in suppliers:
+                vendor_code = alias
+        if not vendor_code and row.get("supplier_name"):
             matches = [code for code, supplier in suppliers.items()
                        if name_similarity(supplier["name"], row["supplier_name"]) >= .92]
             if len(matches) == 1:
@@ -268,7 +292,7 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
 
 # ------------------------------------------------------------------ evidence
 
-def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
+def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs, issuers):
     doc_claims: dict[int, dict] = {}
     for c in conn.execute(
             "SELECT c.* FROM claims c JOIN docs d ON d.id=c.doc_id"
@@ -292,6 +316,24 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                 document_parts[doc["id"]] = {part for part in part_ids if re.search(
                     r"(?<![\w-])" + re.escape(part) + r"(?![\w-])", source)}
 
+    def source(claim, kind, country=None, **extra):
+        return {"type": kind, "raw": claim["value"], "doc_id": claim["doc_id"],
+                "country": country, "path": "", "page": claim["page"], "quote": claim["quote"],
+                "claim_id": claim["id"], "claims_status": claim["status"], "language": claim["language"],
+                "confidence": claim["confidence"], **extra}
+
+    # A heat can appear in more than one invoice. Only bridge it to a mill
+    # certificate if all current item references from that issuer agree.
+    heat_items = {}
+    input_claims = {}
+    for claim in conn.execute("SELECT c.* FROM claims c JOIN docs d ON d.id=c.doc_id"
+                              " WHERE c.subject_type='input' AND d.duplicate_of IS NULL ORDER BY c.id"):
+        input_claims.setdefault(claim["subject_ref"].upper(), []).append(claim)
+    for claim in conn.execute("SELECT * FROM active_claims WHERE predicate='invoice_item_heat'"):
+        vendor = issuers.get(claim["doc_id"])
+        if vendor and claim["doc_id"] not in stale_docs:
+            heat_items.setdefault((vendor, claim["value"]), {}).setdefault(claim["subject_ref"].upper(), []).append(claim)
+
     for comp, data in inputs.items():
         evidence = []
         bom = data["bom_citation"]
@@ -312,11 +354,24 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
             doc_row = conn.execute("SELECT path FROM docs WHERE id = ?", (did,)).fetchone()
             path = doc_row["path"] if doc_row else str(did)
             has_multiple = len(comp_by_vendor.get(vendor, [])) > 1
+            matched_part = False
             if data["workbook_bom"]:
                 matched = document_parts.get(did, set())
                 if matched and comp.upper() not in matched:
                     continue
-                has_multiple = matched != {comp.upper()} or not vendor or doc2sup.get(did) != vendor
+                matched_part = matched == {comp.upper()}
+                has_multiple = not matched_part or not vendor or doc2sup.get(did) != vendor
+                mill_origins = preds.get("mill_manufacture_country", [])
+                heats = [h for h in preds.get("mill_heat_id", []) if h["status"] != "rejected"]
+                if (mill_origins and len({h["value"] for h in heats}) == 1 and vendor
+                        and issuers.get(did) == vendor and did not in stale_docs):
+                    linked = heat_items.get((vendor, heats[0]["value"]), {})
+                    if set(linked) == {comp.upper()}:
+                        for claim in linked[comp.upper()]:
+                            evidence.append(source(claim, "invoice_heat"))
+                        evidence.append(source(heats[0], "mill_heat"))
+                        for claim in mill_origins:
+                            evidence.append(source(claim, "mill", claim["value"], matched_part=True))
                 if has_multiple and not any(preds.get(kind) for kind in
                                             ("origin_country", "origin_mill_location", "origin_attachment_ref")):
                     continue
@@ -328,6 +383,7 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                     "page": c["page"], "quote": c["quote"], "claim_id": c["id"],
                     "claims_status": c["status"], "language": c["language"],
                     "confidence": c["confidence"], "pending_check": has_multiple,
+                    "matched_part": matched_part,
                 })
             for c in preds.get("origin_mill_location", []):
                 val = _q(c["value"])
@@ -337,6 +393,7 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                     "page": c["page"], "quote": c["quote"], "claim_id": c["id"],
                     "claims_status": c["status"], "language": c["language"],
                     "confidence": c["confidence"], "pending_check": has_multiple,
+                    "matched_part": matched_part,
                 })
             for c in preds.get("origin_attachment_ref", []):
                 evidence.append({
@@ -353,10 +410,11 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                     "language": c["language"], "confidence": c["confidence"],
                 })
 
-        for c in conn.execute(
-                "SELECT * FROM claims WHERE subject_type = 'input' AND subject_ref = ?",
-                (comp,)):
-            if c["predicate"] == "draft_origin_country":
+        for c in input_claims.get(comp.upper(), []):
+            if c["predicate"] == "invoice_item_country":
+                evidence.append(source(c, "origin", c["value"], matched_part=True,
+                                       pending_check=not vendor or issuers.get(c["doc_id"]) != vendor))
+            elif c["predicate"] == "draft_origin_country":
                 evidence.append({
                     "type": "draft", "country": normalize_country(_q(c["value"]).rstrip(" ?")),
                     "raw": _q(c["value"]),

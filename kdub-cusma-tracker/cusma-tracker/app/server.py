@@ -7,14 +7,19 @@ from __future__ import annotations
 
 import io
 import json
+import sys
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import quote as url_quote, urlsplit
 
-from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+if sys.platform == "emscripten":
+    # No HTTP server or background threads are needed to render local snapshots.
+    from .browser_routes import Form, HTTPException, Jinja2Templates, Request, Response
+else:
+    from fastapi import FastAPI, Form, HTTPException, Request
+    from fastapi.responses import RedirectResponse, Response
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.templating import Jinja2Templates
 
 from . import APP_NAME, DISCLAIMER
 from .config import PROJECT_ROOT, load_config
@@ -24,6 +29,7 @@ from .bom_tables import inspect_bom_tables
 from .export import build_dossier, write_dossier_csv
 from .evidence import RequestError, evidence_request, receive_response, verify_response
 from .evidence_assistant import assistant_context
+from .country_report import country_report
 from .reconcile import reconcile
 from .readings import catalog, label_reader, reading
 
@@ -42,19 +48,24 @@ def back_to_review(request, fallback):
     return RedirectResponse(fallback, 303)
 
 
-def create_app(cfg=None, *, public_demo=None, rules=None):
+def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False):
     cfg = cfg or load_config()
     if rules is None:
         rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
-    app = FastAPI(title=APP_NAME, docs_url="/api/docs")
-    app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
+    if snapshot_routes:
+        from .browser_routes import SnapshotRoutes
+        app = SnapshotRoutes()
+    else:
+        app = FastAPI(title=APP_NAME, docs_url="/api/docs")
+        app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
     fixture = (PROJECT_ROOT.parent / "mock_vault_FAKE_DATA").resolve()
     sample = bool(cfg.vault_paths) and all(Path(p).resolve() == fixture for p in cfg.vault_paths)
     workspaces = public_demo.get("workspaces", []) if public_demo else []
     workspace_key = public_demo.get("workspace_key") if public_demo else None
     selected = next((w for w in workspaces if w["key"] == workspace_key), {})
-    workspace_name = selected.get("name") or cfg.workspace_name or ("Bramhaven Precision" if sample else "")
+    workspace_name = ((cfg.workspace_name or cfg.product_line) if public_demo and public_demo.get("device_pack") else
+                      selected.get("name") or cfg.workspace_name or ("Bramhaven Precision" if sample else ""))
 
     def conn():
         return connect(cfg.db_path)
@@ -93,6 +104,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
             "SELECT * FROM flags WHERE status = 'open' AND severity IN ('high','medium')"
             " ORDER BY CASE severity WHEN 'high' THEN 0 ELSE 1 END, id LIMIT 3")]
         document_count = c.execute("SELECT COUNT(*) AS n FROM docs").fetchone()["n"]
+        ctx["country_report"] = country_report(c, cfg.product_line, inputs)
         c.close()
         origins = dict.fromkeys(("verified", "declared", "conflict", "unknown"), 0)
         for item in inputs:

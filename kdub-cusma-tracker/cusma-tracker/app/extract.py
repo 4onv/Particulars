@@ -12,6 +12,7 @@ import json
 from .db import audit, now
 from .llm import MockLLM, make_client
 from .bom_tables import inspect_bom_tables, validate_columns
+from .supplier_tables import item_claims
 
 
 def _store_claim(conn, c):
@@ -60,14 +61,16 @@ def _flag_once(conn, kind, severity, subject_ref, message, doc_id=None):
     return cur.lastrowid
 
 
-def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = False) -> dict:
+def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = False, *, progress=None) -> dict:
     validate_columns(cfg.bom_columns)
     client = client or make_client(cfg.llm, conn=conn)
     stats = {"extracted_docs": 0, "claims": 0, "skipped_sensitive": 0,
              "skipped_other": 0}
     docs = conn.execute(
         "SELECT * FROM docs WHERE duplicate_of IS NULL ORDER BY id").fetchall()
-    for doc in docs:
+    for index, doc in enumerate(docs, 1):
+        if progress:
+            progress("extract", index, len(docs))
         meta = json.loads(doc["meta_json"] or "{}")
         if meta.get("sensitive"):
             # flag ownership lives in reconcile (_check_noise) so it survives rebuilds
@@ -88,6 +91,15 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
                            f"No extractable text: {doc['path']}", doc["id"])
             stats["skipped_other"] += 1
             continue
+
+        # Backfill existing indexed pages without invalidating any human review IDs.
+        if doc["kind"] in ("pdf", "img", "txt", "docx") and meta.get("supplier_tables_version") != 1:
+            for claim in item_claims(doc, pages):
+                _store_claim(conn, claim)
+                stats["claims"] += 1
+            meta["supplier_tables_version"] = 1
+            conn.execute("UPDATE docs SET meta_json=? WHERE id=?",
+                         (json.dumps(meta, ensure_ascii=False), doc["id"]))
 
         managed = set()
         mapped_count = 0

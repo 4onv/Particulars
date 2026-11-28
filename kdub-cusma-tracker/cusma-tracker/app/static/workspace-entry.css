@@ -1,0 +1,45 @@
+.entry-page { min-height: 100vh; background: var(--paper) }
+.entry-page .entry-header { display: flex; min-height: 64px; padding: 12px max(5vw,18px); justify-content: space-between; align-items: center }
+.entry-header .brand { display: inline-flex; margin: 0; color: var(--ink) }
+.entry-header .wordmark > span { color: var(--brass) }
+.entry-main { max-width: 1300px; width: 100%; margin: 0 auto; padding: clamp(25px,4.5vw,72px) max(5vw,18px) 48px }
+.entry-hero { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); align-items: center; gap: clamp(22px,4.5vw,72px) }
+.entry-copy { padding-block: 8px }
+.entry-caption { color: var(--brass); font-weight: 620; font-size: .95rem; margin-bottom: 10px }
+.entry-copy h1 { margin: 0 0 18px; font-size: clamp(48px,6.8vw,94px); font-weight: 570; letter-spacing: -.063em; line-height: 1 }
+.entry-lead { max-width: 28ch; font-size: clamp(21px,2.4vw,34px); letter-spacing: -.034em; line-height: 1.13; font-weight: 510 }
+.entry-detail { max-width: 50ch; color: var(--muted); margin-top: 16px }
+.entry-actions { gap: 8px; flex-wrap: wrap; margin-top: 23px }
+.entry-actions .button { min-height: 44px; padding: 11px 18px; font-size: 14px }
+.entry-copy .file-note, .entry-help, .entry-forget { margin-top: 9px; font-size: 13px }
+.entry-help summary { width: fit-content; font-weight: 600 }
+.entry-help p { max-width: 55ch; margin: 9px 0 5px; color: var(--muted) }
+.entry-help a, .entry-forget { text-decoration: underline; text-underline-offset: 3px }
+.entry-forget { border: 0; background: none; color: var(--muted); padding: 4px 0 }
+.entry-status:not(:empty) { margin-top: 12px; max-width: 52ch; font-size: 14px; font-weight: 550 }
+.entry-study { position: relative; display: grid; place-items: center; margin: 0; border: 1px solid var(--line); overflow: hidden; border-radius: 18px; background: #1b1b18; aspect-ratio: 1.25 }
+.entry-study img { width: 100%; height: 100%; object-fit: contain }
+.entry-study figcaption { position: absolute; inset: auto 16px 14px; display: flex; justify-content: space-between; gap: 12px; color: #f6ebd2; background: #171715dc; border-radius: 4px; padding: 3px 8px; font-size: 12px }
+.entry-samples { display: grid; grid-template-columns: 1fr 1.35fr; gap: clamp(20px,4vw,64px); padding-top: clamp(22px,3vw,44px); margin-top: clamp(25px,4vw,60px); border-top: 1px solid var(--line) }
+.entry-sample-intro p { margin-top: 7px; color: var(--muted); max-width: 36ch }
+.entry-sample-list a { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 13px 4px; border-bottom: 1px solid var(--line) }
+.entry-sample-list a:first-child { padding-top: 2px }
+.entry-sample-list a:hover strong, .entry-help a:hover { color: var(--brass) }
+.entry-sample-list strong, .entry-sample-list small { display: block }
+.entry-sample-list strong { font-size: 16px }
+.entry-sample-list small { color: var(--muted); margin-top: 2px }
+.entry-selection { margin-top: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.entry-selection label { flex-basis: 100%; font-weight: 600 }
+.entry-selection select { max-width: 100%; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px }
+.saved-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; border-bottom: 1px solid var(--line) }
+.entry-sample-list .saved-row a { padding: 12px 0; border: 0; overflow-wrap: anywhere }
+.saved-row button { padding: 6px 0 }
+.import-options label { display: block; font-weight: 550; margin: 10px 0 4px }
+.import-options input,.import-options textarea { display: block; width: min(100%,390px); padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit }
+@media(max-width: 670px) {
+  .entry-hero,.entry-samples { grid-template-columns: minmax(0,1fr) }
+  .entry-study { aspect-ratio: auto; height: clamp(100px,30vw,180px) }
+  .entry-study img { height: 100%; max-height: clamp(100px,30vw,180px) }
+  .entry-study figcaption { inset: auto 6px 6px; font-size: 11px }
+  .entry-main { padding-top: 23px }
+}

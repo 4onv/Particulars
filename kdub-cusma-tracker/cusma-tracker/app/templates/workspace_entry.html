@@ -1,0 +1,94 @@
+{% from 'ui.html' import wordmark %}
+{% macro asset(name) %}{{ assets.get(name, 'static/' ~ name) }}{% endmacro %}
+<!doctype html>
+<html lang="en" data-view="overview" data-show-intro>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181815">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-fr="Choisir un espace · Particulars">Choose a workspace · Particulars</title>
+  <script src="{{ asset('preference-bootstrap.js') }}"></script>
+  <link rel="icon" href="static/mark.svg">
+  {% for sheet in ['style.css','preferences.css','intro.css','workspace-entry.css'] %}<link rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
+  <script src="{{ asset('workspace.js') }}"></script>
+  <script defer src="static/vendor/purify.min.js"></script>
+  {% for script in ['fr.js','preferences.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
+</head>
+<body class="entry-page">
+<a class="skip-link" href="#main">Skip to content</a>
+{% set opening %}{% include 'intro.html' %}{% endset %}{{ opening|replace('/static/', 'static/')|safe }}
+<header class="topbar entry-header">
+  <a class="brand" href="./" aria-label="Particulars">{{ wordmark() }}</a>
+  {% include 'display_preferences.html' %}
+</header>
+<main id="main" tabindex="-1" class="entry-main">
+  <template id="reader-head">
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#181815">
+    <script src="{{ asset('preference-bootstrap.js') }}"></script>
+    <link rel="icon" href="static/mark.svg">
+    {% for sheet in ['style.css','evidence-request.css','preferences.css','evidence-assistant.css','country-report.css'] %}<link data-workspace-asset rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
+    {% for script in ['fr.js','preferences.js','sample.js','evidence-request.js','evidence-assistant-engine.js','evidence-assistant.js','navigation.js','workspace.js'] %}<script data-workspace-asset defer src="{{ asset(script) }}"></script>{% endfor %}
+  </template>
+  <section class="entry-hero" aria-labelledby="entry-title">
+    <div class="entry-copy">
+      <p class="entry-caption" data-fr="Espaces d’entreprise">Company workspaces</p>
+      <h1 id="entry-title" data-fr="Suivre l’origine des pièces">Trace your parts</h1>
+      <p class="entry-lead" data-fr="D’où vient chaque pièce, et quel document le prouve ?">Where does each part come from, and which document proves it?</p>
+      <p class="entry-detail" data-fr="Ajoutez le ZIP d’Avonbrook ou celui de votre entreprise. Particulars y recherche la nomenclature, les factures et les déclarations, puis relie chaque matière à ses justificatifs.">Choose Avonbrook’s ZIP or your own company’s files. Particulars reads the bill of materials, invoices and declarations and links each material to its evidence.</p>
+      <div class="entry-actions js-only">
+        <button class="button primary" id="pick-pack" type="button" data-fr="Ajouter un espace">Add workspace</button>
+        <a class="button" download href="examples/rivage.zip" data-fr="Télécharger un ZIP fictif">Get a sample ZIP</a>
+        <input type="file" hidden id="pack-file" accept=".zip,.particulars">
+      </div>
+      <div class="entry-selection" id="choose-product" hidden>
+        <label for="product-select" data-fr="Choisissez l’assemblage à analyser">Choose the assembly to analyze</label>
+        <select id="product-select"></select>
+        <button class="button primary" id="analyze-product" type="button" data-fr="Analyser cet assemblage">Analyze assembly</button>
+      </div>
+      <p id="pack-status" role="status" aria-live="polite" class="entry-status"></p>
+      <button class="entry-forget" id="cancel-analysis" hidden type="button" data-fr="Annuler l’analyse">Cancel analysis</button>
+      <p class="entry-detail file-note" data-fr="Les fichiers sont analysés et enregistrés dans ce navigateur. Les formats ZIP et .particulars sont acceptés.">Files are analyzed and saved in this browser. Choose a ZIP or a prepared .particulars file.</p>
+      <noscript><p data-fr="Activez JavaScript pour ouvrir un fichier local ou choisissez un exemple public ci-dessous.">Enable JavaScript to open a local file, or choose a public example below.</p></noscript>
+      <details class="entry-help"><summary data-fr="Que doit contenir mon ZIP ?">What belongs in the ZIP?</summary>
+        <p data-fr="Ajoutez la nomenclature avec les identifiants de pièces et les quantités, puis les factures ou certificats fournisseurs. Vous pouvez garder votre structure de dossiers.">Include the bill of materials with part IDs and quantities, plus any supplier invoices or certificates. Keep your existing folder structure.</p>
+        <p data-fr="Le navigateur lit les fichiers CSV, TSV, XLSX, DOCX, EML, texte et PDF avec texte sélectionnable. Pour les documents numérisés, ajoutez une transcription ou préparez un espace avec l’OCR local.">The browser reads CSV, TSV, XLSX, DOCX, EML, plain text and PDFs with selectable text. For image-only scans, add a transcript or prepare a workspace with local OCR.</p>
+        <a href="https://github.com/4onv/Particulars/blob/kdub-cusma-tracker/kdub-cusma-tracker/cusma-tracker/README.md#open-an-event-workspace" data-fr="Formats, correspondances et import local">File formats, column mapping and local import</a>
+      </details>
+      <details class="entry-help"><summary data-fr="Comment le pays est-il établi ?">How is a country attributed?</summary>
+        <p data-fr="Dans un processus WebAssembly sur cet appareil, Python indexe les fichiers par empreinte SHA-256. SQLite relie les lignes de nomenclature aux déclarations des fournisseurs. Un numéro de pièce sur une facture ou un numéro de coulée repris sur un certificat permet de remonter au passage source.">Python runs in a WebAssembly worker on this device. It fingerprints documents with SHA-256 and uses SQLite to match BOM rows to supplier statements. A part number on an invoice or a heat number shared with a mill certificate provides a trail back to the source passage.</p>
+        <p data-fr="Le graphique compte chaque matière une fois. Comparez les pays signalés et documentés, puis ouvrez une citation pour vérifier le rapprochement.">The country chart counts each material once. Compare reported and documented origins, then open a citation to check the match.</p>
+      </details>
+      <details class="entry-help import-options"><summary data-fr="Réglages d’import facultatifs">Optional import settings</summary>
+        <label for="company-name" data-fr="Nom de l’entreprise">Company name</label>
+        <input id="company-name" maxlength="100" placeholder="Use archive name" data-fr-placeholder="Utiliser le nom de l’archive">
+        <label for="column-aliases" data-fr="Colonnes personnalisées de la nomenclature">Custom BOM headings</label>
+        <textarea id="column-aliases" rows="2" placeholder="component_item = Repère atelier"></textarea>
+        <label for="supplier-aliases" data-fr="Noms fournisseurs et codes du registre">Supplier names and vendor master codes</label>
+        <textarea id="supplier-aliases" rows="2" placeholder="Supplier name = V001" data-fr-placeholder="Nom du fournisseur = V001"></textarea>
+        <p data-fr="Inscrivez une correspondance par ligne. Utilisez des correspondances vérifiées dans vos fichiers.">Enter one mapping per line. Use mappings you can verify in the company files.</p>
+      </details>
+    </div>
+    <figure class="entry-study">
+      <img src="static/images/bracket-study.webp" alt="" width="560" height="420">
+      <figcaption><span data-fr="Étude d’assemblage">Assembly study</span><span data-fr="Illustration">Illustration</span></figcaption>
+    </figure>
+  </section>
+  <section id="saved-area" hidden class="entry-samples" aria-labelledby="saved-title">
+    <div class="entry-sample-intro"><h2 id="saved-title" data-fr="Sur cet appareil">On this device</h2>
+      <p data-fr="Reprenez l’analyse d’une entreprise.">Reopen a company’s evidence dashboard.</p></div>
+    <div class="entry-sample-list" id="saved-list"></div>
+  </section>
+  <section class="entry-samples" aria-labelledby="sample-title">
+    <div class="entry-sample-intro"><h2 id="sample-title" data-fr="Espaces publics">Public workspaces</h2>
+      <p data-fr="Essayez le parcours avec des données fictives, sans fichier à importer.">Try the workflow with fictional records. No file needed.</p></div>
+    <div class="entry-sample-list">
+      {% for item in workspaces if item.key in ['bramhaven','rivage'] %}
+      <a href="workspaces/{{ item.key }}/"><span><strong data-verbatim>{{ item.name }}</strong><small data-fr="{{ item.subtitle_fr }}">{{ item.subtitle }}</small></span><span aria-hidden="true">↗</span></a>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+</body>
+</html>

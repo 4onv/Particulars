@@ -2,12 +2,26 @@
 
 **Where do the parts in this bracket come from, and can you show me the evidence?**
 Particulars helps a purchasing coordinator at a Canadian manufacturer answer that buyer question.
-The workspace ties each material in the BRK-2200 bracket to a source document, a
-review decision and a regional value content estimate.
+The workspace connects each material on a bill of materials to its reported country,
+supplier evidence, review decision and regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
-Use the company menu to switch from Bramhaven’s bracket to
+Choose **Add workspace** and select a company ZIP from your computer. The browser
+indexes the archive and asks which assembly to analyze if it finds several.
+**Get a sample ZIP** downloads Rivage’s fictional records for trying the importer.
+Participants can use the original Avonbrook event ZIP in the same file picker.
+The organizer restricts redistribution of event data in the
+[K-Dub Hacks rules](https://kdubhacks.com/rules).
+
+**Origin by country** answers two buyer questions. **Reported origins** shows the
+countries on current material records and identifies claims that need more evidence.
+**Documented origins** shows what can be traced to the part. Expand a country to
+inspect its materials, read the cited document passage and see what to request.
+Both views count each distinct material in the current BOM once. The RVC worksheet
+uses costs and its own calculation basis.
+
+For a no-file demo, open [Bramhaven’s bracket](https://4onv.github.io/Particulars/workspaces/bramhaven/) or
 [Rivage Cycle Works’ 18 L pannier](https://4onv.github.io/Particulars/workspaces/rivage/).
 Rivage keeps a French production table under a launch lot and stores supplier letters
 in a separate archive. Open **Documents**, find `tableau-operations.csv`, and select
@@ -19,7 +33,7 @@ Use the language menu in the upper right to choose **English** or **Français**.
 The theme button beside it switches between light and dark mode. Both controls stay
 within reach as you scroll. Particulars remembers your choices across pages and visits.
 
-From the dashboard, open **AI evidence assistant** and choose the rubber isolator pad.
+In Bramhaven, open **AI evidence assistant** and choose the rubber isolator pad.
 Ask **“What paperwork are we waiting for?”** The assistant identifies Attachment A-1
 and links to the invoice passage that mentions it. Try the steel sheet to compare two
 conflicting origin statements. Questions can be in English or French. The assistant
@@ -44,7 +58,7 @@ field reads “see Attachment A-1.” The attachment is missing from the buyer�
    The material record and JSON download now cite the declaration. In this sample, verifying
    Canadian origin for the pads moves the conservative estimate from **87.51% to 91.02%**.
 
-The public demo uses fictional documents. Each visitor can explore the decisions
+The two public examples use fictional documents. Each visitor can explore the decisions
 independently. In the local workspace, you can record a supplier’s actual reply.
 
 ![Pacifica’s invoice beside the draft request for Attachment A-1](docs/particulars-evidence-request.jpg)
@@ -83,11 +97,10 @@ the intro. Select **Skip intro** or press Escape to go straight to the dashboard
 The language setting changes how you read supplier evidence. Each source keeps
 its original wording for review and dossier citations.
 
-The organizer-provided archive belongs in a separate private workspace. Keep its source
-files, configuration, database and exports outside this repository. With a private
-configuration, run `python -m app --config PATH_TO_CONFIG pipeline` followed by
-`python -m app --config PATH_TO_CONFIG serve`. The Pages build always uses the included
-fictional vault.
+Use **On this device** to reopen a saved company and assembly, or choose **Add workspace**
+again for another. The browser workspace supports document and claim drilldowns, the bilingual assistant,
+and dossier downloads. To edit claims or record an incoming supplier reply, run
+the FastAPI reviewer against the same source database and regenerate the file.
 
 The [tracker guide](kdub-cusma-tracker/cusma-tracker/README.md) covers configuration,
 testing, evidence handling and limitations. Built for *Your Data, Working for You* at

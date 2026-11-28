@@ -42,6 +42,7 @@ class Config:
     server: dict = field(default_factory=lambda: dict(DEFAULTS["server"]))
     workspace_name: str = ""
     bom_columns: dict = field(default_factory=dict)
+    supplier_aliases: dict = field(default_factory=dict)
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -81,4 +82,5 @@ def load_config(path: str | Path | None = None) -> Config:
         server=merged.get("server", DEFAULTS["server"]),
         workspace_name=(merged.get("workspace_name") or "").strip(),
         bom_columns=merged.get("bom_columns", {}),
+        supplier_aliases=merged.get("supplier_aliases", {}),
     )

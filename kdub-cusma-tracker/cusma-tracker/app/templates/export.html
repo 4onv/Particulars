@@ -16,7 +16,7 @@
   {% endfor %}
 </div>
 <p role="status" data-download-status></p>
-{% if public_demo %}
+{% if public_demo and not public_demo.device_pack %}
 <section class="panel" data-offline-panel hidden><h2>Offline demo</h2>
   <p>Save the public demo workspaces and their evidence on this device.</p>
   <button class="button" type="button" data-save-offline>Save demo for offline use</button>

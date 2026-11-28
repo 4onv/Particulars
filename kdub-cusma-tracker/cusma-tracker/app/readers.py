@@ -98,7 +98,13 @@ def _read_pdf(path: Path) -> list[str]:
     try:
         import pdfplumber  # type: ignore
     except ImportError as exc:
-        raise ReaderUnavailable("pdfplumber not installed") from exc
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            raise ReaderUnavailable("PDF text reader not installed") from exc
+        # The WebAssembly worker uses pypdf's text layer. Preserve line-item
+        # columns where the PDF contains positioned glyphs.
+        return [page.extract_text(extraction_mode="layout") or "" for page in PdfReader(path).pages]
     pages = []
     with pdfplumber.open(str(path)) as pdf:
         for page in pdf.pages:

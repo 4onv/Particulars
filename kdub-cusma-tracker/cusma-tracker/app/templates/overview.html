@@ -35,7 +35,7 @@
   {% set metrics = [
     ('#materials','stack-2','Material inputs', inputs|length, 'In the bill of materials'),
     ('/docs','files','Documents',document_count,'In the evidence vault'),
-    ('/flags','flag-3','Open flags', open_flags,'Awaiting review')
+    ('/flags','flag-3','Needs review', open_flags,'Evidence and file checks')
   ] %}
   {% for url, symbol, label, number, detail in metrics %}
   <a class="metric-card" href="{{ url }}">
@@ -45,6 +45,15 @@
   {% endfor %}
 </div>
 
+{% if scan_report %}
+<section class="panel scan-report"><h2 data-fr="Lecture des pages numérisées">Scanned page coverage</h2>
+  <p data-fr="Texte reconnu sur {{ scan_report.read }} des {{ scan_report.total }} pages candidates. Consultez le document original avant de vous fier à une transcription.">Text was recognized on {{ scan_report.read }} of {{ scan_report.total }} candidate pages. Check the original document before relying on a transcription.</p>
+  {% if scan_report.blank or scan_report.skipped or scan_report.failed %}<dl class="facts">
+    <div><dt data-fr="Aucun texte détecté">No text detected</dt><dd>{{ scan_report.blank }}</dd></div>
+    <div><dt data-fr="Pages ignorées">Skipped pages</dt><dd>{{ scan_report.skipped }}</dd></div>
+    <div><dt data-fr="Échecs de lecture">Read failures</dt><dd>{{ scan_report.failed }}</dd></div>
+  </dl>{% endif %}</section>
+{% endif %}
 {% include 'country_report.html' %}
 {{ picker(inputs, request) }}
 <div class="chart-grid">
@@ -74,7 +83,7 @@
         {% else %}<p class="empty">Cost evidence is missing for this calculation method.</p>{% endif %}
       </div>{% endfor %}
     </fieldset>
-    <p class="chart-foot">{{ icon('file-description') }}{% if snapshot.fx.resolved %}Recorded FX basis · 1 USD = {{ snapshot.fx.usd_cad }} CAD{% elif snapshot.inputs|selectattr('currency','equalto','USD')|list %}Illustrative estimate · USD/CAD assumed at 1.00{% else %}Based on the current bill of materials{% endif %}</p>
+    <p class="chart-foot">{{ icon('file-description') }}{% if snapshot.fx.resolved %}Recorded FX basis · 1 USD = {{ snapshot.fx.usd_cad }} CAD{% elif snapshot.fx.assumed_preview is number %}Illustrative estimate · USD/CAD assumed at 1.00{% else %}Based on the current bill of materials{% endif %}</p>
     {% else %}<p class="empty">Run the evidence pipeline to see the scenario estimates.</p>{% endif %}
   </section>
 

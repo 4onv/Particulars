@@ -11,6 +11,7 @@ let archiveName = "";
 let workspaceName = "";
 let lastStage = "";
 let lastProgress = 0;
+let ocrRequested = false;
 
 function progress(stage, current = 0, total = 0) {
   const now = performance.now();
@@ -20,10 +21,12 @@ function progress(stage, current = 0, total = 0) {
   self.postMessage({type: "progress", stage, current, total});
 }
 
-async function asset(name) {
+async function asset(name, version) {
   // Names come from our build manifest. Keep even an invalid manifest on this origin.
   if (!/^[A-Za-z0-9_.-]+$/.test(name)) throw new Error("Invalid runtime file name.");
-  const response = await fetch(new URL(name, runtimeRoot), {mode: "same-origin"});
+  const url = new URL(name, runtimeRoot);
+  if (version) url.searchParams.set("v", version);
+  const response = await fetch(url, {mode: "same-origin", cache: name === "runtime.json" ? "no-cache" : "default"});
   if (!response.ok) throw new Error("A required import runtime file is unavailable.");
   return response;
 }
@@ -43,7 +46,7 @@ async function start() {
       const bytes = await (await asset(name)).arrayBuffer();
       py.unpackArchive(bytes, "zip", {extractDir: sitePackages});
     }),
-    asset("particulars.zip").then(async response => {
+    asset("particulars.zip", meta.engine_version).then(async response => {
       py.FS.mkdirTree("/particulars");
       py.unpackArchive(await response.arrayBuffer(), "zip", {extractDir: "/particulars"});
     })
@@ -55,7 +58,7 @@ async function start() {
 import json
 import sys
 sys.path.insert(0, "/particulars/cusma-tracker")
-from app.browser_analysis import analyze_archive
+from app.browser_analysis import analyze_archive, ocr_image, save_ocr_results
 `);
   release = meta;
   return py;
@@ -83,6 +86,7 @@ self.onmessage = async ({data}) => {
       progress("reading");
       archiveName = data.file.name?.replace(/\.zip$/i, "") || "";
       workspaceName = data.name || "";
+      ocrRequested = data.ocr === true;
       py.FS.writeFile(archivePath, new Uint8Array(await data.file.arrayBuffer()), {canOwn: true});
       selected = true;
     }
@@ -92,12 +96,31 @@ self.onmessage = async ({data}) => {
       product: data.product || "",
       bom_columns: data.columns || data.bom_columns || {},
       supplier_aliases: data.supplier_aliases || {},
+      ocr: ocrRequested,
       asset_versions: release.asset_versions
     };
     py.globals.set("options_json", JSON.stringify(options));
-    const report = JSON.parse(py.runPython(`
+    const run = () => JSON.parse(py.runPython(`
 json.dumps(analyze_archive("/work/company.zip", json.loads(options_json), report_progress), ensure_ascii=False)
 `));
+    let report = run();
+    if (report.type === "ocr") {
+      let results;
+      try {
+      const scanModule = new URL("./scan-ocr.js", import.meta.url);
+      scanModule.searchParams.set("v", release.asset_versions["static/scan-ocr.js"]);
+      const {transcribe} = await import(scanModule.href);
+        results = await transcribe(py, report.tasks, runtimeRoot, progress);
+      } catch {
+        // Model assets are optional. A failed download must still leave a usable workspace.
+        results = report.tasks.map(task => ({...task, state: "failed"}));
+      }
+      py.globals.set("ocr_results_json", JSON.stringify(results));
+      py.runPython("save_ocr_results(json.loads(ocr_results_json)); del ocr_results_json");
+      ocrRequested = options.ocr = false;
+      py.globals.set("options_json", JSON.stringify(options));
+      report = run();
+    }
     self.postMessage(report);
   } catch (error) {
     // Document text, source paths and Python traces stay out of site logs.

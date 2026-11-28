@@ -20,12 +20,12 @@ def flag_inventory(conn):
     """Scope a review to a finding and its source, even across reimports with different row IDs."""
     result = []
     for row in conn.execute(
-            "SELECT f.id, f.status, f.subject_ref, f.kind, f.message, d.sha256 FROM flags f"
+            "SELECT f.id, f.status, f.subject_ref, f.kind, f.message, f.severity, d.sha256 FROM flags f"
             " LEFT JOIN docs d ON d.id=f.evidence_doc_id ORDER BY f.id"):
         identity = json.dumps([row["kind"], row["subject_ref"], row["message"], row["sha256"]],
                               ensure_ascii=False, separators=(",", ":"))
         key = hashlib.sha256(identity.encode()).hexdigest()[:24]
-        result.append((row["id"], key, row["status"], row["subject_ref"]))
+        result.append((row["id"], key, row["status"], row["subject_ref"], row["severity"], row["kind"]))
     return result
 
 
@@ -96,6 +96,11 @@ def build_dossier(conn, rules) -> dict:
             "SELECT hs_code, description, rationale, status, reviewed_at, reviewed_by"
             " FROM hs_suggestions WHERE subject_ref=?", (product_line,))],
         "review_state": review,
+        "review_queue": {
+            "needs_review": sum(f["status"] == "open" and f["severity"] != "info" for f in flags),
+            "file_notes": sum(f["status"] == "open" and f["severity"] == "info" for f in flags),
+            "all_findings": len(flags),
+        },
         "inputs": inputs,
         "flags": flags,
         "rvc_snapshot": snapshot,

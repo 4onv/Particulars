@@ -18,6 +18,9 @@
 .entry-dropzone span { margin-top: 2px; color: var(--muted); font-size: 12px }
 .entry-dropzone .button { min-height: 44px; padding: 10px 14px; font-size: 14px }
 .sample-zip { font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding-block: 3px }
+.scan-option { display: flex; gap: 8px; align-items: center; font-weight: 560; cursor: pointer }
+.scan-option input { width: 16px; height: 16px; margin: 0; accent-color: var(--brass) }
+#scan-hint { color: var(--muted); margin: -4px 0 3px 24px; max-width: 50ch }
 .entry-drop-hint { position: fixed; z-index: 30; inset: 8px; display: grid; place-items: end center; padding-bottom: 6vh; pointer-events: none; border: 3px dashed var(--brass); border-radius: 14px; background: color-mix(in srgb,var(--paper) 45%,transparent) }
 .entry-drop-hint span { padding: 10px 18px; border-radius: 24px; background: var(--ink); color: var(--panel); font-weight: 600 }
 .entry-help, .entry-forget { margin-top: 9px; font-size: 13px }

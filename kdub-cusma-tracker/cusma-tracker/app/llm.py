@@ -7,9 +7,8 @@ MockLLM  - deterministic offline extractor (regex + structured-CSV strategies).
 
 OpenAICompatibleClient - talks to any OpenAI-compatible /chat/completions
            endpoint (OpenAI, DeepSeek, local servers) using urllib. Model
-           output must quote the document verbatim; quotes that cannot be
-           located in the source text are stored as low-confidence with the
-           mismatch noted - never silently trusted.
+           proposals must cite the source text verbatim. Unsubstantiated
+           proposals are discarded before they reach the evidence store.
 """
 from __future__ import annotations
 
@@ -19,6 +18,9 @@ import io
 import csv
 import json
 import re
+from decimal import Decimal
+from datetime import date
+from pathlib import Path
 import urllib.request
 import urllib.error
 
@@ -92,7 +94,7 @@ RE_ATTACHMENT_ANY = re.compile(r"attachment\s+([A-Z][-0-9A-Z]*)", re.I)
 RE_MELT_POUR = re.compile(
     r"(?:melted\s+and\s+poured\s+at|aluminium\s+fondu\s+et\s+coul[ée]\s+à)\s*[::]?\s*([^\n]+)", re.I)
 RE_INVOICE_NO = re.compile(
-    r"(?:invoice\s*(?:no\.?|number|#)|facture\s*n[o0º°]?)\s*[::]?\s*([A-Za-z]{2,}-[A-Za-z0-9-]{2,})", re.I)
+    r"\b(?:invoice[\s_]*(?:no\.?|number|#)|facture\s*n[o0º°]?)\s*:?\s*([A-Za-z]{2,}-[A-Za-z0-9-]{2,})", re.I)
 RE_DATE = re.compile(r"\bdate(?:\s+d['’][a-zéè]+)?\s*[::]\s*(20\d{2}-\d{2}-\d{2})", re.I)
 RE_EXPIRY = re.compile(r"\b(?:expir(?:y|ation)(?:\s+date)?|échéance)\s*[::]?\s*(20\d{2}-\d{2}-\d{2})", re.I)
 RE_ISSUE = re.compile(r"\b(?:issue\s+date|issued)\s*[::]\s*(20\d{2}-\d{2}-\d{2})", re.I)
@@ -115,6 +117,14 @@ RE_DEMAND_ORIGIN = re.compile(r"certification of origin", re.I)
 RE_DEMAND_CUSMA = re.compile(r"\busmca\b|\bcusma\b", re.I)
 RE_DEMAND_DPP = re.compile(r"digital product passport", re.I)
 RE_HEAT_NO = re.compile(r"\bheat\s*(?:no\.?|#)?\s*[::]?\s*([A-Z0-9][A-Z0-9-]{2,})", re.I)
+
+
+def invoice_number_claims(doc_id, pages, confidence):
+    for page_no, page in enumerate(pages, 1):
+        match = RE_INVOICE_NO.search(page)
+        if match:
+            yield _claim(doc_id, page_no, match[0].strip()[:160], "doc", str(doc_id),
+                         "invoice_no", match[1], confidence=confidence)
 
 
 class MockLLM:
@@ -392,11 +402,9 @@ class MockLLM:
                            confidence=conf, note=f"melt-and-pour location: {raw}",
                            language=lang))
 
+        for claim in invoice_number_claims(did, pages, base_conf):
+            add(claim)
         for page_no, page in enumerate(pages, start=1):
-            for m in RE_INVOICE_NO.finditer(page):
-                add(_claim(did, page_no, m.group(0).strip()[:160], "doc", str(did),
-                           "invoice_no", m.group(1), confidence=base_conf))
-                break
             for m in RE_CERT_NO.finditer(page):
                 add(_claim(did, page_no, m.group(0).strip()[:160], "doc", str(did),
                            "cert_no", m.group(1), confidence=base_conf))
@@ -491,10 +499,41 @@ Each claim: {"subject_type": one of "doc|supplier|input|bom_line|invoice|cert|cu
  "quote": VERBATIM substring copied from the document proving the value.
 Rules:
 - Quote must be copied EXACTLY from the text; if you cannot find a quote, do not emit the claim.
+- Quote the value in context. A country of origin needs an explicit origin or manufacturing statement.
+- Copy identifiers and text values literally. Include the item identifier on the same page when attributing a claim to an item.
+- Include the original one-based page number when a passage occurs on several pages.
 - Never guess, infer, or fill gaps. Missing data is NOT a claim.
 - Origin statements that defer to an attachment: emit predicate "origin_attachment_ref" with the attachment id, and "origin_unknown_reported".
 - French documents: extract in French, normalize countries to ISO codes.
 Return only the JSON object."""
+
+MODEL_SUBJECTS = {"doc", "supplier", "input", "bom_line", "invoice", "cert", "customer", "costsheet", "demand"}
+MODEL_ORIGINS = {"origin_country", "invoice_item_country", "mill_manufacture_country", "origin_mill_location",
+                 "draft_origin_country", "bom_origin_statement"}
+COUNTRY_STATEMENT = re.compile(
+    r"(?:\b(?:country of origin|pays d['’]origine|origin|origine|made in|manufactured in|produced in|"
+    r"fabrique (?:en|au|aux)|produit (?:en|au|aux)|melted and poured in)\b)"
+    r"(?:\s*\([^()]*\))?\s*(?:[:=\-]|\bis\b|\best\b)?\s*(.+?)\s*[.]?$", re.I)
+
+
+def _contains_value(text, value):
+    """Keep normalized casing and whitespace from changing the actual identifier."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        try:
+            day = date.fromisoformat(value)
+        except ValueError:
+            return False
+        month = ("january|janvier", "february|fevrier", "march|mars", "april|avril",
+                 "may|mai", "june|juin", "july|juillet", "august|aout", "september|septembre",
+                 "october|octobre", "november|novembre", "december|decembre")[day.month - 1]
+        spelled = rf"(?:(?:{month})\s+0?{day.day},?|0?{day.day}\s+(?:{month}))\s+{day.year}"
+        return bool(re.search(rf"\b(?:{value}|{spelled})\b", strip_accents(text), re.I))
+    if re.fullmatch(r"[+-]?\d+(?:\.\d+)?", value):
+        # 5 is equivalent to 5.00, but is not supported by a price of 5.91, 15 or 1,005.
+        numbers = re.findall(r"(?<![\w.,+\-])[+-]?\d+(?:\.\d+)?(?!\w|[.,]\d)", text)
+        return any(Decimal(token) == Decimal(value) for token in numbers)
+    pattern = r"(?<!\w)" + r"\s+".join(re.escape(word) for word in value.split()) + r"(?!\w)"
+    return bool(re.search(pattern, text, re.I))
 
 
 class OpenAICompatibleClient:
@@ -507,6 +546,78 @@ class OpenAICompatibleClient:
         self.max_retries = max_retries
         self.conn = conn
         self.name = "openai-compat"
+        names = json.loads(Path(__file__).with_name("country_names.json").read_text(encoding="utf-8"))
+        self.country_names = {strip_accents(label).casefold(): code for code, labels in names.items() for label in labels}
+
+    def _country(self, text):
+        if not re.fullmatch(r"[^\W\d_]+(?:[\s.,&'’()-]+[^\W\d_]+)*\.?", text):
+            return None
+        return normalize_country(text) or self.country_names.get(strip_accents(text).casefold())
+
+    def _origin_quote(self, page, quote, code):
+        # A shipping address in the same document cannot substantiate an origin claim.
+        for clause in re.finditer(r"[^\n;|\t]+", page):
+            line = clause.group().strip()
+            if (quote not in line and line not in quote) or not line:
+                continue
+            normalized = strip_accents(line)
+            statement = COUNTRY_STATEMENT.search(normalized)
+            if not statement or re.search(r"\b(?:not|unknown|unverified|unconfirmed|draft|assumed|shipping|"
+                                          r"inconnu|incertain|provisoire|expedition)\b|\?", normalized, re.I):
+                continue
+            if self._country(statement[1].strip()) == code:
+                return line
+        return None
+
+    def _identity(self, subject, ref, field, value):
+        value = str(value or "").strip()
+        if field in MODEL_ORIGINS or field == "country":
+            value = self._country(value) or value
+        return subject, ref.strip().casefold(), field, value.casefold()
+
+    def _cited_claim(self, doc, pages, row):
+        if not isinstance(row, dict):
+            return None
+        quote, field, value = row.get("quote"), row.get("predicate"), row.get("value")
+        subject = row.get("subject_type", "doc")
+        if not (isinstance(quote, str) and 0 < len(quote.strip()) <= 2000 and isinstance(field, str)
+                and re.fullmatch(r"[a-z][a-z0-9_]{0,63}", field) and isinstance(subject, str)
+                and subject in MODEL_SUBJECTS and type(value) in (str, float, int)):
+            return None
+        quote, value = quote.strip(), str(value).strip()
+        locations = [n for n, page in enumerate(pages, 1) if quote in page]
+        supplied = row.get("page")
+        page_no = locations[0] if len(locations) == 1 else None
+        if type(supplied) is int and supplied in locations:
+            page_no = supplied
+        if not page_no or not value:
+            return None
+        page = pages[page_no - 1]
+        ref = str(doc["id"]) if subject == "doc" else row.get("subject_ref")
+        if not isinstance(ref, str) or not ref.strip() or (subject != "doc" and not _contains_value(page, ref.strip())):
+            return None
+        if field in MODEL_ORIGINS:
+            value = self._country(value)
+            quote = self._origin_quote(page, quote, value) if value else None
+            if quote is None or (subject in {"input", "bom_line"} and not _contains_value(quote, ref.strip())):
+                return None
+        elif field == "country":
+            code = self._country(value)
+            tokens = re.findall(r"[^\W_]+(?:['’-][^\W_]+)*", quote)
+            if not code or not any(self._country(" ".join(tokens[i:j])) == code
+                                   for i in range(len(tokens)) for j in range(i + 1, min(i + 8, len(tokens)) + 1)):
+                return None
+            value = code
+        elif not _contains_value(quote, value):
+            return None
+        confidence = row.get("confidence", "medium")
+        if not isinstance(confidence, str) or confidence not in {"low", "medium", "high"}:
+            confidence = "medium"
+        if page.startswith(OCR_MARKER):
+            confidence = "low"
+        return _claim(doc["id"], page_no, quote, subject, ref.strip(), field, value,
+                      value_type="country" if field in MODEL_ORIGINS or field == "country" else "text",
+                      confidence=confidence, note="AI proposal with a checked source passage")
 
     def _chat(self, user_text: str) -> str:
         payload = {
@@ -528,7 +639,14 @@ class OpenAICompatibleClient:
         return data["choices"][0]["message"]["content"]
 
     def extract(self, doc: dict, pages: list[str]) -> list[dict]:
-        text = "\n\n".join(pages)[:60_000]
+        shown_pages = []
+        remaining = 60_000
+        for page in pages:
+            if remaining <= 0:
+                break
+            shown_pages.append(page[:remaining])
+            remaining -= len(page) + 2
+        text = "\n\n".join(f"PAGE {i}\n{page}" for i, page in enumerate(shown_pages, 1))
         user_text = f"DOCUMENT id={doc['id']} path={doc['path']}\n\n{text}"
         cached = None
         if self.conn is not None:
@@ -539,20 +657,21 @@ class OpenAICompatibleClient:
         data = json.loads(raw)
         if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
             raise ValueError("Extraction response must contain a claims list.")
-        claims_out: list[dict] = []
-        for c in data["claims"]:
-            quote = (c.get("quote") or "").strip()
-            page_no = None
-            for i, p in enumerate(pages, start=1):
-                if quote and quote in p:
-                    page_no = i
-                    break
-            conf = c.get("confidence", "medium") if page_no else "low"
-            claims_out.append(_claim(
-                doc["id"], page_no or 1, quote or "",
-                c.get("subject_type", "doc"), str(c.get("subject_ref", doc["id"])),
-                c.get("predicate", ""), c.get("value", ""), confidence=conf,
-                note="" if page_no else "model quote not located verbatim - low confidence"))
+        # Retain an existing citation and its review state across cache replay, provider changes and forced reruns.
+        seen = set()
+        if self.conn is not None:
+            seen.update(self._identity(*r) for r in self.conn.execute(
+                "SELECT subject_type,subject_ref,predicate,value FROM claims WHERE doc_id=?"
+                " AND coalesce(reviewed_by,'')!='source-validation'", (doc["id"],)))
+        claims_out = []
+        for row in data["claims"]:
+            claim = self._cited_claim(doc, shown_pages, row)
+            if not claim:
+                continue
+            identity = self._identity(claim["subject_type"], claim["subject_ref"], claim["predicate"], claim["value"])
+            if identity not in seen:
+                seen.add(identity)
+                claims_out.append(claim)
         if self.conn is not None and cached is None:
             # The pipeline commits this result together with the document's claims.
             self.conn.execute("INSERT OR IGNORE INTO llm_cache (key, response, created_at) VALUES (?, ?, ?)",

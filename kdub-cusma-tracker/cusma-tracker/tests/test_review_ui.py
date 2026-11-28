@@ -26,6 +26,23 @@ def boltamer_claim(conn):
         " c.predicate='origin_country' AND d.path LIKE '%Boltamer%'").fetchone()
 
 
+def test_review_queue_separates_open_file_notes_from_work(env, client):
+    from lxml import html
+
+    conn, _ = env
+    open_count, notes = conn.execute(
+        "SELECT SUM(severity!='info'), SUM(severity='info') FROM flags WHERE status='open'").fetchone()
+    assert open_count and notes
+    for queue, count in (("open", open_count), ("notes", notes), ("all", open_count + notes)):
+        page = html.fromstring(client.get("/flags", params={"status": queue}).text)
+        assert len(page.xpath("//details[@data-flag-id and not(@hidden)]")) == count
+        assert int(page.xpath("//a[@aria-current='page' and @data-flag-filter]/span/text()")[0]) == count
+    dashboard = html.fromstring(client.get("/").text)
+    assert int(dashboard.xpath("//strong[@data-open-flag-count]/text()")[0]) == open_count
+    assert client.get("/export/latest/json").json()["review_queue"] == {
+        "needs_review": open_count, "file_notes": notes, "all_findings": open_count + notes}
+
+
 def test_reading_copy_is_private_and_keeps_citation_verbatim(env, client):
     conn, cfg = env
     claim = boltamer_claim(conn)

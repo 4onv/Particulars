@@ -9,6 +9,11 @@ supplier evidence, review decision and regional value content estimate.
 
 Drop a company ZIP anywhere on the homepage or select **Choose ZIP**. The browser
 indexes the archive and asks which assembly to analyze if it finds several.
+For scans, enable **Read scanned documents with OCR** before dropping the source ZIP.
+English and French recognition runs on your device. The dashboard reports how many
+candidate pages yielded text. In **Review flags**, expand **What’s in this count?**
+for a breakdown of material issues and file checks across the ZIP. **File notes**
+keeps informational observations available alongside the review queue.
 **Download a sample ZIP** gives you Rivage’s fictional records to try the importer.
 Participants can use the original Avonbrook event ZIP in the same file picker.
 The organizer restricts redistribution of event data in the

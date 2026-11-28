@@ -72,7 +72,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
 
     def base_ctx(request, c):
         open_flags = c.execute(
-            "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
+            "SELECT COUNT(*) AS n FROM flags WHERE status = 'open' AND severity != 'info'").fetchone()["n"]
         return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
                 "workspace_name": workspace_name, "workspace_key": workspace_key, "workspaces": workspaces,
                 "sample_vault": sample, "label_reading": label_reader(cfg.db_path, sample=sample),
@@ -90,7 +90,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 "SELECT i.*, s.name AS supplier_name, COALESCE(f.n, 0) AS open_flags"
                 " FROM inputs i LEFT JOIN suppliers s ON i.supplier_id=s.id"
                 " LEFT JOIN (SELECT subject_ref, COUNT(*) AS n FROM flags"
-                " WHERE status='open' GROUP BY subject_ref) f ON f.subject_ref=i.component_item"
+                " WHERE status='open' AND severity != 'info' GROUP BY subject_ref) f ON f.subject_ref=i.component_item"
                 " WHERE i.product_line=? ORDER BY i.id", (cfg.product_line,)):
             ev = json.loads(row["evidence_json"] or "[]")
             inputs.append(dict(row, evidence_count=sum(bool(e.get("doc_id")) for e in ev),
@@ -109,6 +109,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             + ("" if public_demo else " LIMIT 3"))]
         document_count = c.execute("SELECT COUNT(*) AS n FROM docs").fetchone()["n"]
         ctx["country_report"] = country_report(c, cfg.product_line, inputs)
+        ctx["scan_report"] = json.loads(kv_get(c, "browser_ocr_report", "null"))
         c.close()
         origins = dict.fromkeys(("verified", "declared", "conflict", "unknown"), 0)
         for item in inputs:
@@ -255,7 +256,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         new_status = statuses[action]
         with closing(conn()) as c, c:
             c.execute("BEGIN IMMEDIATE")
-            row = c.execute("SELECT status FROM flags WHERE id=?", (flag_id,)).fetchone()
+            row = c.execute("SELECT status, severity FROM flags WHERE id=?", (flag_id,)).fetchone()
             if not row:
                 raise HTTPException(404, "Flag not found")
             if row["status"] != new_status:
@@ -264,7 +265,8 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 audit(c, "web-ui", f"flag:{new_status}", "flag", str(flag_id),
                       before={"status": row["status"]}, after={"status": new_status}, commit=False)
                 run_calc(c, cfg, rules, actor="web-ui", commit=False)
-        return RedirectResponse(f"/flags?status={new_status}#flag-{flag_id}", 303)
+        review_tab = "notes" if row["severity"] == "info" and new_status == "open" else new_status
+        return RedirectResponse(f"/flags?status={review_tab}#flag-{flag_id}", 303)
 
     # ----------------------------- worksheet -----------------------------
     @app.get("/worksheet")
@@ -299,11 +301,12 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         c = conn()
         ctx = base_ctx(request, c)
         ctx["evidence_request"] = evidence_request(c, cfg.product_line)
-        if status not in ("open", "confirmed", "dismissed", "resolved", "acknowledged", "all"):
+        if status not in ("open", "confirmed", "dismissed", "resolved", "acknowledged", "all", "notes"):
             status = "open"
-        where = "" if public_demo or status == "all" else " WHERE f.status = ?"
+        queue = "CASE WHEN f.status='open' AND f.severity='info' THEN 'notes' ELSE f.status END"
+        where = "" if public_demo or status == "all" else f" WHERE {queue} = ?"
         rows = [dict(r) for r in c.execute(
-            "SELECT f.*, d.path AS evidence_path, CASE WHEN f.kind = 'BOM_MAPPING'"
+            f"SELECT f.*, {queue} AS queue, d.path AS evidence_path, CASE WHEN f.kind = 'BOM_MAPPING'"
             " THEN json_extract(NULLIF(d.meta_json,''), '$.bom_import_issues') END AS mapping_issues"
             " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
             + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
@@ -314,10 +317,13 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 if finding["message"] == f"BOM table on page {page}, row {row}: {issue['en']}":
                     finding["message_fr"] = f"Nomenclature à la page {page}, ligne {row}. {issue['fr']}"
                     break
-        counts = [dict(r) for r in c.execute(
-            "SELECT status, COUNT(*) AS n FROM flags GROUP BY status")]
+        counts = dict(c.execute(f"SELECT {queue}, COUNT(*) FROM flags f GROUP BY 1"))
+        counts["all"] = sum(counts.values())
+        kinds = [dict(r) for r in c.execute(
+            "SELECT kind, SUM(status='open' AND severity!='info') AS n FROM flags"
+            " WHERE severity!='info' GROUP BY kind ORDER BY n DESC, kind")]
         c.close()
-        ctx.update({"flags": rows, "status_filter": status, "counts": counts})
+        ctx.update({"flags": rows, "status_filter": status, "counts": counts, "review_kinds": kinds})
         return templates.TemplateResponse(request, "flags.html", ctx)
 
     # ----------------------------- document browser -----------------------------

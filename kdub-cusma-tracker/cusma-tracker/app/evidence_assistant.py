@@ -1,5 +1,5 @@
 """Prepare a read-only, material-scoped record for the browser evidence assistant."""
-from .reconcile import usable_origin_evidence
+from .reconcile import ocr_review_needed, usable_origin_evidence
 
 
 def assistant_context(row, evidence, request=None):
@@ -24,6 +24,7 @@ def assistant_context(row, evidence, request=None):
             "reading": source.get("reading") or {}, "language": source.get("language") or "und",
             "kind": source["type"], "country": source.get("country"),
             "usable": id(source) in usable, "approved": source.get("claims_status") == "approved",
+            "ocrPending": ocr_review_needed(source),
             "historical": bool(source.get("historical")), "ambiguous": bool(source.get("pending_check")),
             "rejected": source.get("claims_status") == "rejected",
         })

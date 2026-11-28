@@ -61,10 +61,14 @@ record. Each saved company and assembly appears under **On this device**.
 
 ZIP analysis uses a Web Worker with a self-hosted Pyodide runtime, SQLite and
 the same Python extraction and reconciliation code as the desktop tracker. The
-worker reads CSV/TSV, XLSX, DOCX, emails, text and PDF text layers. Image-only
-scans need a transcription or the local OCR import below. Missing or ambiguous
-origin evidence remains visible in the resulting report. Downloading the
-runtime on the first import requires a connection.
+worker reads CSV/TSV, XLSX, DOCX, emails, text and PDF text layers. Before choosing
+a source ZIP, enable **Read scanned documents with OCR** to have the browser
+recognize English and French text on JPEGs, PNGs and PDF pages containing one
+visible, uncropped JPEG scan. Cropped images, overlays and other PDF image formats
+remain available for manual review. Each import attempts up to 64 candidate pages.
+The recognition engine and language data download on demand. Document processing
+runs on the device. The dashboard reports scan coverage. Files that still
+need a readable copy remain visible in the review queue.
 
 You can also import a ZIP containing a prepared snapshot. From the tracker directory, with the
 dependencies in `requirements.txt` installed, generate one from a reviewed database.
@@ -206,8 +210,9 @@ breaks the run — the document is recorded as "skipped: dependency missing".
 ## The trust model (the whole app in three lines)
 
 1. **AI proposes.** Every extracted value is a *claim* with a chain of custody:
-   `(document, page, verbatim quote)`. Quotes that cannot be located in the source text
-   are stored at low confidence with the mismatch noted — never silently trusted.
+   `(document, page, verbatim quote)`. The optional model extractor checks the
+   passage and its quoted value against the original page. A reviewer interprets
+   the evidence and decides whether to approve the claim.
 2. **Code calculates.** All RVC / Canadian-content arithmetic is deterministic Python
    over the evidence. No LLM ever does math. Uncertainty is resolved by showing bounded
    scenarios (floor / after-approvals / ceiling), never by inventing a number. Missing FX
@@ -276,8 +281,9 @@ rebuilds), document browser, and dossier export.
   regex battery with verbatim-quote citation). Zero keys, zero network, reproducible.
 - **Optional real LLM:** any OpenAI-compatible endpoint — set `llm.provider` to
   `openai-compat`, add `base_url`, `model`, and `api_key_env` in `config.json` (e.g. a
-  DeepSeek key). Model output must quote the document verbatim; unlocatable quotes are
-  demoted to low confidence. The local tracker caches the provider's response for an
+  DeepSeek key). This option sends document text to the configured endpoint.
+  The extractor discards proposals whose quotations cannot be located on a source page.
+  An origin proposal also needs an explicit, matching origin statement. The tracker caches the provider's response for an
   identical document prompt, endpoint, model and temperature. Reusing it checks
   the citations against the source again and saves an API call.
 - **Everything else:** Python standard library + FastAPI/Jinja2 for the UI.

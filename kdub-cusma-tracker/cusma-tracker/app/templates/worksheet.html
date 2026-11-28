@@ -5,9 +5,8 @@
 <div class="page-heading"><div><h1>RVC worksheet</h1><p>Regional value content and Canadian material content for {{ product_line }}.</p></div><a class="button secondary" href="/export">{{ icon('file-export') }} Export dossier</a></div>
 {% if not snapshot.inputs %}<div class="panel"><h2>No bill of materials yet</h2><p class="empty">Run the evidence pipeline for this product line to calculate its content ranges.</p></div>
 {% else %}
-{% set uses_usd = snapshot.inputs|selectattr('currency','equalto','USD')|list %}
-{% set fx_preview = uses_usd and not snapshot.fx.resolved %}
-{% if uses_usd or snapshot.fx.resolved %}
+{% set fx_preview = snapshot.fx.assumed_preview is number %}
+{% if fx_preview or snapshot.fx.resolved %}
 <div class="notice">
   <div><strong>{{ 'Recorded exchange rate' if snapshot.fx.resolved else 'Preview · exchange rate missing' }}</strong>
     <p>{% if snapshot.fx.resolved %}1 USD = {{ snapshot.fx.usd_cad }} CAD.{% else %}Estimates use a 1.00 USD/CAD preview until a reviewer records a rate.{% endif %}</p></div>
@@ -15,11 +14,13 @@
     <label for="fx">CAD per USD</label><input type="number" step="any" min="0.000001" name="rate" id="fx" value="{{ snapshot.fx.usd_cad if snapshot.fx.resolved else '' }}" placeholder="e.g. 1.37" required>
     <button>Record rate</button></form>{% endif %}
 </div>{% endif %}
+<p class="small" data-fr="Ces scénarios supposent que les matières attribuées au Canada, aux États-Unis ou au Mexique satisfont à la règle d’origine applicable. Une vérification ACEUM exige de contrôler cette règle et, pour la valeur transactionnelle, de déduire les frais d’expédition internationale inclus dans le prix.">These scenarios assume materials attributed to Canada, the United States or Mexico meet the applicable rule of origin. A CUSMA review must check that rule and, for transaction value, exclude any international shipping included in the selling price.</p>
 <div class="method-grid">
 {% for method, title in [('transaction_value','Transaction value'),('net_cost','Net cost')] %}{% set m=snapshot.rvc[method] %}
   <section class="panel"><div class="panel-header"><div><h2>{{ title }}</h2><p>{{ m.formula }}</p></div></div>
+    <p class="small"><span data-fr="Base par unité">Per-unit basis</span> · {{ quantity(m.tv if method == 'transaction_value' else m.nc, 'CAD') }}</p>
     {% for key,label in [('floor','Conservative floor'),('mid','If pending evidence is approved'),('ceiling','Optimistic ceiling')] %}
-    <div class="measure"><div><strong>{{ label }}</strong>{% if m[key] is number and fx_preview %}<small>Preview · exchange rate missing</small>{% elif m[key] is number and m.threshold is number %}<small>{{ 'Meets' if m[key] >= m.threshold else 'Below' }} illustrative {{ pct(m.threshold) }} threshold</small>{% endif %}</div><b>{{ pct(m[key]) }}</b></div>
+    <div class="measure"><div><strong>{{ label }}</strong>{% if snapshot.vnm_cad is defined and snapshot.vnm_cad[key] is number %}<small><span data-fr="Valeur traitée comme non originaire">Treated as non-originating</span> · {{ quantity(snapshot.vnm_cad[key], 'CAD') }}</small>{% endif %}{% if m[key] is number and fx_preview %}<small>Preview · exchange rate missing</small>{% elif m[key] is number and m.threshold is number %}<small>{{ 'Meets' if m[key] >= m.threshold else 'Below' }} illustrative {{ pct(m.threshold) }} threshold</small>{% endif %}</div><b>{{ pct(m[key]) }}</b></div>
     {% endfor %}
     {% if m.floor is none %}<p class="small">Missing cost evidence for this method.</p>{% endif %}
   </section>{% endfor %}

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from .db import audit, now
-from .llm import MockLLM, make_client
+from .llm import MockLLM, invoice_number_claims, make_client
 from .bom_tables import inspect_bom_tables, validate_columns
 from .supplier_tables import item_claims
 
@@ -64,6 +64,15 @@ def _flag_once(conn, kind, severity, subject_ref, message, doc_id=None):
 def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = False, *, progress=None) -> dict:
     validate_columns(cfg.bom_columns)
     client = client or make_client(cfg.llm, conn=conn)
+    # Earlier AI imports kept missing quotations as active proposals. Preserve the
+    # record and every human decision, but retire the explicitly ungrounded proposals.
+    for (claim_id,) in conn.execute(
+            "SELECT id FROM claims WHERE status='proposed' AND reviewed_by IS NULL"
+            " AND note='model quote not located verbatim - low confidence'").fetchall():
+        conn.execute("UPDATE claims SET status='rejected',reviewed_by='source-validation',reviewed_at=? WHERE id=?",
+                     (now(), claim_id))
+        audit(conn, "source-validation", "retire_unlocated_quote", "claim", claim_id,
+              {"status": "proposed"}, {"status": "rejected"}, commit=False)
     stats = {"extracted_docs": 0, "claims": 0, "skipped_sensitive": 0,
              "skipped_other": 0}
     docs = conn.execute(
@@ -93,11 +102,22 @@ def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = F
             continue
 
         # Backfill existing indexed pages without invalidating any human review IDs.
-        if doc["kind"] in ("pdf", "img", "txt", "docx") and meta.get("supplier_tables_version") != 1:
-            for claim in item_claims(doc, pages):
-                _store_claim(conn, claim)
-                stats["claims"] += 1
-            meta["supplier_tables_version"] = 1
+        if doc["kind"] in ("pdf", "img", "txt", "docx") and meta.get("supplier_tables_version") != 2:
+            if not meta.get("supplier_tables_version"):
+                for claim in item_claims(doc, pages):
+                    _store_claim(conn, claim)
+                    stats["claims"] += 1
+            if existing and not force:
+                known = {(row["value"] or "").casefold() for row in conn.execute(
+                    "SELECT value FROM claims WHERE doc_id=? AND predicate='invoice_no'", (doc["id"],))}
+                hints = meta.get("hints", {})
+                confidence = "low" if hints.get("scan") or hints.get("ocr") else "medium"
+                for claim in invoice_number_claims(doc["id"], pages, confidence):
+                    if claim["value"].casefold() not in known:
+                        _store_claim(conn, claim)
+                        known.add(claim["value"].casefold())
+                        stats["claims"] += 1
+            meta["supplier_tables_version"] = 2
             conn.execute("UPDATE docs SET meta_json=? WHERE id=?",
                          (json.dumps(meta, ensure_ascii=False), doc["id"]))
 

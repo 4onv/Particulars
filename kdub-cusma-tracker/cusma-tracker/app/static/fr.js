@@ -1,6 +1,7 @@
 // Canadian French for application-generated text. Captured document excerpts stay verbatim.
 (() => {
   const exact = {
+    "Bom mapping": "Correspondance des colonnes de nomenclature",
     "Switch workspace": "Changer d’espace",
     "Company workspace": "Espace d’entreprise",
     "Private workspace": "Espace privé",

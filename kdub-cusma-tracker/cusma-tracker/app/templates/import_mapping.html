@@ -28,7 +28,7 @@
   {% for t in tables %}<div class="mapping-sheet">
     <div class="mapping-location">
       <h3>{% if t.sheet %}<span data-verbatim>{{ t.sheet }}</span>{% else %}<span data-fr="Tableau source">Source table</span>{% endif %}</h3>
-      <a class="text-link" href="#source-page-{{ t.page }}"><span data-fr="Page {{ t.page }}, en-tête à la ligne {{ t.header_row }}">Page {{ t.page }}, header row {{ t.header_row }}</span>{{ icon('arrow-down') }}</a>
+      <a class="text-link" href="#source-page-{{ t.page }}"><span data-fr="Page {{ t.page }}, en-tête à la ligne {{ t.header_row }}">Page {{ t.page }}, header row {{ t.header_row }}</span>{{ icon('arrow-right') }}</a>
     </div>
     {% if t.issues %}<ul class="mapping-issues">{% for issue in t.issues %}
       <li data-fr="{{ t.issues_fr[loop.index0] }}">{{ issue }}</li>{% endfor %}</ul>{% endif %}

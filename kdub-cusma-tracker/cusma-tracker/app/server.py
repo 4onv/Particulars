@@ -283,9 +283,17 @@ def create_app(cfg=None, *, public_demo=None, rules=None):
         ctx["evidence_request"] = evidence_request(c, cfg.product_line)
         where = "" if status == "all" else " WHERE f.status = ?"
         rows = [dict(r) for r in c.execute(
-            "SELECT f.*, d.path AS evidence_path FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
+            "SELECT f.*, d.path AS evidence_path, CASE WHEN f.kind = 'BOM_MAPPING'"
+            " THEN json_extract(NULLIF(d.meta_json,''), '$.bom_import_issues') END AS mapping_issues"
+            " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
             + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
             " WHEN 'low' THEN 2 ELSE 3 END, f.id", () if status == "all" else (status,))]
+        for finding in rows:
+            for issue in json.loads(finding.pop("mapping_issues") or "[]"):
+                page, row = issue["page"], issue["header_row"]
+                if finding["message"] == f"BOM table on page {page}, row {row}: {issue['en']}":
+                    finding["message_fr"] = f"Nomenclature à la page {page}, ligne {row}. {issue['fr']}"
+                    break
         counts = [dict(r) for r in c.execute(
             "SELECT status, COUNT(*) AS n FROM flags GROUP BY status")]
         c.close()

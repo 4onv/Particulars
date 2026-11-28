@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from 'ui.html' import icon, badge, quantity, classification_rows %}
+{% from 'ui.html' import icon, badge, quantity, classification_rows, review_actions %}
 {% block content %}
 <a class="back-link" href="/#materials">{{ icon('arrow-left') }} Material inputs</a>
 <div class="page-heading"><div><h1>{{ input.component_item }}</h1><p>{{ input.description }}</p></div>{{ badge(input.status) }}</div>
@@ -21,18 +21,14 @@
         {% if e.pending_check %}<p class="small">This supplier provides several inputs. The source needs an item-level match.</p>{% endif %}
         {% if e.type == 'domicile' %}<p class="small">The supplier address identifies its location. Material origin needs separate evidence.</p>{% endif %}
         {% if e.doc_id %}<a class="text-link" href="/doc/{{ e.doc_id }}?claim={{ e.claim_id }}#c{{ e.claim_id }}">{{ icon('file-description') }} Source · p. {{ e.page }}{% if e.language == 'fr' %} · French{% endif %}</a>{% endif %}
-        {% if e.claims_status %}<div class="actions">
-          {% if e.claims_status != 'approved' %}<form method="post" action="/claim/{{ e.claim_id }}/approve"><button>Approve evidence</button></form>{% endif %}
-          {% if e.claims_status != 'rejected' %}<form method="post" action="/claim/{{ e.claim_id }}/reject"><button class="warn">Reject</button></form>{% endif %}
-          {% if e.claims_status != 'proposed' %}<form method="post" action="/claim/{{ e.claim_id }}/repropose"><button class="ghost">Undo decision</button></form>{% endif %}
-        </div>{% endif %}
+        {% if e.claims_status %}{{ review_actions(e.claim_id, e.claims_status, public_demo, 'Approve evidence') }}{% endif %}
       </div>
     </details>
     {% else %}<p class="empty">No evidence attached to this input yet.</p>{% endfor %}
   </section>
 </div>
 <section class="panel"><div class="panel-header"><div><h2>HS code suggestions</h2><p>Confirm classifications against the current tariff schedule.</p></div></div>
-  {{ classification_rows(hs) }}
+  {{ classification_rows(hs, public_demo) }}
 </section>
 <section class="panel"><h2>Linked flags</h2>
   {% for f in flags %}<a class="compact-row" href="/flags?status=all#flag-{{ f.id }}"><span class="grow"><strong>{{ f.kind|replace('_',' ')|capitalize }}</strong><small>{{ f.message }}</small></span>{{ badge(f.status) }}{{ icon('chevron-right') }}</a>

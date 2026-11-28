@@ -1,6 +1,6 @@
 @font-face {
   font-family: "Instrument Sans"; font-weight: 400 700; font-style: normal;
-  src: url("/static/vendor/instrument-sans-latin.woff2") format("woff2"); font-display: swap;
+  src: url("vendor/instrument-sans-latin.woff2") format("woff2"); font-display: swap;
 }
 :root {
   --ink: #20211d; --muted: #63655d; --paper: #f5f5ef; --panel: #fff;
@@ -197,6 +197,10 @@ td a { color: #6c500b; text-decoration: underline; text-underline-offset: 2px }
 .source-page .page { overflow-wrap: anywhere; white-space: pre-wrap; font: 13px/1.65 var(--mono); margin: 12px 0 0; max-height: 60vh; overflow: auto }
 mark.hl { color: var(--ink); background: #ffe386; padding: 2px; scroll-margin-top: 16px }
 .record-page .card { padding: 17px; margin-top: 16px }
+.sample-result { margin-bottom: 16px }
+.sample-review p { color: var(--muted); margin-top: 5px; font-size: 14px }
+.sample-review blockquote { margin: 16px 0 7px; padding: 3px 0 3px 14px; border-left: 3px solid var(--gold); font-size: clamp(18px,2vw,26px); font-weight: 550 }
+.sample-review .actions { margin-top: 17px }
 
 @media (min-width: 1650px) {
   .metric-strip, .chart-grid, .lower-grid { gap: 20px }.panel { padding: 25px }

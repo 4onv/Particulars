@@ -38,7 +38,7 @@ def back_to_review(request, fallback):
     return RedirectResponse(fallback, 303)
 
 
-def create_app(cfg=None):
+def create_app(cfg=None, *, public_demo=None):
     cfg = cfg or load_config()
     rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
     app = FastAPI(title=APP_NAME, docs_url="/api/docs")
@@ -56,7 +56,7 @@ def create_app(cfg=None):
         open_flags = c.execute(
             "SELECT COUNT(*) AS n FROM flags WHERE status = 'open'").fetchone()["n"]
         c.close()
-        return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER,
+        return {"request": request, "app_name": APP_NAME, "disclaimer": DISCLAIMER, "public_demo": public_demo,
                 "sample_vault": bool(cfg.vault_paths) and all(
                     Path(p).name == "mock_vault_FAKE_DATA" for p in cfg.vault_paths),
                 "product_line": cfg.product_line, "review": review, "open_flags": open_flags}

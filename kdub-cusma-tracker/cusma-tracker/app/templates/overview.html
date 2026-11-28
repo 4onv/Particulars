@@ -6,10 +6,16 @@
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
     <button class="button secondary js-only" type="button" data-replay-intro>{{ icon('player-play') }} Replay intro</button>
-    <a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>
+    {% if public_demo %}<a class="button primary" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
+    {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
   </div>
 </div>
 
+{% if public_demo and public_demo.state != 'proposed' %}
+<div class="notice sample-result"><div><strong>Fastener origin {{ public_demo.state }}</strong>
+  <p>The conservative estimate {% if snapshot.rvc.transaction_value.floor == public_demo.baseline %}stays at {{ pct(public_demo.baseline) }}{% else %}moved from {{ pct(public_demo.baseline) }} to {{ pct(snapshot.rvc.transaction_value.floor) }}{% endif %}. The dossier includes your decision.</p></div>
+  <a class="button" href="/_sample/proposed/">Undo decision</a></div>
+{% endif %}
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">
     <div class="assembly-text"><span class="assembly-label">Product line</span><strong>{{ product_line }}</strong>
@@ -118,5 +124,5 @@
     {% else %}<p class="empty">No buyer requests found in the vault.</p>{% endfor %}
   </section>
 </div>
-<form method="post" action="/pipeline/rebuild" class="rebuild"><button class="button secondary" type="submit">{{ icon('refresh') }} Recalculate from evidence</button></form>
+{% if not public_demo %}<form method="post" action="/pipeline/rebuild" class="rebuild"><button class="button secondary" type="submit">{{ icon('refresh') }} Recalculate from evidence</button></form>{% endif %}
 {% endblock %}

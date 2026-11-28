@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% from 'ui.html' import icon, badge, pct, quantity %}
+{% from 'request_link.html' import request_link %}
 {% block opening %}{% include 'intro.html' %}{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div><h1>Origin dashboard</h1><p>Material origins and evidence for {{ product_line }}.</p></div>
   <div class="actions">
-    {% if public_demo %}<a class="button primary" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
+    {{ request_link(evidence_request, true) }}
+    {% if public_demo %}<a class="button" href="{{ public_demo.invoice_url }}">{{ icon('file-invoice') }} Review sample invoice</a>
     {% else %}<a class="button primary" href="/export">{{ icon('file-export') }} Export dossier</a>{% endif %}
   </div>
 </div>
@@ -103,6 +105,7 @@
         <div><dt>Extended cost</dt><dd>{{ quantity(i.ext_std_cost, i.currency) }}</dd></div>
         <div><dt>Citations</dt><dd>{{ i.evidence_count }}</dd></div><div><dt>Open flags</dt><dd>{{ i.open_flags }}</dd></div></dl>
       <a class="text-link" href="{{ request.url_for('input_detail', component=i.component_item).path }}">Review evidence {{ icon('arrow-right') }}</a>
+      {% if evidence_request and i.component_item == evidence_request.component %}{{ request_link(evidence_request) }}{% endif %}
     </div>
   </details>
   {% else %}<p class="empty">No material inputs yet. Run the pipeline with a bill of materials for {{ product_line }}.</p>{% endfor %}

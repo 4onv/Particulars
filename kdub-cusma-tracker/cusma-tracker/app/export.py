@@ -29,6 +29,19 @@ def build_dossier(conn, rules) -> dict:
     inputs = []
     for row in conn.execute("SELECT * FROM inputs ORDER BY id"):
         evidence = json.loads(row["evidence_json"] or "[]")
+        current_sources = {e["doc_id"] for e in evidence if e.get("source_claim_id") and not e.get("historical")}
+        replies = []
+        for reply in conn.execute(
+                "SELECT r.doc_id, r.title, ref.value AS attachment, src.path AS invoice_document,"
+                " ref.quote AS invoice_quote, d.ingested_at AS received_at, d.meta_json, r.claim_id,"
+                " c.status AS review_status, c.quote, c.value AS country, c.reviewed_at, c.reviewed_by"
+                " FROM supplier_responses r JOIN docs d ON d.id=r.doc_id JOIN claims ref ON ref.id=r.source_claim_id"
+                " JOIN docs src ON src.id=ref.doc_id LEFT JOIN claims c ON c.id=r.claim_id"
+                " WHERE r.component=? AND r.product_line=? ORDER BY r.doc_id", (row["component_item"], row["product_line"])):
+            item = dict(reply)
+            item["text"] = json.loads(item.pop("meta_json"))["pages"][0]
+            item["current"] = item["doc_id"] in current_sources
+            replies.append(item)
         flags = [dict(r) for r in conn.execute(
             "SELECT kind, severity, message FROM flags WHERE subject_ref = ? AND status = 'open'",
             (row["component_item"],))]
@@ -54,6 +67,7 @@ def build_dossier(conn, rules) -> dict:
                 for e in evidence if e.get("type") != "domicile"],
             "hs_suggestions": hs,
             "open_flags": flags,
+            "supplier_responses": replies,
         })
 
     flags = [dict(r) for r in conn.execute(
@@ -95,7 +109,8 @@ def write_dossier_csv(dossier, f):
     w.writerow(["component", "description", "qty_per", "uom", "std_cost",
                 "ext_std_cost", "currency", "supplier", "origin_status",
                 "origin_country", "rev", "eff_date", "evidence_docs",
-                "evidence_countries", "open_flags", "hs_pending", "hs_confirmed"])
+                "evidence_countries", "open_flags", "hs_pending", "hs_confirmed",
+                "supplier_response", "supplier_response_review"])
     for i in dossier["inputs"]:
         ev_docs = "; ".join(sorted({e["document"] or "?" for e in i["evidence"]
                                      if e.get("document")})) or "NONE"
@@ -106,8 +121,11 @@ def write_dossier_csv(dossier, f):
                          if h["status"] == "proposed") or "none"
         hs_c = "; ".join(h["hs_code"] for h in i["hs_suggestions"]
                          if h["status"] == "confirmed") or "none"
+        reply = next((r for r in i.get("supplier_responses", []) if r["current"]), None)
         w.writerow([i["component"], i["description"], i["qty_per"], i["uom"],
                     i["std_cost"], i["ext_std_cost"], i["currency"],
                     i["supplier_vendor_code"], i["origin_status"],
                     i["origin_country"], i["revision"], i["effective_date"],
-                    ev_docs, ev_countries, fl, hs_p, hs_c])
+                    ev_docs, ev_countries, fl, hs_p, hs_c,
+                    "Supplier reply: " + reply["title"] if reply else "",
+                    (reply["review_status"] or "awaiting review") if reply else ""])

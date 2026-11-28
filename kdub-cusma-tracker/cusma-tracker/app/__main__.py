@@ -8,14 +8,18 @@
   python -m app demo                    pipeline + exports + printed summary
   python -m app export                  write dossier JSON/CSV
   python -m app serve                   launch the review UI (http://127.0.0.1:8000)
-  python -m app reset                   delete the database and start fresh
+  python -m app reset                   back up the database and start fresh
 """
 from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from . import APP_NAME, DISCLAIMER
 from .config import load_config
@@ -74,10 +78,23 @@ def _fmt_snapshot(conn) -> None:
     print(f"  {s['phrasing_note']}")
 
 
-def _open_db(cfg, fresh: bool):
-    if fresh and Path(cfg.db_path).exists():
-        Path(cfg.db_path).unlink()
-    return connect(cfg.db_path)
+def reset_database(db: Path):
+    """Keep a consistent copy, including committed WAL pages, before clearing the workspace."""
+    if not db.is_file():
+        return
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup = db.with_name(f"{db.stem}-backup-{stamp}-{uuid4().hex[:10]}{db.suffix}")
+    with closing(sqlite3.connect(db)) as writer, writer:
+        writer.execute("BEGIN IMMEDIATE")
+        with closing(sqlite3.connect(db)) as reader, closing(sqlite3.connect(backup)) as saved:
+            reader.backup(saved)
+        objects = writer.execute(
+            "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') "
+            "AND name NOT GLOB 'sqlite_*' ORDER BY type DESC").fetchall()
+        for kind, name in objects:
+            quoted = name.replace('"', '""')
+            writer.execute(f'DROP {kind} "{quoted}"')
+    print(f"Previous workspace saved to {backup}")
 
 
 def main(argv=None):
@@ -85,7 +102,7 @@ def main(argv=None):
     p.add_argument("--config", help="path to config.json")
     p.add_argument("--db", help="override database path")
     p.add_argument("--vault", help="override vault path (repeatable)", action="append")
-    p.add_argument("--fresh", action="store_true", help="delete the database first")
+    p.add_argument("--fresh", action="store_true", help="back up and clear the database first")
     p.add_argument("command", help="ingest|extract|reconcile|calc|pipeline|demo|export|serve|reset")
     args = p.parse_args(argv)
 
@@ -100,20 +117,19 @@ def main(argv=None):
 
     print(f"{APP_NAME} - {DISCLAIMER}")
 
-    conn = _open_db(cfg, args.fresh)
-
+    if args.fresh or args.command == "reset":
+        reset_database(Path(cfg.db_path))
     if args.command == "reset":
-        conn.close()
-        if Path(cfg.db_path).exists():
-            Path(cfg.db_path).unlink()
-        print("Database deleted. Fresh start.")
+        print("Workspace ready for a fresh run.")
         return 0
+    conn = connect(cfg.db_path)
 
     if args.command in ("ingest", "pipeline", "demo"):
         from .ingest import ingest
         stats = ingest(conn, cfg.vault_paths)
         print(f"  ingest: {stats['docs']} docs, {stats['duplicates']} duplicates, "
-              f"{stats['sensitive']} sensitive-quarantined, {stats['unavailable']} skipped (deps)")
+              f"{stats['unchanged']} unchanged, {stats['sensitive']} sensitive-quarantined, "
+              f"{stats['unavailable']} skipped (deps)")
 
     if args.command in ("extract", "pipeline", "demo"):
         from .extract import extract_all

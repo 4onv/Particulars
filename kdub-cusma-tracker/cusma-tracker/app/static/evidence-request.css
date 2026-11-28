@@ -1,0 +1,26 @@
+.request-layout { display: grid; grid-template-columns: minmax(200px, .72fr) minmax(0, 1.48fr); align-items: start; gap: 18px; max-width: 1220px }
+.request-work, .request-form, .request-form label { display: grid; gap: 14px; min-width: 0 }
+.request-icon { display: inline-flex; padding: 10px; margin-bottom: 15px; border-radius: 10px; background: var(--tint); color: var(--brass) }
+.request-icon .icon { width: 23px; height: 23px }
+.request-meta { display: grid; gap: 12px; margin: 18px 0 }
+.request-meta dt, .request-envelope > div > span, .request-form small { color: var(--muted); font-size: 12px }
+.request-meta dd { margin-top: 2px; font-weight: 550 }
+.request-layout .evi { margin: 15px 0 }
+.request-envelope { margin: 16px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+.request-envelope > div { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #fafaf6 }
+.request-envelope > div > span { flex-shrink: 0 }
+.request-letter { white-space: pre-wrap; padding: 15px 16px; line-height: 1.55 }
+.request-response > p, .request-confirm > p { margin: 6px 0 15px; color: var(--muted) }
+.request-form { margin-top: 16px }
+.request-form label { gap: 5px; font-size: 14px; font-weight: 550 }
+.request-form input:not([type=hidden]), .request-form textarea { width: 100%; border: 1px solid #afafa3; border-radius: 7px; padding: 9px 11px; color: var(--ink); background: white; font: inherit; font-weight: 400 }
+.request-form textarea { resize: vertical; min-height: 76px }
+.request-form .file-import { flex-direction: column; align-items: start; gap: 4px; min-width: 0 }
+.request-form input.country-field { width: 7ch; text-transform: uppercase }
+.request-source { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow: auto; padding: 14px; margin: 15px 0; background: #f5f5ef; border-radius: 7px; font: 13px/1.6 var(--mono) }
+.request-confirm .actions { margin-top: 18px }
+.request-error { margin-bottom: 15px }
+.request-replace { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px }
+.request-replace > summary { width: fit-content; font-weight: 550 }
+.request-replace > p { margin-top: 8px; color: var(--muted) }
+@media (max-width: 800px) { .request-layout { grid-template-columns: minmax(0,1fr) } .request-context .request-icon { display: none } .request-context .request-meta { grid-template-columns: repeat(2,minmax(0,1fr)) } }

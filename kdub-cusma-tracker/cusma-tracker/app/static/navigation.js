@@ -128,7 +128,7 @@
     const isSample = root.hasAttribute("data-sample-state");
     const page = fetch(key, {headers: {Accept: "text/html"}, cache: isSample ? "default" : "no-store"}).then(async response => {
       if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw Error("Invalid workspace page");
-      return {html: await response.text(), url: response.url};
+      return {html: await response.text(), url: response.url || url.href};
     });
     // Public demo states have immutable meanings. A local reviewer always sees fresh evidence.
     if (isSample) {

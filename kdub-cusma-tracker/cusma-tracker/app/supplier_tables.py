@@ -1,0 +1,77 @@
+"""Read supplier invoice line items and mill certificates from extracted page text."""
+import re
+
+from .countries import normalize_country
+from .llm import _claim
+
+
+ITEM_HEADER = re.compile(r"^(?:item(?: code)?|part (?:no\.?|number)) +description +(?:qty|quantity)\b", re.I)
+ITEM = re.compile(r"^([A-Z0-9]+(?:-[A-Z0-9]+)+)\s", re.I)
+TOTAL = re.compile(r"^(?:subtotal|total|tax|terms|signature)\b", re.I)
+HEAT = re.compile(r"\bheat\s*(?:(?:number|no\.?)\s*)?[#:]?\s*([A-Z0-9-]{4,20})\b", re.I)
+ORIGIN_CELL = re.compile(r"\d\s+([A-Za-zÀ-ÿ. -]+)$")
+MILL_COUNTRY = re.compile(
+    r"\bmanufactured\s+in\s*([A-Za-zÀ-ÿ]+(?:[ \t]+[A-Za-zÀ-ÿ]+){0,2})", re.I)
+
+
+def _invoice_rows(lines):
+    """Stop at the invoice totals. Wrapped descriptions stay with their item code."""
+    for pos, line in enumerate(lines):
+        if not ITEM_HEADER.match(line.strip()):
+            continue
+        heading = line.strip()
+        start = pos + 1
+        if heading.lower().endswith("country of") and start < len(lines) and lines[start].strip().lower() == "origin":
+            heading += " " + lines[start].strip()
+            start += 1
+        country_last = bool(re.search(r"\bcountry of origin$", heading, re.I))
+        item, block = None, []
+        for detail in lines[start:]:
+            if TOTAL.match(detail.strip()):
+                break
+            match = ITEM.match(detail.strip())
+            if match:
+                if item:
+                    yield item, block, country_last
+                item, block = match[1], []
+            if item:
+                block.append(detail)
+        if item:
+            yield item, block, country_last
+        break
+
+
+def item_claims(doc, pages):
+    for page_no, page in enumerate(pages, 1):
+        if re.search(r"^\s*(?:invoice|facture)\b", page, re.I | re.M):
+            for item, lines, country_last in _invoice_rows(page.splitlines()):
+                row = lines[0].strip()
+                cell = ORIGIN_CELL.search(row) if country_last else None
+                country = normalize_country(cell[1]) if cell else None
+                if country:
+                    yield _claim(doc["id"], page_no, row, "input", item, "invoice_item_country",
+                                 country, "country", note="part-specific invoice origin column")
+                block = "\n".join(lines)
+                for heat in HEAT.finditer(block):
+                    if any(c.isdigit() for c in heat[1]):
+                        yield _claim(doc["id"], page_no, block.strip(), "input", item,
+                                     "invoice_item_heat", heat[1].upper(), note="heat on supplier invoice item")
+        if not re.search(r"\bmill test report\b", page, re.I):
+            continue
+        # A manufacturing country must appear in the origin part of a mill
+        # certificate, not in a footer, supplier address or equipment remark.
+        origin = re.search(r"^\s*origin\s*$", page, re.I | re.M)
+        if not origin:
+            continue
+        for heat in HEAT.finditer(page):
+            if any(c.isdigit() for c in heat[1]):
+                yield _claim(doc["id"], page_no, heat[0].strip(), "doc", str(doc["id"]),
+                             "mill_heat_id", heat[1].upper(), note="heat on mill report")
+        origin_block = "\n".join(page[origin.end():].lstrip("\n").splitlines()[:5])
+        for claim in MILL_COUNTRY.finditer(origin_block):
+            country = normalize_country(claim[1])
+            if country:
+                yield _claim(doc["id"], page_no, claim[0].strip(), "doc", str(doc["id"]),
+                             "mill_manufacture_country", country, "country",
+                             confidence="low" if page.startswith("[Local OCR") else "medium",
+                             note="country of manufacture on mill report")

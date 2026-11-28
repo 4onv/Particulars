@@ -28,6 +28,7 @@ jobs:
       - run: python -m pytest -q
       - run: node --test tests/evidence_assistant.test.cjs
       - run: python -m app.pages "$RUNNER_TEMP/particulars-pages"
+      - run: python -m app.browser_runtime "$RUNNER_TEMP/particulars-pages/static/browser-runtime"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/particulars-pages
@@ -43,6 +44,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy public sample
+      - name: Deploy workspace chooser and public demos
         id: deployment
         uses: actions/deploy-pages@v5

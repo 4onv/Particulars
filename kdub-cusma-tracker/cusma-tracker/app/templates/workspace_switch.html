@@ -1,5 +1,5 @@
 <div class="workspace-context">
-  <span class="vault-tag"><i></i>{{ 'Public sample' if public_demo else ('Sample vault' if sample_vault else 'Evidence vault') }}</span>
+  <span class="vault-tag"{% if public_demo and public_demo.device_pack %} data-fr="Sur cet appareil"{% endif %}><i></i>{{ 'On this device' if public_demo and public_demo.device_pack else 'Public sample' if public_demo else ('Sample vault' if sample_vault else 'Evidence vault') }}</span>
   {% if public_demo and workspaces|length > 1 %}
   <details class="workspace-switch">
     <summary>
@@ -8,10 +8,10 @@
     </summary>
     <nav class="workspace-options" aria-label="Public demo workspaces">
       {% for option in workspaces %}
-      <a rel="external" data-workspace-key="{{ option.key }}" href="/__workspaces__/{{ option.key }}"{% if option.key == workspace_key %} aria-current="true"{% endif %}>
-        <strong data-verbatim>{{ option.name }}</strong>
+      <a rel="external" data-workspace-key="{{ option.key }}" href="/__workspaces__/{{ option.key }}"{% if option.key == workspace_key and not public_demo.device_pack %} aria-current="true"{% endif %}>
+        <strong{% if option.name_fr %} data-fr="{{ option.name_fr }}"{% else %} data-verbatim{% endif %}>{{ option.name }}</strong>
         {% if option.subtitle %}<small{% if option.subtitle_fr %} data-fr="{{ option.subtitle_fr }}"{% endif %}>{{ option.subtitle }}</small>{% endif %}
-        {% if option.key == workspace_key %}<span class="workspace-selected">Current</span>{% endif %}
+        {% if option.key == workspace_key and not public_demo.device_pack %}<span class="workspace-selected">Current</span>{% endif %}
       </a>
       {% endfor %}
     </nav>

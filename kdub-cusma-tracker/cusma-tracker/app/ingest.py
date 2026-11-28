@@ -45,14 +45,16 @@ def _is_sensitive(name_lower: str) -> bool:
     return any(p in name_lower for p in SENSITIVE_FILENAME_PATTERNS)
 
 
-def ingest(conn, vault_paths, actor: str = "cli") -> dict:
+def ingest(conn, vault_paths, actor: str = "cli", *, progress=None) -> dict:
     stats = {"docs": 0, "duplicates": 0, "sensitive": 0, "unchanged": 0, "unavailable": 0, "failed": 0}
     for vault in vault_paths:
         vault = Path(vault)
         if not vault.exists():
             continue
         files = sorted(p for p in vault.rglob("*") if p.is_file())
-        for f in files:
+        for index, f in enumerate(files, 1):
+            if progress:
+                progress("index", index, len(files))
             digest = _sha256_file(f)
             if conn.execute("SELECT 1 FROM docs WHERE abs_path = ? AND sha256 = ?",
                             (str(f), digest)).fetchone():

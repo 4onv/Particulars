@@ -49,12 +49,59 @@ using a fresh database and the shipped fictional vault each time. To reproduce t
 static site locally, run `python -m app.pages PATH_TO_EMPTY_DIRECTORY` and serve
 that directory with `python -m http.server --directory PATH_TO_EMPTY_DIRECTORY`.
 
-### Real event data — licensing warning
+### Open an event workspace
 
-The real K-Dub Hacks dataset (the Avonbrook data room) is provided for this event only
-and **must never be committed to this or any public repository**. This repo ships
-fictional Bramhaven and Rivage fixtures for the public demo. Keep the organizer’s
-data room and its derived records in the private workspace.
+On the [public site](https://4onv.github.io/Particulars/), choose **Add workspace**
+and select a company ZIP. The browser loads the analysis engine on demand, extracts
+the files locally, matches the bill of materials to evidence and builds the selected
+assembly’s dashboard. **Get a sample ZIP** downloads the Rivage example. For the
+organizer dataset, select your own copy of Avonbrook.zip. Use **Optional import settings**
+when your BOM uses custom headings or a supplier name differs from its vendor master
+record. Each saved company and assembly appears under **On this device**.
+
+ZIP analysis uses a Web Worker with a self-hosted Pyodide runtime, SQLite and
+the same Python extraction and reconciliation code as the desktop tracker. The
+worker reads CSV/TSV, XLSX, DOCX, emails, text and PDF text layers. Image-only
+scans need a transcription or the local OCR import below. Missing or ambiguous
+origin evidence remains visible in the resulting report. Downloading the
+runtime on the first import requires a connection.
+
+You can also import a prepared snapshot. From the tracker directory, with the
+dependencies in `requirements.txt` installed, generate one from a reviewed database.
+
+```sh
+python -m app.workspace_pack --config PATH_TO_CONFIG --output Avonbrook.particulars
+```
+
+Starting with the original ZIP, pass the assembly code from the current master
+BOM. Install `rapidocr-onnxruntime` for local OCR of scans and photographs.
+
+```sh
+python -m app.workspace_pack --archive Avonbrook.zip --product ASSEMBLY_CODE --name "Avonbrook" --output Avonbrook.particulars
+```
+
+Select **Add workspace** and choose the generated file. The browser opens the
+dashboard and saves a local copy in IndexedDB. Select a company and assembly under
+**On this device** to reopen it, or **Remove** to clear that copy. The
+material records, cited document text, reviewed translations, country report,
+assistant and dossier downloads travel together. The local FastAPI application
+supports review decisions and new supplier replies. Generate a fresh pack to
+bring those changes into the browser.
+
+Public hosting distributes the reader and fictional examples. The provider ZIP,
+database, event workspace pack and its records stay on the participant’s device,
+in accordance with the [organizer’s data rules](https://kdubhacks.com/rules).
+
+### Read the country breakdown
+
+Each distinct component in the current bill of materials contributes once. **Reported
+origins** can include a country that still needs an attributable document. **Documented
+origins** requires eligible evidence matching the part. An invoice can name a part
+and country on the same row. For steel, the reviewer can also follow an invoice’s
+heat number to a matching mill certificate. Conflicting and unresolved materials
+have their own rows. Expand any populated country to see its denominator, the
+materials counted, citations and outstanding evidence. Monetary content appears
+separately in the RVC worksheet.
 
 ### Read supplier evidence in English or French
 

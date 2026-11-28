@@ -21,6 +21,7 @@
   <link data-workspace-asset rel="stylesheet" href="/static/evidence-request.css">
   <link data-workspace-asset rel="stylesheet" href="/static/preferences.css">
   <link data-workspace-asset rel="stylesheet" href="/static/evidence-assistant.css">
+  <link data-workspace-asset rel="stylesheet" href="/static/country-report.css">
   <script data-workspace-asset defer src="/static/evidence-request.js"></script>
   <script data-workspace-asset defer src="/static/evidence-assistant-engine.js"></script>
   <script data-workspace-asset defer src="/static/evidence-assistant.js"></script>
@@ -41,7 +42,7 @@
     <div class="side-bottom">
       <div class="company-monogram" aria-hidden="true">{{ icon('building-factory-2') }}</div>
       <div><strong{% if workspace_name %} data-verbatim{% endif %}>{{ workspace_name or 'Company workspace' }}</strong>
-        <small>{{ 'Fictional workspace' if public_demo or sample_vault else 'Private workspace' }}</small></div>
+        <small{% if public_demo and public_demo.device_pack %} data-fr="Instantané sur cet appareil"{% endif %}>{{ 'On-device snapshot' if public_demo and public_demo.device_pack else 'Fictional workspace' if public_demo or sample_vault else 'Private workspace' }}</small></div>
     </div>
   </aside>
   <div class="workarea">

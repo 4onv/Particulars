@@ -30,6 +30,14 @@ def _d(s):
         return None
 
 
+def _revision_order(code):
+    # Keep letter runs in order and compare each numeric run by magnitude (e.g. B2.10 > B2.9).
+    parts = re.split(r"([0-9]+)", code.casefold())
+    numbers = [value.lstrip("0") for value in parts[1::2]]
+    parts[1::2] = [(len(value), value) for value in numbers]
+    return parts, code
+
+
 def nonnegative_number(value):
     try:
         result = float(value)
@@ -74,12 +82,15 @@ def reconcile(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict
 
     flag_rows = {}
 
-    def add_flag(kind, severity, stype, sref, message, doc_id=None, claim_id=None):
-        flag_rows.setdefault(flag_key(kind, str(sref), message), {
+    def add_flag(kind, severity, stype, sref, message, doc_id=None, claim_id=None, documents=()):
+        row = flag_rows.setdefault(flag_key(kind, str(sref), message), {
             "kind": kind, "severity": severity, "subject_type": stype,
             "subject_ref": str(sref), "message": message,
-            "evidence_doc_id": doc_id, "evidence_claim_id": claim_id,
+            "evidence_doc_id": doc_id, "evidence_claim_id": claim_id, "documents": set(),
         })
+        if doc_id is not None:
+            row["documents"].add(doc_id)
+        row["documents"].update(d for d in documents if d is not None)
 
     suppliers = _build_suppliers(conn)
     doc2sup, issuers = _link_docs_to_suppliers(conn, suppliers)
@@ -109,6 +120,9 @@ def reconcile(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict
              row["message"], row["evidence_doc_id"], row["evidence_claim_id"],
              old["status"] if old else "open", old["created_at"] if old else now(),
              old["resolved_at"] if old else None))
+        fid = old["id"] if old else last_flag
+        conn.executemany("INSERT INTO flag_documents(flag_id,doc_id) VALUES (?,?)",
+                         ((fid, d) for d in row["documents"]))
     kv_set(conn, "last_flag_id", str(last_flag), commit=False)
 
     _seed_hs(conn, rules, pl, inputs, kept_hs)
@@ -134,13 +148,15 @@ def _build_suppliers(conn) -> dict:
         if not code:
             continue
         s = suppliers.setdefault(code, {"vendor_code": code, "name": "", "country": None,
-                                        "currency": None, "claims": []})
+                                        "currency": None, "claims": [], "source_docs": {}})
         if c["predicate"] == "name" and _q(c["value"]):
             s["name"] = _q(c["value"])
         elif c["predicate"] == "country" and _q(c["value"]):
             s["country"] = normalize_country(c["value"]) or _q(c["value"]).upper()
+            s["source_docs"]["country"] = c["doc_id"]
         elif c["predicate"] == "currency" and _q(c["value"]):
             s["currency"] = _q(c["value"]).upper()
+            s["source_docs"]["currency"] = c["doc_id"]
         s["claims"].append(c["id"])
     out = {}
     for code, s in suppliers.items():
@@ -215,11 +231,13 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
         comp = _q(c["subject_ref"])
         if not comp:
             continue
-        slot = revs.setdefault(rev, {"eff": None, "comps": {}})["comps"].setdefault(
-            comp, {})
+        revision = revs.setdefault(rev, {"eff": None, "comps": {}, "documents": set()})
+        revision["documents"].add(c["doc_id"])
+        slot = revision["comps"].setdefault(comp, {"source_docs": {}})
         if c["predicate"] == "eff_date" and _d(c["value"]):
             revs[rev]["eff"] = _q(c["value"])
         slot[c["predicate"]] = _q(c["value"])
+        slot["source_docs"][c["predicate"]] = c["doc_id"]
         if mapped:
             slot["mapped_table"] = True
         if c["predicate"] == "bom_origin_statement":
@@ -232,7 +250,7 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
                  f"No BOM evidence found for product line {pl} - cannot compute content.")
         return {}, None
 
-    current_rev = max(revs.items(), key=lambda kv: (kv[1]["eff"] or "", kv[0]))[0]
+    current_rev = max(revs, key=lambda code: (revs[code]["eff"] or "", _revision_order(code)))
     current = revs[current_rev]
     current_eff = _d(current["eff"]) or date.today()
 
@@ -253,7 +271,8 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
             notes.append(f"legacy eff_date {legacy['eff']} vs current {current['eff']}")
         add_flag("REVISION_CONFLICT", "info", "product_line", pl,
                  f"Superseded BOM revision '{legacy_rev}' exists; '{current_rev}' is current. "
-                 f"Only '{current_rev}' feeds calculations. Differences: " + "; ".join(notes[:6]))
+                 f"Only '{current_rev}' feeds calculations. Differences: " + "; ".join(notes[:6]),
+                 documents=legacy["documents"] | current["documents"])
 
     inputs: dict[str, dict] = {}
     for comp, row in current["comps"].items():
@@ -284,6 +303,8 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
             "status": None, "origin": None, "bom_citation": row.get("bom_citation"),
             "hs_citation": row.get("hs_citation"),
             "workbook_bom": "cost_currency" in row or row.get("mapped_table", False),
+            "currency_doc": (row["source_docs"].get("cost_currency") if row.get("cost_currency")
+                             else (sup or {}).get("source_docs", {}).get("currency")),
         }
         cur = conn.execute(
             "INSERT INTO inputs (product_line, component_item, description, qty_per, uom,"
@@ -294,10 +315,11 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
         data["id"] = cur.lastrowid
         inputs[comp] = data
 
-    if any(vendor_code and vendor_code not in suppliers for vendor_code in
-           [v.get("vendor_code") for v in current["comps"].values()]):
+    missing_vendor_docs = {v["source_docs"]["vendor_code"] for v in current["comps"].values()
+                           if v.get("vendor_code") and v["vendor_code"].upper() not in suppliers}
+    if missing_vendor_docs:
         add_flag("UNKNOWN_VENDOR", "medium", "product_line", pl,
-                 f"Current BOM references vendor code(s) not present in any vendor master claim.")
+                 f"Current BOM references vendor code(s) not present in any vendor master claim.", documents=missing_vendor_docs)
     return inputs, current["eff"]
 
 
@@ -510,6 +532,41 @@ def usable_origin_evidence(evidence):
             and not e.get("pending_check") and not e.get("awaiting_review")]
 
 
+def input_flag_documents(kind, evidence):
+    active = [e for e in evidence if e.get("claims_status") != "rejected" and not e.get("historical")]
+    origins = usable_origin_evidence(active)
+    drafts = [e for e in active if e["type"] == "draft" and e.get("country")]
+    if kind == "CONFLICT_ORIGIN":
+        sources = origins + drafts
+    elif kind == "DRAFT_CONFLICT":
+        codes = {e["country"] for e in origins}
+        sources = origins + [e for e in drafts if e["country"] not in codes]
+    elif kind == "DRAFT_UNVERIFIED":
+        sources = drafts
+    elif kind == "UNKNOWN_ORIGIN":
+        sources = [e for e in active if e["type"] in ("attachment_ref", "uncertainty", "supplier_reply")
+                   or e.get("source_claim_id") or (e["type"] in ("origin", "mill") and ocr_review_needed(e))]
+    else:
+        return set()
+    return {e["doc_id"] for e in sources if e.get("doc_id")}
+
+
+def backfill_flag_documents(conn):
+    """Recover explicit persisted citations on a v1 DB without rerunning its pipeline."""
+    conn.execute("INSERT OR IGNORE INTO flag_documents SELECT f.id,d.id FROM flags f"
+                 " JOIN docs d ON d.id=f.evidence_doc_id")
+    conn.execute("INSERT OR IGNORE INTO flag_documents SELECT f.id,c.doc_id FROM flags f"
+                 " JOIN claims c ON c.id=f.evidence_claim_id JOIN docs d ON d.id=c.doc_id")
+    conn.execute("INSERT OR IGNORE INTO flag_documents SELECT f.id,original.id FROM flags f"
+                 " JOIN docs copy ON copy.id=f.evidence_doc_id JOIN docs original ON original.id=copy.duplicate_of"
+                 " WHERE f.kind='DUPLICATE_FILE'")
+    for row in conn.execute("SELECT f.id,f.kind,i.evidence_json FROM flags f JOIN inputs i ON i.component_item=f.subject_ref"
+                            " WHERE f.kind IN ('CONFLICT_ORIGIN','DRAFT_CONFLICT','DRAFT_UNVERIFIED','UNKNOWN_ORIGIN')"):
+        docs = input_flag_documents(row["kind"], json.loads(row["evidence_json"] or "[]"))
+        conn.executemany("INSERT OR IGNORE INTO flag_documents SELECT ?,id FROM docs WHERE id=?",
+                         ((row["id"], d) for d in docs))
+
+
 def _resolve_inputs(conn, inputs, add_flag, regional):
     for comp, data in inputs.items():
         doc_evidence = usable_origin_evidence(data["evidence"])
@@ -540,7 +597,8 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
             add_flag("CONFLICT_ORIGIN", "high", "input", comp,
                      f"Conflicting origin evidence for {comp}: documents state {codes}. "
                      f"Person must resolve. Evidence: {cited}.{draft_note}",
-                     doc_evidence[0]["doc_id"], doc_evidence[0]["claim_id"])
+                     doc_evidence[0]["doc_id"], doc_evidence[0]["claim_id"],
+                     documents=input_flag_documents("CONFLICT_ORIGIN", active))
         elif len(codes) == 0:
             sev = "high" if uncertain else "medium"
             pending_ocr = next((e for e in active if e["type"] in ("origin", "mill")
@@ -556,17 +614,18 @@ def _resolve_inputs(conn, inputs, add_flag, regional):
                 why = " no origin document found; only vendor domicile/draft data"
             add_flag("UNKNOWN_ORIGIN", sev, "input", comp,
                      f"Origin of {comp} is unknown -{why}. Excluded from confident claims.",
-                     citation.get("doc_id"), citation.get("claim_id"))
+                     citation.get("doc_id"), citation.get("claim_id"),
+                     documents=input_flag_documents("UNKNOWN_ORIGIN", active))
             if drafts:
                 dv = sorted({e["country"] for e in drafts})
                 add_flag("DRAFT_UNVERIFIED", "low", "input", comp,
                          f"Human draft asserts origin {dv} for {comp} with no documentary "
-                         f"support. Draft never counts as evidence.")
+                         f"support. Draft never counts as evidence.", documents=input_flag_documents("DRAFT_UNVERIFIED", active))
         elif drafts and any(d["country"] not in codes for d in drafts):
             d0 = [d for d in drafts if d["country"] not in codes][0]
             add_flag("DRAFT_CONFLICT", "low", "input", comp,
                      f"Human draft tracks {comp} as {d0['country']} but documents state "
-                     f"{codes[0]}. Check which is right before certifying.")
+                     f"{codes[0]}. Check which is right before certifying.", documents=input_flag_documents("DRAFT_CONFLICT", active))
 
 
 # ------------------------------------------------------------------ checks
@@ -597,7 +656,7 @@ def _check_duplicates(conn, doc2sup, add_flag):
                  f"{d['path']} is byte-identical (same SHA-256) to "
                  f"{canon['path'] if canon else '?'} - kept one canonical copy, "
                  f"excluded duplicate from analysis.",
-                 d["id"])
+                 d["id"], documents=[d["duplicate_of"]])
 
     inv = {}
     for c in conn.execute(
@@ -622,7 +681,7 @@ def _check_duplicates(conn, doc2sup, add_flag):
                          f"{p2} looks like a scanned/degraded copy of {p1} "
                          f"(invoice {v2} vs {v1}, similarity {ratio:.2f}). "
                          f"Verify OCR quality; low-confidence citations from it.",
-                         d2)
+                         d2, documents=[d1])
 
 
 def _check_ap(conn, doc2sup, add_flag):
@@ -672,7 +731,7 @@ def _check_ap(conn, doc2sup, add_flag):
         token = re.compile(r"(?<![A-Z0-9-])" + re.escape(inv) + r"(?![A-Z0-9-])")
         candidates = [did for did, name in unreadable.items() if token.search(name)]
         if len(candidates) == 1:
-            review_scans.setdefault(candidates[0], []).append((inv, vendor))
+            review_scans.setdefault(candidates[0], []).append((inv, vendor, source["doc_id"]))
             continue
         add_flag("MISSING_DOCUMENT", "medium", "supplier", vendor,
                  f"AP register lists invoice {inv} (vendor {vendor}, amount "
@@ -702,19 +761,24 @@ def _check_attachment_refs(conn, inputs, add_flag):
 def _check_marketing(conn, suppliers, inputs, product_line, add_flag):
     # ISO certification, supplier domicile and a material's origin answer
     # different questions. Only compare an assertion with the matching facts.
-    checked = set()
+    assertions = {}
     for claim in conn.execute("SELECT * FROM active_claims WHERE predicate='marketing_claim' ORDER BY id"):
-        assertion = claim["value"]
-        if assertion in checked:
-            continue
-        checked.add(assertion)
+        assertions.setdefault(claim["value"], []).append(claim)
+    for assertion, claims in assertions.items():
+        claim = claims[0]
         differences = []
+        docs = {c["doc_id"] for c in claims}
         for comp, data in inputs.items():
             if assertion == "all inputs sourced from Canadian suppliers":
-                country = suppliers.get(data["vendor_code"], {}).get("country")
+                supplier = suppliers.get(data["vendor_code"], {})
+                country = supplier.get("country")
                 codes = {country} if country else set()
+                if country and country != "CA":
+                    docs.add(supplier.get("source_docs", {}).get("country"))
             elif assertion == "100% Canadian-made":
-                codes = {e["country"] for e in usable_origin_evidence(data["evidence"])}
+                origins = usable_origin_evidence(data["evidence"])
+                codes = {e["country"] for e in origins}
+                docs.update(e.get("doc_id") for e in origins if e["country"] != "CA")
             else:
                 continue
             if codes - {"CA"}:
@@ -722,22 +786,23 @@ def _check_marketing(conn, suppliers, inputs, product_line, add_flag):
         if differences:
             add_flag("PUBLIC_CLAIM_CONFLICT", "medium", "product_line", product_line,
                      f"Review the claim '{assertion}' against these records: " + ", ".join(differences) + ".",
-                     claim["doc_id"], claim["id"])
+                     claim["doc_id"], claim["id"], docs)
 
 
 def _check_currency(conn, inputs, cfg, add_flag):
     usd = [comp for comp, i in inputs.items() if (i.get("currency") or "").upper() == "USD"]
     if not usd:
         return
+    docs = {inputs[comp]["currency_doc"] for comp in usd}
     rate, source = usd_cad_rate(conn, cfg.fx)
     if rate is None:
         add_flag("CURRENCY_GAP", "medium", "product_line", cfg.product_line,
                  f"Input(s) priced in USD ({', '.join(usd)}) but no FX rate on file "
-                 f"anywhere in the vault. RVC cannot close without an auditable rate.")
+                 f"anywhere in the vault. RVC cannot close without an auditable rate.", documents=docs)
     else:
         add_flag("CURRENCY_RATE_ON_FILE", "info", "product_line", cfg.product_line,
                  f"USD input(s) ({', '.join(usd)}) convert at "
-                 f"{rate} CAD per USD from {source}.")
+                 f"{rate} CAD per USD from {source}.", documents=docs)
 
 
 def _check_stale(conn, current_eff, cfg, add_flag):
@@ -773,13 +838,13 @@ def _check_noise(conn, add_flag, unreadable_invoices):
                      d["id"])
             continue
         if meta.get("skipped") or meta.get("error") or (not any(str(page).strip() for page in meta.get("pages", []))):
-            refs = unreadable_invoices.get(d["id"])
+            refs = unreadable_invoices.get(d["id"], [])
             message = f"No readable source text is available for {d['path']}. Review the original file."
             if refs:
-                items = ", ".join(f"{number} ({vendor})" for number, vendor in refs)
+                items = ", ".join(f"{number} ({vendor})" for number, vendor, _ in refs)
                 message += f" Its filename matches an AP register entry: {items}. Check the invoice number and supplier on the scan."
             add_flag("UNREADABLE_DOCUMENT", "medium", "doc", d["path"],
-                     message, d["id"])
+                     message, d["id"], documents=(doc_id for _, _, doc_id in refs))
             continue
         if d["kind"] in ("manifest", "readme"):
             continue

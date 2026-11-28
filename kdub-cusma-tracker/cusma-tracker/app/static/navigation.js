@@ -123,12 +123,14 @@
   }
 
   function readPage(url) {
-    const key = pageKey(url);
+    const source = new URL(url);
+    source.searchParams.delete("fromFlag");
+    const key = pageKey(source);
     if (pages.has(key)) return pages.get(key);
     const isSample = root.hasAttribute("data-sample-state");
     const page = fetch(key, {headers: {Accept: "text/html"}, cache: isSample ? "default" : "no-store"}).then(async response => {
       if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) throw Error("Invalid workspace page");
-      return {html: await response.text(), url: response.url || url.href};
+      return {html: await response.text(), url: response.url || source.href};
     });
     // Public demo states have immutable meanings. A local reviewer always sees fresh evidence.
     if (isSample) {
@@ -169,7 +171,10 @@
         }
         if (id !== visit) return;
         const dest = new URL(response.url);
-        if (!form) dest.hash = url.hash;
+        if (!form) {
+          dest.hash = url.hash;
+          if (url.searchParams.has("fromFlag")) dest.searchParams.set("fromFlag", url.searchParams.get("fromFlag"));
+        }
         url = dest;
         const next = new DOMParser().parseFromString(response.html, "text/html");
         const blocks = [".sidebar", ".breadcrumbs", ".mobile-menu nav", "#main", "footer"].map(selector =>

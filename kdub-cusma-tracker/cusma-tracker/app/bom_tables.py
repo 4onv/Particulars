@@ -9,9 +9,9 @@ from .llm import MockLLM, _claim
 
 
 ALIASES = {
-    "parent_item": ("assembly", "assembly id", "assembly number", "parent part", "parent sku", "finished product", "finished good", "product sku", "produit fini", "référence produit", "code assemblage", "article parent", "assemblage"),
-    "component_item": ("component", "component id", "component sku", "component code", "child part", "part number", "material code", "component part number", "part no", "sku", "composant", "référence composant", "code pièce", "numéro de pièce", "article enfant"),
-    "qty_per": ("qty", "quantity", "quantity per", "quantity per assembly", "qty per assembly", "usage quantity", "quantité", "qté", "quantité par assemblage"),
+    "parent_item": ("assembly", "assembly id", "assembly number", "assembly no", "parent part", "parent sku", "finished product", "finished good", "product sku", "produit fini", "référence produit", "code assemblage", "numéro d’assemblage", "article parent", "assemblage"),
+    "component_item": ("component", "component id", "component sku", "component code", "child part", "part number", "material code", "component part number", "component p/n", "part no", "sku", "composant", "référence composant", "réf composant", "code pièce", "numéro de pièce", "article enfant"),
+    "qty_per": ("qty", "quantity", "quantity per", "quantity per assembly", "qty per assembly", "usage quantity", "quantité", "qté", "quantité par assemblage", "qté par assemblage"),
     "component_desc": ("description", "part description", "component description", "désignation", "description composant", "libellé"),
     "std_cost": ("unit cost", "standard cost", "cost per unit", "coût unitaire", "coût standard", "prix unitaire"),
     "ext_std_cost": ("extended cost", "line cost", "coût étendu", "coût total", "coût de ligne"),
@@ -40,6 +40,20 @@ def _normal(text):
 DEFAULT_FIELDS = {_normal(label): field for field, labels in ALIASES.items() for label in (*labels, field)}
 
 
+def _header_field(header):
+    field = DEFAULT_FIELDS.get(_normal(header))
+    if field:
+        return field
+    # Two translations printed in a single cell must independently mean the same thing.
+    # Spaced slashes distinguish a bilingual divider from an abbreviation such as P/N.
+    labels = re.split(r"\s+/\s+|[\r\n]+", header.strip())
+    if len(labels) > 1:
+        roles = {DEFAULT_FIELDS.get(_normal(label)) for label in labels}
+        if len(roles) == 1:
+            return roles.pop()
+    return None
+
+
 def validate_columns(columns):
     if not isinstance(columns, dict):
         raise ValueError("bom_columns must map BOM field names to source column headings.")
@@ -61,7 +75,7 @@ def _columns(cells, configured):
     for i, (original, key) in enumerate(zip(cells, normalized)):
         field = selected.get(key)
         if not field:
-            inferred = DEFAULT_FIELDS.get(key)
+            inferred = _header_field(original)
             field = inferred if inferred not in explicit else None
         columns.append({"header": original, "field": field, "index": i})
     return columns
@@ -70,21 +84,34 @@ def _columns(cells, configured):
 def _number(value):
     value = value.replace("\u202f", " ").replace("\xa0", " ").strip()
     if re.fullmatch(r"\d{1,3}(?: \d{3})+(?:[.,]\d+)?", value):
-        value = value.replace(" ", "")
+        return str(Decimal(value.replace(" ", "").replace(",", ".")))
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", value) and (value.count(",") > 1 or "." in value):
+        return value.replace(",", "")
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?", value) and (value.count(".") > 1 or "," in value):
+        return str(Decimal(value.replace(".", "").replace(",", ".")))
     if re.fullmatch(r"(?:\d+)(?:\.\d+)?", value):
         return value
-    if re.fullmatch(r"\d+,\d{1,2}|0,\d+", value):
+    if re.fullmatch(r"\d+,\d+", value) and not re.fullmatch(r"[1-9]\d{0,2},\d{3}", value):
         return str(Decimal(value.replace(",", ".")))
     return None
 
 
 def _candidate(lines, kind, configured):
     delimiters = (",",) if kind == "xlsx" else (",", ";", "\t", "|")
-    for i, line in enumerate(lines):
-        for delimiter in delimiters:
-            if delimiter not in line or line.lstrip().startswith("#"):
+    found = {}
+    for delimiter in delimiters:
+        reader = csv.reader(lines, delimiter=delimiter)
+        start = 0
+        while True:
+            try:
+                cells = next(reader)
+            except (StopIteration, csv.Error):
+                # A wrong dialect can combine a wide row into one oversized field.
+                # Headers already found still go through strict body validation.
+                break
+            first, start = start, reader.line_num
+            if first in found or len(cells) < 2 or lines[first].lstrip().startswith("#"):
                 continue
-            cells = next(csv.reader([line], delimiter=delimiter))
             columns = _columns(cells, configured)
             fields = {c["field"] for c in columns if c["field"]}
             # A generic SKU + quantity is just as likely to be an invoice or a
@@ -96,11 +123,11 @@ def _candidate(lines, kind, configured):
                 configured.get("component_item")}
             if ("parent_item" in fields and fields & {"component_item", "qty_per"} or
                     explicit_component and "qty_per" in fields):
-                yield i, delimiter, columns
-                break
+                found[first] = (first, reader.line_num, delimiter, columns)
+    return [found[start] for start in sorted(found)]
 
 
-def _table(doc, page, sheet, start, delimiter, columns, lines):
+def _table(doc, page, sheet, start, body_start, delimiter, columns, lines):
     issues, issues_fr = [], []
 
     def problem(en, fr):
@@ -127,10 +154,14 @@ def _table(doc, page, sheet, start, delimiter, columns, lines):
         try:
             for values in reader:
                 quote = "".join(lines[last:reader.line_num]).rstrip("\r\n")
-                source_row = start + last + 2
+                source_row = body_start + last + 1
                 last = reader.line_num
                 if not any(v.strip() for v in values) or quote.lstrip().startswith("#"):
                     continue
+                if any(v.strip() for v in values[len(columns):]):
+                    problem(f"Row {source_row} has more values than its header. Check the column separators or quotation marks.",
+                            f"La ligne {source_row} contient plus de valeurs que son en-tête. Vérifiez les séparateurs ou les guillemets.")
+                    break
                 data = {field: values[pos[0]].strip() if pos[0] < len(values) else "" for field, pos in indices.items()}
                 if not data["parent_item"] and not data["component_item"] and not data["qty_per"]:
                     continue
@@ -158,7 +189,7 @@ def _table(doc, page, sheet, start, delimiter, columns, lines):
                                              language=doc["language"] or "und", confidence="high",
                                              note=f"mapped BOM rev={revision}"))
         except csv.Error:
-            problem("The table contains an invalid quoted row.", "Le tableau contient une ligne dont les guillemets sont incorrects.")
+            problem("The table contains a malformed or oversized field.", "Le tableau contient un champ mal formé ou trop long.")
         if not seen and not issues:
             problem("No material rows follow the header.", "Aucune ligne de matière ne suit l’en-tête.")
     return {"page": page, "sheet": sheet, "header_row": start+1, "columns": columns,
@@ -198,8 +229,8 @@ def inspect_bom_tables(doc, pages, columns):
             title, _, source = source.partition("\n")
             sheet = title.removeprefix("### Sheet: ")
         lines = source.splitlines(keepends=True)
-        headers = list(_candidate(lines, doc["kind"], configured))
-        if page in workbook_rows and not any("parent_item" == c["field"] for _, _, fields in headers for c in fields):
+        headers = _candidate(lines, doc["kind"], configured)
+        if page in workbook_rows and not any("parent_item" == c["field"] for _, _, _, fields in headers for c in fields):
             sheet_fields = {"input p n": "component_item", "unit cost cad": "std_cost",
                             "ext cost cad": "ext_std_cost", "hs suggested": "hs_suggestion"}
             for start, line in enumerate(lines):
@@ -213,12 +244,16 @@ def inspect_bom_tables(doc, pages, columns):
                                                 {"parent_item": "sheet-title", "cost_currency": "CAD"}))
                     break
             continue
-        for idx, (start, delimiter, fields) in enumerate(headers):
+        for idx, (start, body_start, delimiter, fields) in enumerate(headers):
             end = headers[idx+1][0] if idx+1 < len(headers) else len(lines)
-            if _canonical_csv(doc, start, delimiter, fields, headers):
+            table = _table(doc, page, sheet, start, body_start, delimiter, fields, lines[body_start:end])
+            if not table["issues"] and _canonical_csv(doc, start, delimiter, fields, headers):
+                # Preserve historical claim IDs on canonical exports only when the old
+                # reader returns exactly the validated values and original row citations.
                 legacy = MockLLM()._structured_csv(doc, source, {})
-                count = sum(c["predicate"] == "parent_item" for c in legacy)
-                result.append(_legacy_table(page, sheet, start, fields, count))
-            else:
-                result.append(_table(doc, page, sheet, start, delimiter, fields, lines[start+1:end]))
+                def facts(claims):
+                    return sorted((c["subject_ref"], c["predicate"], c["value"], c["quote"]) for c in claims)
+                if facts(legacy) == facts(table["claims"]):
+                    table = _legacy_table(page, sheet, start, fields, table["row_count"])
+            result.append(table)
     return result

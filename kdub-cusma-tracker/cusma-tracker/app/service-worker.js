@@ -210,19 +210,22 @@ self.addEventListener("fetch", event => {
   }
   if (request.method !== "GET") return;
   const page = request.mode === "navigate" || url.pathname.endsWith("/");
+  // Review context changes the return link. All variants read the same document.
+  const cacheKey = new URL(url);
+  if (page) cacheKey.searchParams.delete("fromFlag");
   const download = url.pathname.includes("/downloads/");
   if (!page && !download && !url.pathname.includes("/static/")) return;
   if (page) event.waitUntil(resumeSavedPack());
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(request);
+    const cached = await cache.match(cacheKey);
     if (cached && !page && !download) return cached;
     try {
       // Release HTML and dossier URLs stay stable across deployments. Always
       // revalidate them online. Only content-versioned assets are cache-first.
       const response = await fetch(request, page || download ? {cache: "no-cache"} : {});
       if (response.ok && (page || download)) {
-        try { await cache.put(request, response.clone()); } catch { /* Storage can be full. */ }
+        try { await cache.put(cacheKey, response.clone()); } catch { /* Storage can be full. */ }
       }
       if (cached && response.status >= 500) return cached;
       return response;
@@ -230,7 +233,7 @@ self.addEventListener("fetch", event => {
       if (cached) return cached;
       const backup = await cache.match(oldPack);
       if (backup) {
-        const saved = await caches.match(request, {cacheName: await backup.text()});
+        const saved = await caches.match(cacheKey, {cacheName: await backup.text()});
         if (saved) return saved;
       }
       if (request.mode !== "navigate") throw error;

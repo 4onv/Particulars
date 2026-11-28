@@ -283,6 +283,7 @@
           err.code = data.code;
           err.detail = String(data.message || "").slice(0, 600);
           err.headers = data.headers;
+            err.issues = data.issues;
           if (data.code === "mapping_required") document.querySelector(".import-options").open = true;
           reject(err);
         }
@@ -321,6 +322,11 @@
         notice.classList.add("is-error");
         const headers = error.headers?.slice(0,12).join(", ");
         if (error.code === "bad_zip") showError(new Error("type"));
+        else if (error.code === "mapping_required" && error.issues?.length) {
+          const problems = lang => error.issues.map(issue => issue.file + " · p. " + issue.page + " — " + issue[lang]).join(" ");
+          announce(problems("en") + " Check the source or the column mapping, then choose the ZIP again.",
+            problems("fr") + " Vérifiez le fichier ou la correspondance des colonnes, puis choisissez à nouveau le ZIP.");
+        }
         else if (error.code === "mapping_required") {
           announce("Map the assembly, part number and quantity under Optional import settings, then select the ZIP again." + (headers ? " Detected headings: " + headers : ""),
             "Indiquez l’assemblage, le numéro de pièce et la quantité dans les réglages d’import, puis sélectionnez à nouveau le ZIP." + (headers ? " En-têtes détectés : " + headers : ""));

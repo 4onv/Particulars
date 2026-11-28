@@ -20,3 +20,18 @@ def test_browser_import_can_resume_after_mapping_and_assembly_choice(tmp_path):
     assert pack["workspace"] == "Rivets" and pack["materials"] == 1
     assert "input/PT-2/index.html" in pack["files"] and "input/PT-1/index.html" not in pack["files"]
     assert json.loads(pack["files"]["downloads/particulars-dossier.json"])["product_line"] == "Q-7"
+
+
+def test_revision_numbers_and_effective_dates_in_a_new_company_zip(tmp_path):
+    archive = tmp_path / "Pump house.zip"
+    with ZipFile(archive, "w") as vault:
+        vault.writestr("production/week-12.tsv",
+                       "Assembly\tRevision\tEffective date\tPart number\tQuantity\n"
+                       "PUMP\tR2.9\t2026-03-01\tSEAL\t1\n"
+                       "PUMP\tR2.10\t2026-03-01\tSEAL\t3\n"
+                       "PUMP\tR3\t2025-03-01\tSEAL\t8\n")
+    result = analyze_archive(archive)
+    assert result["type"] == "done"
+    dossier = json.loads(result["pack"]["files"]["downloads/particulars-dossier.json"])
+    seal, = dossier["inputs"]
+    assert (seal["component"], seal["revision"], seal["qty_per"]) == ("SEAL", "R2.10", 3)

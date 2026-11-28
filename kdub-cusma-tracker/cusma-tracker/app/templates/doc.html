@@ -2,9 +2,22 @@
 {% from 'ui.html' import icon, badge, language_name, review_actions %}
 {% from 'reading.html' import guide with context %}
 {% from 'import_mapping.html' import mapping_panel %}
+{% from 'flag_state.html' import finding_label, flag_badge %}
 {% block content %}
 <a class="back-link" href="/docs">{{ icon('arrow-left') }} Document vault</a>
 <div class="page-heading" data-verbatim><div><h1 class="doc-title">{{ doc.path|filename }}</h1><p>{{ doc.path }}</p></div></div>
+<section class="panel" data-document-flags aria-labelledby="doc-flags-title">
+  <div class="panel-header"><h2 id="doc-flags-title"><span data-fr="Signalements liés à ce document">Flags involving this document</span> <small>({{ document_flags|length }})</small></h2></div>
+  {% if document_flags|length > 3 %}<details><summary class="text-link" data-fr="Afficher les signalements">Show findings</summary>{% endif %}
+  {% for f in document_flags %}
+  <a class="compact-row" data-document-flag="{{ f.id }}" href="/flags?status=all#flag-{{ f.id }}">
+    <span class="grow"><strong data-finding-label>{{ finding_label(f.kind) }}</strong>
+      <small data-verbatim>#{{ f.id }} · <span data-finding-subject>{{ f.subject_ref|filename }}{% if f.invoice_number %} · {{ f.invoice_number }}{% endif %}</span></small></span>
+    {{ flag_badge(f.id, f.status) }}{{ icon('chevron-right') }}
+  </a>
+  {% else %}<p class="small" data-fr="Aucun signalement ne cite ce document.">No findings cite this document.</p>{% endfor %}
+  {% if document_flags|length > 3 %}</details>{% endif %}
+</section>
 <section class="panel"><dl class="facts"><div><dt>File type</dt><dd>{{ doc.kind }}</dd></div><div><dt>Language</dt><dd>{{ language_name(doc.language) }}</dd></div>
 <div><dt>Ingested</dt><dd>{{ doc.ingested_at }}</dd></div><div><dt>SHA-256</dt><dd class="document-hash">{{ doc.sha256[:16] }}…</dd></div></dl></section>
 {% if sensitive %}<section class="notice"><strong>Quarantined file</strong><p>Only the metadata is available. Its contents are withheld from the evidence store.</p></section>

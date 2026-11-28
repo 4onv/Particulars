@@ -24,6 +24,7 @@ import urllib.error
 
 from .countries import country_from_location, normalize_country, strip_accents
 from .db import now
+from .readers import OCR_MARKER
 
 
 # ---------------------------------------------------------------- normalizers
@@ -131,7 +132,76 @@ class MockLLM:
         claims: list[dict] = []
         if doc["kind"] == "csv" and not degraded:
             claims.extend(self._structured_csv(doc, text, hints))
+        if doc["kind"] == "xlsx" and not degraded:
+            claims.extend(self._workbook(doc["id"], pages))
         claims.extend(self._freetext(doc, pages, base_conf, hints))
+        return claims
+
+    def _workbook(self, doc_id, pages):
+        """Read product-specific BOM and costing tables while retaining each source row."""
+        assemblies, sheets, claims = {}, [], []
+        for page, text in enumerate(pages, 1):
+            title, _, body = text.partition("\n")
+            if not title.startswith("### Sheet: "):
+                continue
+            lines = body.splitlines(keepends=True)
+            reader = csv.reader(lines)
+            rows, last = [], 0
+            for cells in reader:
+                quote = "".join(lines[last:reader.line_num]).rstrip("\r\n")
+                rows.append(([c.strip() for c in cells], quote))
+                last = reader.line_num
+            for pos, (cells, _) in enumerate(rows):
+                cols = [re.sub(r"[^a-z0-9]+", "_", c.lower()).strip("_") for c in cells]
+                headings = set(cols)
+                if not ({"part_no","input_p_n","invoice_no"} & headings):
+                    continue
+                records = [(dict(zip(cols, values)), q) for values, q in rows[pos+1:]]
+                if {"part_no", "drawing_rev", "rev_date"} <= headings:
+                    for row, _ in records:
+                        rev = re.search(r"\brev(?:ision)?\.?\s*([A-Z0-9]+)\b", row.get("drawing_rev", ""), re.I)
+                        eff = row.get("rev_date", "")[:10]
+                        if rev and re.fullmatch(r"\d{4}-\d\d-\d\d", eff):
+                            assemblies[row["part_no"].casefold()] = (row["part_no"], rev[1], eff)
+                    break
+                if {"part_no", "price_cad", "material_cad", "unit_cost_cad"} <= headings:
+                    for row, q in records:
+                        if row.get("part_no") and re.fullmatch(r"\d+(?:\.\d+)?", row.get("price_cad", "")):
+                            claims.append(_claim(doc_id, page, q, "product_cost", row["part_no"],
+                                                 "selling_price_cad", row["price_cad"], "number",
+                                                 confidence="high", note="CAD selling price per unit"))
+                    break
+                if {"input_p_n", "line", "qty", "unit_cost_cad", "ext_cost_cad"} <= headings:
+                    sheets.append((page, title.removeprefix("### Sheet: ").strip(), records))
+                    break
+                if {"invoice_no", "vendor", "cur", "total", "invoice_date"} <= headings:
+                    for row, q in records:
+                        if not row.get("invoice_no") or not row.get("vendor"):
+                            continue
+                        for col, pred in (("vendor","vendor_code"), ("invoice_date","date"),
+                                          ("total","amount"), ("cur","currency"), ("status","status")):
+                            if row.get(col):
+                                claims.append(_claim(doc_id, page, q, "ap_entry", row["invoice_no"], pred,
+                                                     row[col], confidence="high", note="AP register"))
+                    break
+        for page, sheet, rows in sheets:
+            product = assemblies.get(sheet.casefold())
+            if not product:
+                continue
+            parent, revision, effective = product
+            for row, q in rows:
+                component = row.get("input_p_n")
+                if not component or not row.get("line", "").isdigit():
+                    continue
+                fields = {"parent_item": parent, "eff_date": effective, "component_desc": row.get("description"),
+                          "qty_per": row.get("qty"), "uom": row.get("uom"), "std_cost": row.get("unit_cost_cad"),
+                          "ext_std_cost": row.get("ext_cost_cad"), "cost_currency": "CAD",
+                          "supplier_name": row.get("supplier"), "bom_origin_statement": row.get("origin"),
+                          "hs_suggestion": row.get("hs_suggested")}
+                for predicate, value in fields.items():
+                    if value:
+                        claims.append(_claim(doc_id, page, q, "bom_line", component, predicate, value,
+                                             confidence="high", note=f"bom rev={revision}"))
         return claims
 
     # ---------------- structured CSV handlers ----------------
@@ -267,11 +337,9 @@ class MockLLM:
             seen_predicates.add(key)
             out.append(claim)
 
-        text_all = "\n".join(pages)
-
         for page_no, page in enumerate(pages, start=1):
             lang = "fr" if any(m in page.lower() for m in ("d'origine", "facture", "pays d")) else "en"
-            conf = base_conf
+            conf = "low" if page.startswith(OCR_MARKER) else base_conf
 
             for m in RE_ORIGIN.finditer(page):
                 raw = m.group(1).strip()
@@ -368,40 +436,36 @@ class MockLLM:
                         company = ls
                     break
             if company:
-                add(_claim(did, 1, company, "doc", str(did), "company_line", company,
-                           confidence=base_conf, note="document letterhead"))
+                add(_claim(did, page_no, company, "doc", str(did), "company_line", company,
+                           confidence=conf, note="document letterhead"))
 
-        for pat, pred, val in (
-            (RE_MARKETING_CAN, "marketing_claim", "100% Canadian-made"),
-            (RE_MARKETING_ISO, "marketing_iso_claim", "ISO 9001:2015 certified"),
-            (RE_MARKETING_DOMESTIC, "marketing_claim", "all inputs sourced from Canadian suppliers"),
-        ):
-            m = pat.search(text_all)
-            if m:
-                add(_claim(did, 1, m.group(0).strip()[:160], "doc", str(did), pred, val,
-                           confidence="high", note="public/company claim"))
+            for pat, pred, val in (
+                (RE_MARKETING_CAN, "marketing_claim", "100% Canadian-made"),
+                (RE_MARKETING_ISO, "marketing_iso_claim", "ISO 9001:2015 certified"),
+                (RE_MARKETING_DOMESTIC, "marketing_claim", "all inputs sourced from Canadian suppliers"),
+                (RE_DEMAND_DPP, "demand_dpp", "Digital Product Passport referenced"),
+                (RE_DEMAND_ORIGIN, "demand_cusma", "CUSMA certification of origin referenced"),
+            ):
+                if pred == "demand_cusma" and not RE_DEMAND_CUSMA.search(page):
+                    continue
+                match = pat.search(page)
+                if match:
+                    line = page[page.rfind("\n", 0, match.start()) + 1:].splitlines()[0]
+                    add(_claim(did, page_no, line.strip(), "doc", str(did), pred, val,
+                               confidence=conf, note="document reference"))
 
-        if RE_DEMAND_CUSMA.search(text_all) and RE_DEMAND_ORIGIN.search(text_all):
-            add(_claim(did, 1, "request: certification of origin under USMCA/CUSMA", "doc", str(did),
-                       "demand_cusma", "certification of origin requested", confidence="high",
-                       note="buyer demand"))
-        if RE_DEMAND_DPP.search(text_all):
-            add(_claim(did, 1, "request: Digital Product Passport data", "doc", str(did),
-                       "demand_dpp", "EU DPP data requested", confidence="high",
-                       note="buyer demand"))
+            for m in RE_UNCERTAIN.finditer(page):
+                line = m.group(1).strip()[:200]
+                ref = RE_BOM_REF.search(line)
+                subj = ref.group(1) if ref else str(did)
+                add(_claim(did, page_no, line, "input" if ref else "doc", subj,
+                           "origin_uncertainty_reported", line, confidence=conf,
+                           note="human states origin is unknown/unverifiable"))
 
-        for m in RE_UNCERTAIN.finditer(text_all):
-            line = m.group(1).strip()[:200]
-            ref = RE_BOM_REF.search(line)
-            subj = ref.group(1) if ref else str(did)
-            add(_claim(did, 1, line, "input" if ref else "doc", subj,
-                       "origin_uncertainty_reported", line, confidence="high",
-                       note="human states origin is unknown/unverifiable"))
-
-        for m in RE_ATTACHMENT_ANY.finditer(text_all):
-            add(_claim(did, 1, m.group(0).strip()[:160], "doc", str(did),
-                       "attachment_reference", m.group(1), confidence=base_conf,
-                       note="document references an attachment"))
+            for m in RE_ATTACHMENT_ANY.finditer(page):
+                add(_claim(did, page_no, m.group(0).strip()[:160], "doc", str(did),
+                           "attachment_reference", m.group(1), confidence=conf,
+                           note="document references an attachment"))
         return out
 
 

@@ -115,6 +115,13 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         return cad_value(row.get("amount"), row.get("currency"))
 
     tv = cost_amount("selling_price_per_unit")
+    price_rows = conn.execute(
+        "SELECT c.value,c.id AS claim_id,c.doc_id,c.page,c.quote,d.path AS document"
+        " FROM active_claims c JOIN docs d ON d.id=c.doc_id WHERE c.subject_type='product_cost'"
+        " AND c.subject_ref=? AND c.predicate='selling_price_cad'", (pl,)).fetchall()
+    selling_prices = {nonnegative_number(c["value"]) for c in price_rows}
+    if selling_prices:
+        tv = selling_prices.pop() if len(selling_prices) == 1 else None
     nc_rows = [cost_amount(name) for name in ("direct_labour", "manufacturing_overhead",
                "inbound_freight", "direct_materials_cad_lines", "fastener_kit")]
     nc_total = sum(nc_rows) if None not in nc_rows else None
@@ -133,6 +140,7 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
         "transaction_value": {
             "tv": tv, "threshold": thresholds.get("transaction_value"),
             "formula": "RVC_TV = (TV - VNM) / TV x 100",
+            "price_sources": [dict(r) for r in price_rows],
             "floor": _rvc(tv, vnm_floor), "mid": _rvc(tv, vnm_mid),
             "ceiling": _rvc(tv, vnm_ceiling)},
         "net_cost": {
@@ -165,6 +173,12 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
                      reverse=True)
 
     unresolved = []
+    if price_rows and tv is None:
+        unresolved.append("Review the product's conflicting selling-price records.")
+    if price_rows and nc_total is None:
+        unresolved.append("Net-cost basis has not been established for this assembly.")
+    if not usd_seen and not fx_resolved and complete_costs:
+        fx_basis = "CAD amounts from source records"
     if usd_seen and not fx_resolved:
         unresolved.append("FX rate for USD inputs not recorded - values are an "
                           "assumed 1.00 preview, not a result.")
@@ -187,7 +201,7 @@ def run_calc(conn, cfg, rules, actor: str = "pipeline", *, commit=True) -> dict:
                        "reference and classification."),
         "fx": {"usd_cad": raw_rate, "source": rate_source,
                "resolved": fx_resolved, "basis": fx_basis,
-               "assumed_preview": None if fx_resolved else assumed_preview},
+               "assumed_preview": assumed_preview if usd_seen and not fx_resolved else None},
         "materials_total_cad": total_materials_cad,
         "inputs": comps,
         "rvc": rvc,

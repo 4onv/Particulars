@@ -6,9 +6,14 @@ the pipeline continues. Nothing here ever invents content.
 """
 from __future__ import annotations
 
+import csv
 import email
+import io
 import re
+from functools import lru_cache
 from pathlib import Path
+
+OCR_MARKER = "[Local OCR transcription]"
 
 class ReaderUnavailable(Exception):
     """Optional dependency or external binary is missing."""
@@ -97,7 +102,15 @@ def _read_pdf(path: Path) -> list[str]:
     pages = []
     with pdfplumber.open(str(path)) as pdf:
         for page in pdf.pages:
-            pages.append(page.extract_text() or "")
+            text = page.extract_text() or ""
+            if not text.strip() and page.images:
+                try:
+                    text = _ocr_text(page.to_image(resolution=165).original)
+                    if text.strip():
+                        text = OCR_MARKER + "\n" + text
+                except ReaderUnavailable:
+                    pass
+            pages.append(text)
     return pages
 
 
@@ -109,11 +122,13 @@ def _read_xlsx(path: Path) -> list[str]:
     wb = load_workbook(str(path), data_only=True, read_only=True)
     parts = []
     for sheet in wb.worksheets:
-        lines = [f"### Sheet: {sheet.title}"]
+        buf = io.StringIO(newline="")
+        buf.write(f"### Sheet: {sheet.title}\n")
+        writer = csv.writer(buf, lineterminator="\n")
         for row in sheet.iter_rows(values_only=True):
             if any(c is not None for c in row):
-                lines.append(",".join("" if c is None else str(c) for c in row))
-        parts.append("\n".join(lines))
+                writer.writerow(row)
+        parts.append(buf.getvalue().rstrip("\n"))
     wb.close()
     return parts
 
@@ -124,19 +139,37 @@ def _read_docx(path: Path) -> list[str]:
     except ImportError as exc:
         raise ReaderUnavailable("python-docx not installed") from exc
     d = docx.Document(str(path))
-    return ["\n".join(p.text for p in d.paragraphs)]
+    return ["\n".join([p.text for p in d.paragraphs] + [
+        " | ".join(c.text for c in row.cells) for table in d.tables for row in table.rows])]
+
+
+@lru_cache(maxsize=1)
+def _ocr_engine():
+    from rapidocr_onnxruntime import RapidOCR
+    return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+
+
+def _ocr_text(image):
+    try:
+        engine = _ocr_engine()
+    except ImportError:
+        try:
+            import pytesseract
+        except ImportError as exc:
+            raise ReaderUnavailable("No local OCR engine installed") from exc
+        return pytesseract.image_to_string(image, lang="eng+fra")
+    words, _ = engine(image)
+    return "\n".join(line[1] for line in (words or []))
 
 
 def _read_img(path: Path) -> list[str]:
     try:
-        import pytesseract  # type: ignore
-        from PIL import Image  # type: ignore
-    except ImportError as exc:
-        raise ReaderUnavailable("pytesseract/Pillow not installed") from exc
-    try:
+        from PIL import Image
         with Image.open(path) as img:
-            text = pytesseract.image_to_string(img, lang="eng+fra")
-        return [text]
+            text = _ocr_text(img.convert("RGB"))
+            return [OCR_MARKER + "\n" + text if text.strip() else ""]
+    except (ImportError, ReaderUnavailable) as exc:
+        raise ReaderUnavailable("No local OCR engine installed") from exc
     except Exception as exc:
         raise ReaderFailed(f"OCR failed: {exc}") from exc
 
@@ -155,7 +188,12 @@ READERS = {
 def read_document(path: Path, kind: str) -> tuple[list[str], str]:
     """Returns (pages, language). pages may be empty on failure."""
     reader = READERS.get(kind, _read_txt)
-    pages = reader(path)
+    try:
+        pages = reader(path)
+    except (ReaderUnavailable, ReaderFailed):
+        raise
+    except Exception as exc:
+        raise ReaderFailed(f"{kind} reader: {type(exc).__name__}") from exc
     if not pages:
         raise ReaderFailed("reader produced no pages")
     language = detect_language("\n".join(pages))

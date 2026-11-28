@@ -1,0 +1,164 @@
+"""Exercise the same review, worksheet and export endpoints a reviewer uses."""
+import csv
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Config
+from app.ingest import ingest
+from app.server import create_app
+
+
+@pytest.fixture
+def client(env):
+    _, cfg = env
+    with TestClient(create_app(cfg), follow_redirects=False) as http:
+        assert http.post("/pipeline/rebuild").status_code == 303
+        yield http
+
+
+def boltamer_claim(conn):
+    return conn.execute(
+        "SELECT c.* FROM claims c JOIN docs d ON c.doc_id=d.id WHERE"
+        " c.predicate='origin_country' AND d.path LIKE '%Boltamer%'").fetchone()
+
+
+def test_empty_workspace_and_document_routes(tmp_path):
+    with TestClient(create_app(Config(db_path=tmp_path / "new.db"))) as http:
+        assert "No material inputs yet" in http.get("/").text
+        assert "No bill of materials yet" in http.get("/worksheet").text
+        assert "<h1>Document vault</h1>" in http.get("/docs").text
+        assert "Swagger UI" in http.get("/api/docs").text
+        assert http.get("/doc/999").status_code == 404
+        assert http.get("/input/missing").status_code == 404
+        assert http.get("/export").status_code == 200
+        assert http.get("/export/latest/json").json()["inputs"] == []
+        assert http.get("/export/latest/pdf").status_code == 404
+
+
+def test_review_refreshes_dossier_and_worksheet_on_every_decision(env, client):
+    conn, _ = env
+    claim = boltamer_claim(conn)
+    dossier = "/export/latest/json"
+    assert client.get(dossier).json()["rvc_snapshot"]["rvc"]["transaction_value"]["floor"] == 87.51
+    for action, status, origin, floor in (
+        ("approve", "verified", "US", 92.25),
+        ("reject", "unknown", None, 87.51),
+        ("repropose", "declared", "US", 87.51),
+    ):
+        url = f"/claim/{claim['id']}/{action}"
+        assert client.post(url, headers={"referer": "http://testserver/input/HW-FST-KIT-M10"}).headers["location"] == "/input/HW-FST-KIT-M10"
+        assert client.post(url).status_code == 303
+        data = client.get(dossier).json()
+        item = next(i for i in data["inputs"] if i["component"] == "HW-FST-KIT-M10")
+        assert (item["origin_status"], item["origin_country"]) == (status, origin)
+        assert data["rvc_snapshot"]["rvc"]["transaction_value"]["floor"] == floor
+        assert data["review_state"] == data["rvc_snapshot"]["review_state"]
+        assert f"{floor}%" in client.get("/worksheet").text
+    assert conn.execute("SELECT count(*) FROM audit_log WHERE action='claim:approved'").fetchone()[0] == 1
+    assert client.post("/claim/99999/approve").status_code == 404
+    target = client.post(url, headers={"referer": "https://elsewhere.example/worksheet"})
+    assert target.headers["location"] == "/"
+
+
+def test_citations_belong_to_the_source_page(env, client):
+    conn, _ = env
+    claim = boltamer_claim(conn)
+    other_doc = conn.execute("SELECT id FROM docs WHERE id!=? LIMIT 1", (claim["doc_id"],)).fetchone()[0]
+    mark = f'<mark id="c{claim["id"]}"'
+    assert mark in client.get(f"/doc/{claim['doc_id']}?claim={claim['id']}").text
+    assert mark not in client.get(f"/doc/{other_doc}?claim={claim['id']}").text
+
+
+def test_failed_recalculation_rolls_back_the_decision(env, client, monkeypatch):
+    conn, _ = env
+    claim = boltamer_claim(conn)
+    before = client.get("/export/latest/json").json()
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("calculation interrupted")
+
+    monkeypatch.setattr("app.server.run_calc", unavailable)
+    with pytest.raises(RuntimeError, match="calculation interrupted"):
+        client.post(f"/claim/{claim['id']}/approve")
+    after = client.get("/export/latest/json").json()
+    for key in ("review_state", "inputs", "flags", "rvc_snapshot"):
+        assert after[key] == before[key]
+    assert conn.execute("SELECT count(*) FROM audit_log WHERE action='claim:approved'").fetchone()[0] == 0
+
+
+def test_fx_flag_and_classification_decisions_survive_a_rebuild(env, client):
+    conn, _ = env
+    flag = conn.execute("SELECT id FROM flags WHERE kind='CONFLICT_ORIGIN'").fetchone()[0]
+    hs = conn.execute("SELECT h.* FROM hs_suggestions h JOIN inputs i ON i.component_item=h.subject_ref"
+                      " ORDER BY h.id LIMIT 1").fetchone()
+    finished = conn.execute("SELECT * FROM hs_suggestions WHERE subject_ref='BRK-2200'").fetchone()
+    assert f"/hs/{finished['id']}/confirm" in client.get("/worksheet").text
+    assert client.post(f"/hs/{finished['id']}/confirm").status_code == 303
+    for _ in range(2):
+        assert client.post(f"/flag/{flag}/acknowledge").status_code == 303
+        assert client.post(f"/hs/{hs['id']}/reject").status_code == 303
+    for invalid in ["0", "-1", "nan", "inf"]:
+        assert client.post("/worksheet/fx", data={"rate": invalid}).status_code == 422
+    assert client.post("/worksheet/fx", data={"rate": "1.30"}).status_code == 303
+    data = client.get("/export/latest/json").json()
+    assert data["rvc_snapshot"]["fx"]["usd_cad"] == 1.3
+    assert data["product_hs_suggestions"][0]["status"] == "confirmed"
+    assert data["rvc_snapshot"]["open_flags"] == sum(f["status"] == "open" for f in data["flags"])
+    assert all(f["kind"] != "CURRENCY_GAP" for f in data["flags"])
+    assert conn.execute("SELECT status FROM flags WHERE id=?", (flag,)).fetchone()[0] == "acknowledged"
+    assert conn.execute("SELECT status FROM hs_suggestions WHERE id=?", (hs["id"],)).fetchone()[0] == "rejected"
+    assert conn.execute("SELECT count(*) FROM audit_log WHERE action='flag:acknowledged'").fetchone()[0] == 1
+    assert conn.execute("SELECT count(*) FROM audit_log WHERE action='hs:rejected'").fetchone()[0] == 1
+    res = client.get("/export/latest/csv")
+    assert res.headers["content-disposition"].endswith('particulars-dossier.csv"')
+    rows = {row["component"]: row for row in csv.DictReader(io.StringIO(res.text))}
+    assert hs["hs_code"] not in rows[hs["subject_ref"]]["hs_pending"]
+    assert "CONFLICT_ORIGIN" not in rows["RM-STL-HR-476"]["open_flags"]
+
+
+def test_confirmed_overseas_origin_stays_out_of_all_scenarios(env, client):
+    conn, _ = env
+    claim = boltamer_claim(conn)
+    conn.execute("UPDATE claims SET value='JP' WHERE id=?", (claim["id"],))
+    conn.commit()
+    assert client.post(f"/claim/{claim['id']}/approve").status_code == 303
+    snap = client.get("/export/latest/json").json()["rvc_snapshot"]
+    item = next(c for c in snap["inputs"] if c["component"] == "HW-FST-KIT-M10")
+    assert item["origin"] == "JP" and not item["counts_floor"]
+    bounds = snap["rvc"]["transaction_value"]
+    assert bounds["floor"] <= bounds["mid"] <= bounds["ceiling"] < 100
+    assert all(s["component"] != item["component"] for s in snap["sensitivity"])
+
+
+def test_missing_price_evidence_and_unrelated_assemblies(env, client):
+    conn, _ = env
+    # Both assemblies can order the same part in the same BOM document.
+    conn.execute("""INSERT INTO claims (doc_id, page, quote, subject_type, subject_ref,
+                   predicate, value, note) SELECT doc_id, page, quote || ' OTHER',
+                   subject_type, subject_ref, predicate,
+                   CASE predicate WHEN 'parent_item' THEN 'OTHER' ELSE '9999' END, note
+                   FROM claims WHERE subject_type='bom_line' AND subject_ref='HW-FST-KIT-M10'
+                   AND predicate IN ('parent_item','ext_std_cost')""")
+    conn.execute("UPDATE claims SET status='rejected' WHERE subject_type='costsheet'"
+                 " AND subject_ref='direct_labour' AND predicate='amount'")
+    conn.commit()
+    assert client.post("/pipeline/rebuild").status_code == 303
+    snap = client.get("/export/latest/json").json()["rvc_snapshot"]
+    assert snap["rvc"]["net_cost"]["floor"] is None
+    assert snap["rvc"]["transaction_value"]["floor"] == 87.51
+    conn.execute("UPDATE claims SET status='rejected' WHERE subject_type='bom_line'"
+                 " AND subject_ref='HW-FST-KIT-M10' AND predicate IN ('ext_std_cost','std_cost')")
+    conn.commit()
+    assert client.post("/pipeline/rebuild").status_code == 303
+    assert "Cost evidence is missing" in client.get("/").text
+    assert client.get("/export/latest/json").json()["rvc_snapshot"]["materials_total_cad"] is None
+
+
+def test_ingesting_an_unchanged_vault_keeps_document_ids(env):
+    conn, cfg = env
+    before = conn.execute("SELECT id, sha256, duplicate_of FROM docs ORDER BY id").fetchall()
+    stats = ingest(conn, cfg.vault_paths)
+    assert stats["docs"] == stats["duplicates"] == 0
+    assert conn.execute("SELECT id, sha256, duplicate_of FROM docs ORDER BY id").fetchall() == before

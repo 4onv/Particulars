@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from uuid import uuid4
 
 from . import APP_NAME, DISCLAIMER
 from .db import now
@@ -23,12 +24,13 @@ def build_dossier(conn, rules) -> dict:
     latest_run = conn.execute(
         "SELECT snapshot_json FROM rvc_runs ORDER BY id DESC LIMIT 1").fetchone()
     snapshot = json.loads(latest_run["snapshot_json"]) if latest_run else None
+    product_line = (snapshot or {}).get("product_line")
 
     inputs = []
     for row in conn.execute("SELECT * FROM inputs ORDER BY id"):
         evidence = json.loads(row["evidence_json"] or "[]")
         flags = [dict(r) for r in conn.execute(
-            "SELECT kind, severity, message FROM flags WHERE subject_ref = ? AND status != 'resolved'",
+            "SELECT kind, severity, message FROM flags WHERE subject_ref = ? AND status = 'open'",
             (row["component_item"],))]
         hs = [dict(r) for r in conn.execute(
             "SELECT hs_code, description, status FROM hs_suggestions WHERE subject_ref = ?",
@@ -47,7 +49,8 @@ def build_dossier(conn, rules) -> dict:
                  "raw": e.get("raw"), "document": e.get("path"),
                  "page": e.get("page"), "quote": e.get("quote"),
                  "claim_id": e.get("claim_id"), "claim_status": e.get("claims_status"),
-                 "language": e.get("language"), "confidence": e.get("confidence")}
+                 "language": e.get("language"), "confidence": e.get("confidence"),
+                 "historical": bool(e.get("historical")), "needs_item_match": bool(e.get("pending_check"))}
                 for e in evidence if e.get("type") != "domicile"],
             "hs_suggestions": hs,
             "open_flags": flags,
@@ -60,7 +63,10 @@ def build_dossier(conn, rules) -> dict:
         "app": APP_NAME,
         "generated_at": now(),
         "disclaimer": DISCLAIMER,
-        "product_line": (snapshot or {}).get("product_line"),
+        "product_line": product_line,
+        "product_hs_suggestions": [dict(r) for r in conn.execute(
+            "SELECT hs_code, description, rationale, status, reviewed_at, reviewed_by"
+            " FROM hs_suggestions WHERE subject_ref=?", (product_line,))],
         "review_state": review,
         "inputs": inputs,
         "flags": flags,
@@ -72,32 +78,36 @@ def export_dossier(conn, rules, out_dir: str | Path = "data/exports") -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     dossier = build_dossier(conn, rules)
-    stamp = dossier["generated_at"].replace(":", "").replace("-", "")[:13]
+    stamp = dossier["generated_at"].replace(":", "").replace("-", "") + "_" + uuid4().hex[:10]
     jpath = out_dir / f"dossier_{stamp}.json"
     cpath = out_dir / f"dossier_{stamp}.csv"
 
     jpath.write_text(json.dumps(dossier, indent=2, ensure_ascii=False), encoding="utf-8")
 
     with cpath.open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["component", "description", "qty_per", "uom", "std_cost",
-                    "ext_std_cost", "currency", "supplier", "origin_status",
-                    "origin_country", "rev", "eff_date", "evidence_docs",
-                    "evidence_countries", "open_flags", "hs_pending", "hs_confirmed"])
-        for i in dossier["inputs"]:
-            ev_docs = "; ".join(sorted({e["document"] or "?" for e in i["evidence"]
-                                         if e.get("document")})) or "NONE"
-            ev_countries = "; ".join(sorted({e["country"] for e in i["evidence"]
-                                             if e.get("country")})) or "unknown"
-            fl = "; ".join(f["kind"] for f in i["open_flags"]) or "none"
-            hs_p = "; ".join(h["hs_code"] for h in i["hs_suggestions"]
-                             if h["status"] != "confirmed") or "none"
-            hs_c = "; ".join(h["hs_code"] for h in i["hs_suggestions"]
-                             if h["status"] == "confirmed") or "none"
-            w.writerow([i["component"], i["description"], i["qty_per"], i["uom"],
-                        i["std_cost"], i["ext_std_cost"], i["currency"],
-                        i["supplier_vendor_code"], i["origin_status"],
-                        i["origin_country"], i["revision"], i["effective_date"],
-                        ev_docs, ev_countries, fl, hs_p, hs_c])
+        write_dossier_csv(dossier, f)
 
     return {"json": str(jpath), "csv": str(cpath)}
+
+
+def write_dossier_csv(dossier, f):
+    w = csv.writer(f)
+    w.writerow(["component", "description", "qty_per", "uom", "std_cost",
+                "ext_std_cost", "currency", "supplier", "origin_status",
+                "origin_country", "rev", "eff_date", "evidence_docs",
+                "evidence_countries", "open_flags", "hs_pending", "hs_confirmed"])
+    for i in dossier["inputs"]:
+        ev_docs = "; ".join(sorted({e["document"] or "?" for e in i["evidence"]
+                                     if e.get("document")})) or "NONE"
+        ev_countries = "; ".join(sorted({e["country"] for e in i["evidence"]
+                                         if e.get("country")})) or "unknown"
+        fl = "; ".join(f["kind"] for f in i["open_flags"]) or "none"
+        hs_p = "; ".join(h["hs_code"] for h in i["hs_suggestions"]
+                         if h["status"] == "proposed") or "none"
+        hs_c = "; ".join(h["hs_code"] for h in i["hs_suggestions"]
+                         if h["status"] == "confirmed") or "none"
+        w.writerow([i["component"], i["description"], i["qty_per"], i["uom"],
+                    i["std_cost"], i["ext_std_cost"], i["currency"],
+                    i["supplier_vendor_code"], i["origin_status"],
+                    i["origin_country"], i["revision"], i["effective_date"],
+                    ev_docs, ev_countries, fl, hs_p, hs_c])

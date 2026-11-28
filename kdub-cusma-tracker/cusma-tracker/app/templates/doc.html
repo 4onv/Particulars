@@ -1,51 +1,22 @@
 {% extends "base.html" %}
+{% from 'ui.html' import icon, badge %}
 {% block content %}
-<h1>{{ doc.path }}</h1>
-<div class="small">kind: {{ doc.kind }} · language: {{ doc.language }} · ingested {{ doc.ingested_at }}
- · sha256 {{ doc.sha256[:16] }}…</div>
-
-{% if sensitive %}
-<div class="notice">
-  <b>Sensitive file — content withheld.</b> This document was quarantined at ingest (filename
-  indicates personal data). Its text was never read into the evidence store. Only this
-  metadata record exists; the decision is in the audit log.
-</div>
-{% endif %}
-
-{% if focus_claim %}
-<div class="notice">Highlighting evidence for claim #{{ focus_claim.id }}
- ({{ focus_claim.predicate }} = <b>{{ focus_claim.value }}</b>, status {{ focus_claim.status }}).</div>
-{% endif %}
-
-{% if not sensitive %}
-{% for p in pages %}
-<h2>Page {{ loop.index }}</h2>
-<pre class="page">{{ p | safe }}</pre>
-{% endfor %}
-{% if not pages %}<div class="card small">No extractable text stored for this document
-(check the ingest notes — dependency missing or unreadable scan).</div>{% endif %}
-
-<h2>Claims citing this document ({{ citing_claims|length }})</h2>
-<table>
-  <tr><th>Claim</th><th>Predicate</th><th>Value</th><th>Page</th><th>Status</th><th>Confidence</th><th>Actions</th></tr>
-  {% for c in citing_claims %}
-  <tr>
-    <td>#{{ c.id }}</td>
-    <td>{{ c.subject_type }}:{{ c.subject_ref }} · {{ c.predicate }}</td>
-    <td><b>{{ c.value }}</b></td>
-    <td>{{ c.page }}</td>
-    <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
-    <td>{{ c.confidence }}{% if c.language == 'fr' %} <span class="badge fr">FR</span>{% endif %}</td>
-    <td>
-      {% if c.status != 'approved' %}
-      <form method="post" action="/claim/{{ c.id }}/approve" class="inline"><button type="submit">Approve</button></form>
-      {% endif %}
-      {% if c.status != 'rejected' %}
-      <form method="post" action="/claim/{{ c.id }}/reject" class="inline"><button class="warn" type="submit">Reject</button></form>
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-{% endif %}
-{% endblock %}
+<a class="back-link" href="/docs">{{ icon('arrow-left') }} Document vault</a>
+<div class="page-heading"><div><h1 class="doc-title">{{ doc.path|filename }}</h1><p>{{ doc.path }}</p></div></div>
+<section class="panel"><dl class="facts"><div><dt>File type</dt><dd>{{ doc.kind }}</dd></div><div><dt>Language</dt><dd>{{ doc.language or 'Unknown' }}</dd></div>
+<div><dt>Ingested</dt><dd>{{ doc.ingested_at }}</dd></div><div><dt>SHA-256</dt><dd class="document-hash">{{ doc.sha256[:16] }}…</dd></div></dl></section>
+{% if sensitive %}<section class="notice"><strong>Quarantined file</strong><p>Only the metadata is available. Its contents are withheld from the evidence store.</p></section>
+{% else %}
+{% if focus_claim %}<div class="notice"><strong>Claim #{{ focus_claim.id }}</strong><p>{{ focus_claim.predicate }} · {{ focus_claim.value }} · {{ focus_claim.status }}</p></div>{% endif %}
+{% for p in pages %}<section class="panel source-page"><h2>Page {{ loop.index }}</h2><pre class="page">{{ p|safe }}</pre></section>
+{% else %}<div class="panel empty">No extractable text was stored for this file.</div>{% endfor %}
+<section class="panel"><h2>Cited claims <small>({{ citing_claims|length }})</small></h2>
+{% for c in citing_claims %}<details class="index-row evidence-row" {% if focus_claim and c.id == focus_claim.id %}open{% endif %}>
+  <summary><span class="record-name"><i class="row-icon">{{ icon('file-certificate') }}</i><span><strong>{{ c.predicate|replace('_',' ')|capitalize }} · {{ c.value }}</strong>
+  <small>#{{ c.id }} · {{ c.subject_ref }} · p. {{ c.page }}{% if c.language == 'fr' %} · French{% endif %}</small></span></span>{{ badge(c.status) }}<span class="disclose">{{ icon('chevron-down') }}</span></summary>
+  <div class="row-body finding-body"><p>Source confidence · {{ c.confidence }}</p>{% if c.quote %}<blockquote class="evi">{{ c.quote }}</blockquote>{% endif %}
+    <div class="actions">{% if c.status != 'approved' %}<form method="post" action="/claim/{{ c.id }}/approve"><button>Approve</button></form>{% endif %}
+      {% if c.status != 'rejected' %}<form method="post" action="/claim/{{ c.id }}/reject"><button class="warn">Reject</button></form>{% endif %}
+      {% if c.status != 'proposed' %}<form method="post" action="/claim/{{ c.id }}/repropose"><button class="ghost">Undo decision</button></form>{% endif %}</div></div>
+</details>{% else %}<p class="empty">No trade claims cite this file.</p>{% endfor %}</section>
+{% endif %}{% endblock %}

@@ -1,6 +1,6 @@
-# CUSMA Content Tracker
+# Particulars
 
-**K-Dub Hacks 2026 — Track A: Your Data, Working for You**
+**K-Dub Hacks 2026 · Track 2 · Your Data, Working for You**
 
 An evidence-first CUSMA content tracker for a small Canadian manufacturer. It ingests a
 messy document vault (invoices, BOMs, mill certificates, French-only supplier documents,
@@ -14,52 +14,19 @@ evidence.
 > determination. The vocabulary is *supports / does not support under a scenario*, never
 > "qualified."
 
-## Project status & testing state (as of 2026-11-28, initial build)
+## Review a material
 
-- Core pipeline verified end-to-end on the shipped mock vault: 26 files ingested,
-  1 byte-duplicate detected, 1 sensitive file quarantined, 272 cited claims extracted
-  (English + French), all 14 planted issues discovered cold, RVC fixture math matches
-  hand calculations.
-- Test suite: **16/16 passing** (`python -m pytest -q`) on a self-contained synthetic
-  fixture, including the review-reward loop (approving a supplier's origin invoice raises
-  the RVC floor from 87.51% to 92.25% on the fixture).
-- Review UI verified locally: every route renders, and the FX-decision POST records a
-  human-decision rate in the audit log and recomputes the scenario bounds.
+Open the origin dashboard and search for `HW-FST-KIT-M10`. Expand the material, choose
+**Review evidence**, and follow the cited page to the supplier's origin statement.
+Approving the Boltamer invoice in the synthetic fixture moves the transaction-value
+floor from **87.51% to 92.25%** at the assumed 1.00 CAD per USD. The worksheet, graphs
+and JSON dossier update with the decision. Use **Undo decision** to return the claim
+to proposed.
 
-### Known open issues (from the initial code review — honest list)
-
-1. **No authentication or CSRF protection on the review UI.** Fine for a single-user
-   local run (binds 127.0.0.1 by default), but it must not be published to the internet
-   as-is — the event's published-demo requirement needs demo logins + origin checks
-   first. Unauthenticated POST endpoints include `/claim/{id}/approve`, `/worksheet/fx`,
-   and `/pipeline/rebuild` (which re-derives flags).
-2. **Open redirect** via the unvalidated `Referer` header on POST actions.
-3. **`ingest` is not idempotent:** re-running it on the same vault inserts a duplicate
-   row per file; a duplicate canonical row for the same document can inflate
-   corroboration (`docs_distinct`) and shift RVC bounds. Expect `--fresh`-style
-   throwaway databases during development, not incremental re-ingests.
-4. **`--fresh` / `reset` delete the entire database silently** — including every human
-   approval, FX decision, and flag acknowledgement.
-5. **Rebuilds can silently re-open acknowledged flags** when flag messages embed
-   changing values (e.g. "(476 days ago)") — acknowledged/resolved state is carried over
-   by exact message match.
-6. **Stale-flagged evidence still counts toward corroboration:** an invoice predating
-   the current BOM period can pair with a current document to make single-source origin
-   look corroborated in the floor scenario.
-7. **Two country-validity definitions** (`llm.py` alias map vs `reconcile.py`
-   `TWO_LETTER_CODES`) can produce contradictory handling for two-letter codes printed
-   on documents (e.g. "Country of origin: CA").
-8. **Dossier `open_flags` predicate** (`status != 'resolved'`) disagrees with UI/calc
-   (`status = 'open'`), so acknowledged flags appear as open in exports.
-9. **GET `/export` writes files to server disk** (minute-resolution names can overwrite)
-   and duplicate audit rows on double-submitted approvals.
-10. **Fixture drift risk:** the test fixture, the shipped mock vault, and the answer key
-    are three hand-synced authorities; the automated cross-check covers only 5 of 14
-    planted flag kinds and no fixture numbers.
-
-Minor dead code (unused imports, an unused `llm_cache` table, `max_retries` plumbing,
-several unused parameters/locals/template contexts) is catalogued in the review and
-left for a cleanup pass.
+The opening animation plays on the first overview visit in a browser tab. **Skip intro**
+and Escape open the dashboard immediately. **Replay intro** starts it again. The web
+workspace adapts to a phone and respects the system's reduced-motion preference.
+The bracket image is an illustration. The evidence viewer shows the stored source text.
 
 ### Real event data — licensing warning
 
@@ -71,14 +38,14 @@ answer key. If you point the app at the real data room locally, keep it out of g
 ## Quick start
 
 ```bash
-cd cusma-tracker
+cd kdub-cusma-tracker/cusma-tracker
 python -m venv .venv
-.venv\Scripts\activate            # Windows
+.venv\Scripts\activate            # Windows, or source .venv/bin/activate on macOS/Linux
 pip install -r requirements.txt
 
 python -m app demo                # full pipeline on the mock vault + printed summary
 python -m app serve               # review UI at http://127.0.0.1:8000
-python -m pytest -q               # 16 end-to-end tests
+python -m pytest -q               # pipeline and web review tests
 ```
 
 **Core pipeline needs only the Python standard library** (sqlite3, csv, re, email,
@@ -165,11 +132,14 @@ planted flags, bounded RVC math against hand-computed fixtures (floor 87.51 / mi
 ceiling 100.0 on TV method), the FX gap, sensitivity ranking, and the review-reward loop
 (approving the Boltamer invoice origin raises the floor from 87.51 to 92.25).
 
+`tests/test_review_ui.py` exercises the full review-to-download workflow, document routing,
+missing costing, FX validation, stable review IDs and consistent dossier output.
+
 ```bash
 python -m pytest -q
 ```
 
-## Limitations (honest ones)
+## Limitations
 
 - Identification is config/heuristic-driven, tuned to the data-room shapes; exotic
   document layouts may need a new MockLLM strategy or the real LLM provider.
@@ -177,8 +147,13 @@ python -m pytest -q
   organizing evidence — a person must confirm current rule text and classification.
 - The AP-register join assumes one input per supplier where multiple inputs share a
   vendor (flagged as `pending_check` in those cases).
-- No authentication on the UI yet — run it locally; demo credentials can be layered with
-  a middleware later.
+- The UI is designed for a local, single-reviewer session. Shared hosting with real
+  documents requires authenticated reviewers, access controls and cross-site request protection.
+- Each database tracks one configured product line. The costing layout is tailored to
+  the bracket fixture. Test source matching and costing against a private event vault
+  before using its results.
+- The CLI's `--fresh` and `reset` options delete the selected database, including review
+  decisions. Use a separate database for disposable runs.
 
 ## What we'd build next
 

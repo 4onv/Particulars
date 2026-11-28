@@ -1,27 +1,45 @@
+{% from 'ui.html' import icon, wordmark, navigation %}
+{% set path = request.url.path %}
+{% set page_title = {'/':'Overview','/worksheet':'RVC worksheet','/flags':'Review flags','/docs':'Documents','/export':'Export dossier'}.get(path, 'Material review' if path.startswith('/input/') else 'Source document') %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>{{ app_name }} — {{ product_line }}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181815">
+  <title>{{ page_title }} · Particulars</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/vendor/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  {% if path == '/' %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
+  <script src="/static/workspace.js"></script>
 </head>
 <body>
-<header>
-  <span class="brand">{{ app_name }}</span>
-  <a href="/">Overview</a>
-  <a href="/worksheet">RVC worksheet</a>
-  <a href="/flags">Flags ({{ open_flags }})</a>
-  <a href="/docs">Documents</a>
-  <a href="/export">Export</a>
-  <span style="opacity:.9">review: {{ review.approved }} approved / {{ review.proposed }} pending</span>
-</header>
-<main>
-{% block content %}{% endblock %}
-</main>
-<footer>
-  {{ disclaimer }}<br>
-  Product line {{ product_line }} — evidence-first audit trail: AI proposes, code calculates, a person decides.
-</footer>
+<a class="skip-link" href="#main">Skip to content</a>
+{% block opening %}{% endblock %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Particulars overview">{{ icon('assembly') }}{{ wordmark() }}</a>
+    <p class="nav-caption">Workspace</p>
+    {{ navigation(path, open_flags) }}
+    <div class="side-bottom">
+      <div class="company-monogram" aria-hidden="true">{{ icon('building-factory-2') }}</div>
+      <div><strong>Avonbrook</strong><small>Precision Works</small></div>
+    </div>
+  </aside>
+  <div class="workarea">
+    <header class="topbar">
+      <div class="breadcrumbs"><span>Workspace</span>{{ icon('chevron-right') }}<strong>{{ page_title }}</strong></div>
+      <a class="mobile-brand" href="/">{{ wordmark() }}</a>
+      <div class="topbar-context"><span class="vault-tag"><i></i>{{ 'Sample vault' if sample_vault else 'Evidence vault' }}</span>
+        <span class="workspace-avatar" aria-label="Avonbrook Precision Works">AP</span></div>
+      <details class="mobile-menu"><summary aria-label="Workspace navigation">{{ icon('menu-2') }}</summary>{{ navigation(path, open_flags) }}</details>
+    </header>
+    <main id="main" tabindex="-1" class="{{ 'dashboard' if path == '/' else 'record-page' }}">
+      {% block content %}{% endblock %}
+    </main>
+    <footer><span>{{ icon('file-certificate') }} Evidence workspace</span><span>Estimates require human review against current trade rules.</span></footer>
+  </div>
+</div>
 </body>
 </html>

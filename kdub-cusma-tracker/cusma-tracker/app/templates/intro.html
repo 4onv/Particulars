@@ -1,0 +1,34 @@
+{% from 'ui.html' import icon, wordmark %}
+<dialog id="intro" class="intro" aria-label="Introducing Particulars">
+  <div class="intro-light" aria-hidden="true"></div>
+  <div class="intro-stage">
+    <div class="intro-name">{{ wordmark() }}</div>
+    <div class="phone-stage" aria-hidden="true">
+      <div class="phone-turn">
+        <div class="phone-back"><img src="/static/images/phone-back.webp" alt=""></div>
+        <div class="phone-edge"></div>
+        <div class="phone-front">
+          <div class="phone-screen">
+            <div class="phone-brand">{{ wordmark() }}</div>
+            <div class="phone-page">
+              <span class="phone-context">CUSMA workspace</span>
+              <strong>Origin overview</strong>
+              <div class="phone-product">
+                <span>{{ product_line }}</span>
+                <img src="/static/images/bracket-study.webp" alt="">
+              </div>
+              <div class="phone-totals"><div><b>{{ inputs|length }}</b>Inputs</div><div><b>{{ open_flags }}</b>Open flags</div></div>
+              <b class="phone-label">Origin evidence</b>
+              {% for status, n in origin_counts.items() %}
+              <div class="phone-row"><i class="swatch {{ status }}"></i>{{ status|capitalize }}<b>{{ n }}</b></div>
+              {% endfor %}
+            </div>
+          </div>
+          <img class="phone-bezel" src="/static/images/phone-front.webp" alt="">
+        </div>
+      </div>
+    </div>
+    <p class="intro-copy">Trace every material<br> back to its source.</p>
+  </div>
+  <button class="skip-intro" type="button" data-close-intro>Skip intro {{ icon('arrow-right') }}</button>
+</dialog>

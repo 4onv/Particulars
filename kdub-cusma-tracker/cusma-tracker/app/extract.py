@@ -27,7 +27,7 @@ def _flag_once(conn, kind, severity, subject_ref, message, doc_id=None):
 
 
 def extract_all(conn, cfg, client=None, actor: str = "pipeline", force: bool = False) -> dict:
-    client = client or make_client(cfg.llm)
+    client = client or make_client(cfg.llm, conn=conn)
     stats = {"extracted_docs": 0, "claims": 0, "skipped_sensitive": 0,
              "skipped_other": 0}
     docs = conn.execute(

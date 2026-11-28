@@ -13,13 +13,28 @@
     && typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
   if (autoPlay) root.classList.add("intro-pending");
 
+  // Keep native links, form redirects and browser history in charge of navigation.
+  const enteredFromWorkspace = internalVisit && navigation === "navigate" && !location.hash && !autoPlay;
+  if ("onpagereveal" in window) {
+    window.addEventListener("pagereveal", event => {
+      if (event.viewTransition) {
+        // A source citation or restored scroll position should hold its place.
+        if (location.hash || reducedMotion.matches || window.scrollY > 0) event.viewTransition.skipTransition();
+      } else if (enteredFromWorkspace && !reducedMotion.matches) {
+        root.classList.add("page-entering");
+      }
+    });
+  } else if (enteredFromWorkspace && !reducedMotion.matches) {
+    root.classList.add("page-entering");
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const intro = document.getElementById("intro");
     if (intro && autoPlay) {
       const stage = intro.querySelector(".phone-stage");
       const introName = intro.querySelector(".intro-name");
       const preview = stage.querySelector("[data-phone-preview]").content.firstElementChild;
-      const animation = stage.querySelector("[data-phone-turn]").content.firstElementChild;
+      const films = stage.querySelector("[data-phone-turn]").content;
       const skip = intro.querySelector("[data-close-intro]");
       const request = new AbortController();
       const entered = performance.now();
@@ -81,25 +96,35 @@
       // Keep the still on screen if the animation is slow to download.
       scheduleExit(7500);
       async function playTurn() {
-        try {
-          const response = await fetch(animation.getAttribute("src"), {signal: request.signal});
-          if (!response.ok) throw new Error("The phone animation could not load.");
-          const film = await response.blob();
-          // Start the turn after the light, wordmark and still have appeared.
-          await Promise.all(introName.getAnimations().map(effect => effect.finished));
+        // Some older browsers can display still AVIF images but cannot play a sequence.
+        const avif = await window.ImageDecoder?.isTypeSupported("image/avif").catch(() => false);
+        for (const format of avif ? ["avif", "webp"] : ["webp"]) {
           if (!intro.open || closing) return;
-          objectURL = URL.createObjectURL(film);
-          const phone = new Image();
-          phone.alt = "";
-          phone.onload = () => {
+          try {
+            const source = films.querySelector(`[data-format="${format}"]`);
+            const response = await fetch(source.getAttribute("src"), {signal: request.signal});
+            if (!response.ok) continue;
+            const film = await response.blob();
+            await Promise.all(introName.getAnimations().map(effect => effect.finished));
+            if (!intro.open || closing) return;
+            objectURL = URL.createObjectURL(film);
+            const phone = new Image();
+            phone.alt = "";
+            await new Promise((resolve, reject) => {
+              phone.onload = resolve;
+              phone.onerror = reject;
+              phone.src = objectURL;
+            });
             if (!intro.open || closing) return;
             poster.replaceWith(phone);
             scheduleExit(3850);
-          };
-          phone.src = objectURL;
-        } catch {
-          if (intro.open && !closing) scheduleExit(Math.max(0, 3500 - (performance.now() - entered)));
+            return;
+          } catch {
+            if (objectURL) URL.revokeObjectURL(objectURL);
+            objectURL = null;
+          }
         }
+        if (intro.open && !closing) scheduleExit(Math.max(0, 3500 - (performance.now() - entered)));
       }
       playTurn();
     }

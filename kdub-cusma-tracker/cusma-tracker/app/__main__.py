@@ -94,6 +94,7 @@ def reset_database(db: Path):
         for kind, name in objects:
             quoted = name.replace('"', '""')
             writer.execute(f'DROP {kind} "{quoted}"')
+        writer.execute("PRAGMA user_version=0")
     print(f"Previous workspace saved to {backup}")
 
 

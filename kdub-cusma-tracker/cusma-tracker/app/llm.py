@@ -424,12 +424,13 @@ Return only the JSON object."""
 
 class OpenAICompatibleClient:
     def __init__(self, base_url: str, model: str, api_key: str,
-                 temperature: float = 0.0, max_retries: int = 2):
+                 temperature: float = 0.0, max_retries: int = 2, *, conn=None):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.temperature = temperature
         self.max_retries = max_retries
+        self.conn = conn
         self.name = "openai-compat"
 
     def _chat(self, user_text: str) -> str:
@@ -454,31 +455,42 @@ class OpenAICompatibleClient:
     def extract(self, doc: dict, pages: list[str]) -> list[dict]:
         text = "\n\n".join(pages)[:60_000]
         user_text = f"DOCUMENT id={doc['id']} path={doc['path']}\n\n{text}"
-        raw = self._chat(user_text)
-        data = json.loads(raw or "{}")
+        cached = None
+        if self.conn is not None:
+            settings = [self.base_url, self.model, self.temperature, SYSTEM_PROMPT, user_text]
+            key = hashlib.sha256(json.dumps(settings).encode("utf-8")).hexdigest()
+            cached = self.conn.execute("SELECT response FROM llm_cache WHERE key = ?", (key,)).fetchone()
+        raw = cached[0] if cached is not None else self._chat(user_text)
+        data = json.loads(raw)
+        if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
+            raise ValueError("Extraction response must contain a claims list.")
         claims_out: list[dict] = []
-        for c in data.get("claims", []):
+        for c in data["claims"]:
             quote = (c.get("quote") or "").strip()
             page_no = None
             for i, p in enumerate(pages, start=1):
                 if quote and quote in p:
                     page_no = i
                     break
-            conf = c.get("confidence", "medium" if page_no else "low")
+            conf = c.get("confidence", "medium") if page_no else "low"
             claims_out.append(_claim(
                 doc["id"], page_no or 1, quote or "",
                 c.get("subject_type", "doc"), str(c.get("subject_ref", doc["id"])),
                 c.get("predicate", ""), c.get("value", ""), confidence=conf,
                 note="" if page_no else "model quote not located verbatim - low confidence"))
+        if self.conn is not None and cached is None:
+            # The pipeline commits this result together with the document's claims.
+            self.conn.execute("INSERT OR IGNORE INTO llm_cache (key, response, created_at) VALUES (?, ?, ?)",
+                              (key, raw, now()))
         return claims_out
 
 
-def make_client(cfg_llm: dict, api_key: str | None = None):
+def make_client(cfg_llm: dict, api_key: str | None = None, *, conn=None):
     provider = (cfg_llm.get("provider") or "mock").lower()
     if provider == "openai-compat" and cfg_llm.get("base_url") and cfg_llm.get("model"):
         import os
         key = api_key or os.environ.get(cfg_llm.get("api_key_env", "LLM_API_KEY"), "")
         return OpenAICompatibleClient(cfg_llm["base_url"], cfg_llm["model"], key,
                                       cfg_llm.get("temperature", 0),
-                                      int(cfg_llm.get("max_retries", 2)))
+                                      int(cfg_llm.get("max_retries", 2)), conn=conn)
     return MockLLM()

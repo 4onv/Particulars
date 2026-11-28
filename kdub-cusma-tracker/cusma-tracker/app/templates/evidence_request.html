@@ -15,10 +15,6 @@
   <button type="submit">{{ 'Save replacement' if replacing else 'Save supplier response' }}</button>
 </form>
 {% endmacro %}
-{% block extra_head %}
-  <link rel="stylesheet" href="/static/evidence-request.css">
-  <script defer src="/static/evidence-request.js"></script>
-{% endblock %}
 {% block content %}
 <a class="back-link" href="/input/{{ item.component }}">{{ icon('arrow-left') }} Material record</a>
 <div class="page-heading"><div>

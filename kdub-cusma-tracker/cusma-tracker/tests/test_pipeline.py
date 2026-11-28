@@ -22,6 +22,41 @@ from app.reconcile import reconcile
 RULES = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
 
 
+def test_workbook_revision_costs_and_source_pages(tmp_path):
+    from openpyxl import Workbook
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    book = Workbook()
+    summary = book.active
+    summary.append(["Part no.", "Drawing / rev", "Rev date"])
+    summary.append(["TEST-1", "drawing Rev C", "2025-04-01"])
+    sheet = book.create_sheet("TEST-1")
+    sheet.append(["Line", "Input P/N", "Description", "Qty", "UoM", "Unit cost CAD", "Ext cost CAD", "Supplier", "Origin"])
+    sheet.append([1, "BOLT-1", "Bolt, plain", 2, "ea", 2.5, 5, "Test Supplies", "Canada"])
+    prices = book.create_sheet("Prices")
+    prices.append(["Part no.", "Price CAD", "Material CAD", "Unit cost CAD"])
+    prices.append(["TEST-1", 20, 5, 10])
+    prices.append(["OTHER-1", 50, 20, 32])
+    book.save(vault / "evidence.xlsx")
+    cfg = Config(vault_paths=[vault], product_line="TEST-1", db_path=tmp_path / "test.db")
+    conn = connect(cfg.db_path)
+    try:
+        ingest(conn, cfg.vault_paths)
+        extract_all(conn, cfg)
+        reconcile(conn, cfg, {})
+        shot = run_calc(conn, cfg, {})
+        item, = shot["inputs"]
+        assert (item["value_cad"], item["description"], item["status"]) == (5, "Bolt, plain", "unknown")
+        assert shot["rvc"]["transaction_value"]["tv"] == 20
+        assert shot["rvc"]["net_cost"]["nc"] is None
+        citation, = [e for e in json.loads(conn.execute("SELECT evidence_json FROM inputs").fetchone()[0])
+                     if e["type"] == "draft"]
+        source = conn.execute("SELECT meta_json FROM docs WHERE id=?", (citation["doc_id"],)).fetchone()
+        assert citation["page"] == 2 and citation["quote"] in json.loads(source[0])["pages"][1]
+    finally:
+        conn.close()
+
+
 def test_remote_extraction_cache_respects_source_and_provider(tmp_path, monkeypatch):
     cfg = {"provider": "openai-compat", "base_url": "https://first.invalid", "model": "test"}
     doc = {"id": 1, "path": "invoice.txt"}

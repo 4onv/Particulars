@@ -131,9 +131,14 @@ rebuilds), document browser, and dossier export.
   planted issues (see `MOCK_VAULT_FAKE_DATA_ANSWER_KEY.md`): the app must discover them
   cold, and the pytest suite verifies it does. Never mix mock data into real analysis and
   never demo with mock data.
-- **Real data room:** point `config.json` → `vault_paths` at the Avonbrook folder and pick
-  the product line. The reader layer handles native PDFs, scanned PDFs/photos (with
-  Tesseract installed), XLSX, DOCX, EML, CSV and TXT, in English and French.
+- **Private provider workspace.** Extract the archive outside the repository. Keep a
+  private `config.json`, `rules.json`, and database together there. Set `vault_paths`
+  to the extracted folder and `product_line` to the assembly code in the current
+  master BOM. Run `python -m app --config PATH_TO_PRIVATE_CONFIG pipeline` and then
+  `python -m app --config PATH_TO_PRIVATE_CONFIG serve`. CLI exports are saved beside
+  the selected database. For scanned pages and photos, install
+  `rapidocr-onnxruntime` in the local virtual environment before indexing. OCR runs
+  locally and its transcriptions are labeled in the source viewer.
 
 ## Models / services used
 

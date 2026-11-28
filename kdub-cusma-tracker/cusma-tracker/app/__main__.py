@@ -150,7 +150,7 @@ def main(argv=None):
 
     if args.command in ("export", "demo"):
         from .export import export_dossier
-        files = export_dossier(conn, rules)
+        files = export_dossier(conn, rules, Path(cfg.db_path).parent / "exports")
         print(f"  export: {files['json']}")
         print(f"          {files['csv']}")
 
@@ -171,7 +171,7 @@ def main(argv=None):
             print("uvicorn/fastapi not installed. Run: pip install -r requirements.txt")
             return 2
         from .server import create_app
-        app = create_app(cfg)
+        app = create_app(cfg, rules=rules)
         uvicorn.run(app, host=cfg.server.get("host", "127.0.0.1"),
                     port=int(cfg.server.get("port", 8000)))
         return 0

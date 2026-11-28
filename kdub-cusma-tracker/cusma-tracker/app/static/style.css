@@ -30,6 +30,13 @@ h3 { font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -.02e
 .skip-link:focus { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 10px; background: white }
 .js-only { display: none !important }
 .has-js .js-only { display: inline-flex !important }
+.has-js .review-note { display: flex !important; flex-direction: column; align-items: flex-start; gap: 5px; margin-block: 14px; font-weight: 600 }
+.review-note small { font-weight: 400; color: var(--muted) }
+.review-note textarea { width: min(100%, 38rem); min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 400; resize: vertical }
+[data-offline-panel] .button { margin-top: 12px }
+[data-offline-status], [data-download-status] { font-size: .88rem; overflow-wrap: anywhere }
+#compare-sources .lower-grid { align-items: start; margin-top: 14px }
+#compare-sources .text-link { overflow-wrap: anywhere }
 .shell { display: grid; grid-template-columns: clamp(202px, 16vw, 220px) minmax(0, 1fr); min-height: 100vh }
 .sidebar { background: var(--black); color: #edeee5; position: sticky; top: 0; align-self: start; height: 100dvh; display: flex; flex-direction: column; padding: 26px 14px 18px; overflow-y: auto }
 .brand, .mobile-brand { display: inline-flex; align-items: center; gap: 9px; line-height: 1; width: fit-content }
@@ -279,25 +286,17 @@ mark.hl { color: var(--ink); background: #ffe386; padding: 2px; scroll-margin-to
   to { opacity: 1; transform: none }
 }
 
-/* Only the work surface turns over. Navigation stays painted and usable. */
+/* The existing workspace stays fully painted while the destination is loading. */
+#main[aria-busy="true"]::before {
+  content: ""; position: fixed; inset: 0 auto auto 0; z-index: 20;
+  width: 32%; height: 2px; background: var(--gold); pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto }
-  :root { view-transition-name: none }
-  #main { view-transition-name: workspace-page }
-  ::view-transition { pointer-events: none }
-  ::view-transition-group(workspace-page) { animation: none }
-  ::view-transition-old(workspace-page) {
-    animation: page-dismiss 80ms ease-out both;
-    mix-blend-mode: normal;
-  }
-  ::view-transition-new(workspace-page), .page-entering #main {
-    transform-origin: 50% 0;
-    animation: page-arrive 240ms cubic-bezier(.2,.78,.25,1) backwards;
-    mix-blend-mode: normal;
-  }
+  #main[aria-busy="true"]::before { transform-origin: left; animation: route-progress 1s .16s ease-out both }
+  .route-arriving { animation: route-settle 180ms cubic-bezier(.2,.76,.26,1) }
 }
-@keyframes page-arrive {
-  from { opacity: .35; transform: translateY(12px) scale(.988) }
-  to { opacity: 1; transform: none }
+@keyframes route-progress { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@keyframes route-settle {
+  from { transform: translateY(7px) scale(.997); transform-origin: 50% 0 }
+  to { transform: none; transform-origin: 50% 0 }
 }
-@keyframes page-dismiss { to { opacity: 0 } }

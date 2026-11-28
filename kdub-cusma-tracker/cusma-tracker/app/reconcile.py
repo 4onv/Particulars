@@ -185,6 +185,10 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
         if c["predicate"] == "eff_date" and _d(c["value"]):
             revs[rev]["eff"] = _q(c["value"])
         slot[c["predicate"]] = _q(c["value"])
+        if c["predicate"] == "bom_origin_statement":
+            slot["bom_citation"] = dict(c)
+        elif c["predicate"] == "hs_suggestion":
+            slot["hs_citation"] = dict(c)
 
     if not revs:
         add_flag("NO_BOM", "high", "product_line", pl,
@@ -217,8 +221,13 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
     inputs: dict[str, dict] = {}
     for comp, row in current["comps"].items():
         vendor_code = _q(row.get("vendor_code")).upper() or None
+        if not vendor_code and row.get("supplier_name"):
+            matches = [code for code, supplier in suppliers.items()
+                       if name_similarity(supplier["name"], row["supplier_name"]) >= .92]
+            if len(matches) == 1:
+                vendor_code = matches[0]
         sup = suppliers.get(vendor_code) if vendor_code else None
-        currency = (sup or {}).get("currency")
+        currency = row.get("cost_currency") or (sup or {}).get("currency")
         qty = nonnegative_number(row.get("qty_per"))
         std = nonnegative_number(row.get("std_cost"))
         ext = nonnegative_number(row.get("ext_std_cost"))
@@ -231,7 +240,9 @@ def _build_inputs(conn, cfg, pl, suppliers, add_flag):
             "ext_std_cost": ext, "currency": currency, "vendor_code": vendor_code,
             "supplier_id": (sup or {}).get("id"), "revision": current_rev,
             "eff_date": current["eff"] or "", "evidence": [],
-            "status": None, "origin": None,
+            "status": None, "origin": None, "bom_citation": row.get("bom_citation"),
+            "hs_citation": row.get("hs_citation"),
+            "workbook_bom": "cost_currency" in row,
         }
         cur = conn.execute(
             "INSERT INTO inputs (product_line, component_item, description, qty_per, uom,"
@@ -263,17 +274,46 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
         if data.get("vendor_code"):
             comp_by_vendor.setdefault(data["vendor_code"], []).append(comp)
 
+    # Multi-product workbooks can use the same supplier across assemblies.
+    # A supplier match alone cannot assign a document's origin statement to a part.
+    document_parts = {}
+    if any(i["workbook_bom"] for i in inputs.values()):
+        part_ids = {r[0].upper() for r in conn.execute(
+                "SELECT DISTINCT subject_ref FROM active_claims WHERE subject_type='bom_line'")}
+        for doc in conn.execute("SELECT id, meta_json, kind FROM docs WHERE duplicate_of IS NULL"):
+            if doc["id"] in doc2sup or doc["kind"] in ("pdf", "docx", "img"):
+                source = "\n".join(json.loads(doc["meta_json"] or "{}").get("pages", [])).upper()
+                document_parts[doc["id"]] = {part for part in part_ids if re.search(
+                    r"(?<![\w-])" + re.escape(part) + r"(?![\w-])", source)}
+
     for comp, data in inputs.items():
         evidence = []
+        bom = data["bom_citation"]
+        if bom:
+            evidence.append({"type": "draft", "raw": bom["value"], "country": normalize_country(bom["value"]),
+                             "doc_id": bom["doc_id"], "path": "", "page": bom["page"], "quote": bom["quote"],
+                             "claim_id": bom["id"], "claims_status": bom["status"],
+                             "language": bom["language"], "confidence": "unverified BOM entry"})
         vendor = data.get("vendor_code")
         linked_docs = []
         if vendor:
             linked_docs = [d for d, v in doc2sup.items() if v == vendor]
+        if data["workbook_bom"]:
+            linked_docs = sorted(set(linked_docs) | {did for did, parts in document_parts.items()
+                                 if comp.upper() in parts and did in doc_claims})
         for did in linked_docs:
             preds = doc_claims.get(did, {})
             doc_row = conn.execute("SELECT path FROM docs WHERE id = ?", (did,)).fetchone()
             path = doc_row["path"] if doc_row else str(did)
             has_multiple = len(comp_by_vendor.get(vendor, [])) > 1
+            if data["workbook_bom"]:
+                matched = document_parts.get(did, set())
+                if matched and comp.upper() not in matched:
+                    continue
+                has_multiple = matched != {comp.upper()} or not vendor or doc2sup.get(did) != vendor
+                if has_multiple and not any(preds.get(kind) for kind in
+                                            ("origin_country", "origin_mill_location", "origin_attachment_ref")):
+                    continue
 
             for c in preds.get("origin_country", []):
                 evidence.append({
@@ -297,7 +337,7 @@ def _attach_evidence(conn, inputs, doc2sup, suppliers, stale_docs):
                     "type": "attachment_ref", "country": None, "raw": _q(c["value"]),
                     "doc_id": did, "path": path, "page": c["page"], "quote": c["quote"],
                     "claim_id": c["id"], "claims_status": c["status"],
-                    "language": c["language"], "confidence": c["confidence"],
+                    "language": c["language"], "confidence": c["confidence"], "pending_check": has_multiple,
                 })
             for c in preds.get("invoice_no", []):
                 evidence.append({
@@ -488,18 +528,15 @@ def _check_duplicates(conn, doc2sup, add_flag):
                          d2)
 
 
-def _supplier_to_input(inputs, vendors_map, vendor_code):
-    comps = [c for c, i in inputs.items() if i["vendor_code"] == vendor_code]
-    return comps[0] if len(comps) == 1 else None
-
-
 def _check_ap(conn, inputs, suppliers, add_flag):
-    vendors_map = {i["vendor_code"]: comp for comp, i in inputs.items()
-                   if i.get("vendor_code")}
+    vendors_map = {}
+    for comp, item in inputs.items():
+        if item.get("vendor_code"):
+            vendors_map.setdefault(item["vendor_code"], []).append(comp)
     rows = {}
     for c in conn.execute(
             "SELECT * FROM active_claims WHERE subject_type = 'ap_entry' ORDER BY id"):
-        slot = rows.setdefault(_q(c["subject_ref"]), {})
+        slot = rows.setdefault(_q(c["subject_ref"]), {"source": c})
         if c["predicate"] in ("vendor_code", "date", "amount", "currency", "note"):
             slot[c["predicate"]] = _q(c["value"])
     doc_invs = {r["value"] for r in conn.execute(
@@ -508,13 +545,15 @@ def _check_ap(conn, inputs, suppliers, add_flag):
         if inv in doc_invs:
             continue
         vendor = slot.get("vendor_code", "?")
-        comp = vendors_map.get(vendor)
+        matches = vendors_map.get(vendor, [])
+        comp = matches[0] if len(matches) == 1 else None
+        source = slot["source"]
         add_flag("MISSING_DOCUMENT", "medium", "input" if comp else "supplier",
                  comp or vendor,
                  f"AP register lists invoice {inv} (vendor {vendor}, amount "
                  f"{slot.get('amount', '?')} {slot.get('currency', '')}, "
-                 f"note: '{slot.get('note', '')}') but no such document exists in the vault. "
-                 + (f"Affects input {comp}." if comp else ""))
+                 f"note: '{slot.get('note', '')}'). No indexed invoice number matches this entry. "
+                 + (f"Affects input {comp}." if comp else ""), source["doc_id"], source["id"])
 
 
 def _check_attachment_refs(conn, inputs, add_flag):
@@ -531,7 +570,7 @@ def _check_attachment_refs(conn, inputs, add_flag):
         doc = conn.execute("SELECT path FROM docs WHERE id = ?", (c["doc_id"],)).fetchone()
         add_flag("MISSING_DOCUMENT", "medium", "input", c["subject_ref"] if c["subject_type"] == "input" else (doc["path"] if doc else "?"),
                  f"Attachment '{ref}' is referenced by {doc['path'] if doc else '?'} "
-                 f"but does not exist anywhere in the vault.", c["doc_id"], c["id"])
+                 f"and has no linked supplier response.", c["doc_id"], c["id"])
 
 
 def _check_marketing(conn, doc2sup, inputs, add_flag, ):
@@ -605,7 +644,12 @@ def _check_noise(conn, add_flag):
                      f"metadata record exists; the decision is in the audit log.",
                      d["id"])
             continue
-        if d["kind"] in ("manifest", "readme") or meta.get("skipped"):
+        if meta.get("skipped") or meta.get("error") or (not any(str(page).strip() for page in meta.get("pages", []))):
+            add_flag("UNREADABLE_DOCUMENT", "medium", "doc", d["path"],
+                     f"No readable source text is available for {d['path']}. Review the original file.",
+                     d["id"])
+            continue
+        if d["kind"] in ("manifest", "readme"):
             continue
         if d["n"] == 0:
             add_flag("NO_TRADE_CONTENT", "info", "doc", d["path"],
@@ -621,13 +665,18 @@ def _seed_hs(conn, rules, pl, inputs, kept_hs):
     seeds = dict(pl_rules.get("component_hs_seed", {}))
     fg = pl_rules.get("finished_good_hs_suggestion") or {}
     rows = [(pl, fg.get("hs_code", ""), fg.get("description", ""),
-             fg.get("rationale", ""))]
+             fg.get("rationale", ""), "seed")]
     last_id = max([int(kv_get(conn, "last_hs_id", "0"))] + [r["id"] for r in kept_hs.values()])
     for comp, data in inputs.items():
         seed = seeds.get(comp) or {}
         rows.append((comp, seed.get("hs_code", ""), seed.get("description", ""),
-                     "seed mapping - verify against current tariff schedule"))
-    for subject, code, desc, rationale in rows:
+                     "seed mapping - verify against current tariff schedule", "seed"))
+        claim = data.get("hs_citation")
+        if claim and claim["value"] != seed.get("hs_code") and re.fullmatch(r"\d{4}(?:\.\d{2}){1,3}", claim["value"]):
+            rows.append((comp, claim["value"], data["description"],
+                         f"Suggested on the current BOM, document {claim['doc_id']}, sheet {claim['page']}. "
+                         "Review the source row and current tariff schedule.", "workbook"))
+    for subject, code, desc, rationale, source in rows:
         if not code:
             continue
         kept = kept_hs.get((subject, code))
@@ -636,8 +685,8 @@ def _seed_hs(conn, rules, pl, inputs, kept_hs):
         conn.execute(
             "INSERT INTO hs_suggestions (id, subject_ref, hs_code, description, rationale,"
             " source, status, created_at, reviewed_at, reviewed_by)"
-            " VALUES (?, ?, ?, ?, ?, 'seed', ?, ?, ?, ?)",
-            (kept["id"] if kept else last_id, subject, code, desc, rationale,
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (kept["id"] if kept else last_id, subject, code, desc, rationale, source,
              kept["status"] if kept else "proposed", kept["created_at"] if kept else now(),
              kept["reviewed_at"] if kept else None, kept["reviewed_by"] if kept else None))
     kv_set(conn, "last_hs_id", str(last_id), commit=False)

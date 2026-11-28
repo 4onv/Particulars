@@ -38,13 +38,19 @@
 
 {% macro review_actions(id, status, demo, approve_label='Approve') %}
 {% if not demo or demo.claim_id == id %}
+{% if demo and demo.state == 'proposed' %}
+<label class="js-only review-note">Reviewer note <small>(optional, saved on this device)</small>
+  <textarea rows="2" maxlength="500" data-note-input></textarea>
+</label>
+{% endif %}
 <div class="actions">
   {% for action, target, label, style in [('approve','approved',approve_label,'primary'),('reject','rejected','Reject','warn'),('repropose','proposed','Undo decision','ghost')] %}
     {% if status != target %}
-      {% if demo %}<a class="button {{ style }}" href="/_sample/{{ target }}/">{{ label }}</a>
+      {% if demo %}<a class="button {{ style }}" data-review-target="{{ target }}" href="/_sample/{{ target }}/">{{ label }}</a>
       {% else %}<form method="post" action="/claim/{{ id }}/{{ action }}"><button class="{{ style }}">{{ label }}</button></form>{% endif %}
     {% endif %}
   {% endfor %}
+  {% if demo and demo.state == 'proposed' %}<a class="button" data-review-target="confirmation" href="/_sample/confirmation/">Needs supplier confirmation</a>{% endif %}
 </div>
 {% endif %}
 {% endmacro %}

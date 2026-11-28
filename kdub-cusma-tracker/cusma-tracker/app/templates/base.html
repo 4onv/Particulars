@@ -2,25 +2,26 @@
 {% set path = request.url.path %}
 {% set page_title = {'/':'Overview','/worksheet':'RVC worksheet','/flags':'Review flags','/docs':'Documents','/export':'Export dossier'}.get(path, 'Evidence request' if path.startswith('/evidence-request/') else 'Material review' if path.startswith('/input/') else 'Source document') %}
 <!doctype html>
-<html lang="en" data-view="{{ 'overview' if path == '/' else 'record' }}">
+<html lang="en"{% if public_demo or sample_vault %} data-show-intro{% endif %} data-view="{{ 'overview' if path == '/' else 'record' }}"{% if public_demo %} data-sample-state="{{ public_demo.state }}" data-sample-claim="{{ public_demo.claim_id }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#181815">
   <title>{{ page_title }} · Particulars</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css">
-  {% block extra_head %}{% endblock %}
-  {% if path == '/' %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
-  <script src="/static/workspace.js"{% if path != '/' %} defer{% endif %}></script>
   {% if public_demo %}
-  <script type="speculationrules">
-    {"prefetch": [{
-      "where": {"selector_matches": "a.nav-link:not([aria-current]):not([href*='#']), a.metric-card:not([href*='#']), a.text-link:not([href*='#'])"},
-      "eagerness": "moderate"
-    }]}
-  </script>
+  <link rel="manifest" href="/static/app.webmanifest">
+  <link rel="apple-touch-icon" href="/static/app-icon-192.png">
   {% endif %}
+  <script src="/static/sample.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/evidence-request.css">
+  <script defer src="/static/evidence-request.js"></script>
+  <script defer src="/static/navigation.js"></script>
+  {% block extra_head %}{% endblock %}
+  {% if path == '/' and (public_demo or sample_vault) %}<link rel="stylesheet" href="/static/intro.css">{% endif %}
+  <script src="/static/workspace.js"{% if path != '/' %} defer{% endif %}></script>
+
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -32,7 +33,7 @@
     {{ navigation(path, open_flags) }}
     <div class="side-bottom">
       <div class="company-monogram" aria-hidden="true">{{ icon('building-factory-2') }}</div>
-      <div><strong>Avonbrook</strong><small>Precision Works</small></div>
+      <div><strong>{{ 'Bramhaven' if sample_vault else 'Avonbrook' }}</strong><small>{{ 'Fictional workspace' if sample_vault else 'Precision Works' }}</small></div>
     </div>
   </aside>
   <div class="workarea">
@@ -40,7 +41,7 @@
       <div class="breadcrumbs"><span>Workspace</span>{{ icon('chevron-right') }}<strong>{{ page_title }}</strong></div>
       <a class="mobile-brand" href="/">{{ wordmark() }}</a>
       <div class="topbar-context"><span class="vault-tag"><i></i>{{ 'Public sample' if public_demo else ('Sample vault' if sample_vault else 'Evidence vault') }}</span>
-        <span class="workspace-avatar" aria-label="Avonbrook Precision Works">AP</span></div>
+        <span class="workspace-avatar" aria-label="{{ 'Bramhaven demo' if sample_vault else 'Avonbrook Precision Works' }}">{{ 'BP' if sample_vault else 'AP' }}</span></div>
       <details class="mobile-menu"><summary aria-label="Workspace navigation">{{ icon('menu-2') }}</summary>{{ navigation(path, open_flags) }}</details>
     </header>
     <main id="main" tabindex="-1" class="{{ 'dashboard' if path == '/' else 'record-page' }}">

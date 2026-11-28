@@ -7,6 +7,9 @@ review decision and a regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
+On iPhone or Android, the Expo Go demo opens the same workspace and lets you share a reviewed
+dossier through the phone’s share sheet. [Run the mobile demo](mobile/README.md).
+
 ![Particulars opening with the BRK-2200 dashboard on a silver iPhone 17 Pro Max](docs/particulars-intro.jpg)
 
 ## Try the missing attachment case
@@ -34,6 +37,13 @@ statement. With the pads still unverified and the sample exchange rate of 1 CAD 
 USD, approving the fastener claim moves the conservative regional value content
 estimate from **87.51% to 92.25%**.
 
+You can also mark the invoice **Needs supplier confirmation** and record a reviewer note
+on your device. To compare an actual conflict in the sample, open **Review flags** and
+choose **Compare conflicting sources** on the steel finding. Each excerpt opens its source.
+
+For an offline presentation in a supported browser, open **Export dossier** while connected
+and select **Save demo for offline use**. Wait for the confirmation before disconnecting.
+
 ![The origin dashboard showing the bracket, scenario estimates and material evidence](docs/particulars-dashboard.jpg)
 
 ## Run the workspace
@@ -50,6 +60,12 @@ python -m app serve
 Open [the local dashboard](http://127.0.0.1:8000). The default configuration uses the
 included synthetic vault and runs offline. Opening or refreshing the homepage starts
 the intro. Select **Skip intro** or press Escape to go straight to the dashboard.
+
+The organizer-provided archive belongs in a separate private workspace. Keep its source
+files, configuration, database and exports outside this repository. With a private
+configuration, run `python -m app --config PATH_TO_CONFIG pipeline` followed by
+`python -m app --config PATH_TO_CONFIG serve`. The Pages build always uses the included
+fictional vault.
 
 The [tracker guide](kdub-cusma-tracker/cusma-tracker/README.md) covers configuration,
 testing, evidence handling and limitations. Built for *Your Data, Working for You* at

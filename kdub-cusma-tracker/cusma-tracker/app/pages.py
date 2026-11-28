@@ -61,7 +61,8 @@ def page_file(route: str, state: str, evidence_stage: str = "draft") -> PurePosi
     return root / path / "index.html"
 
 
-def render_site(client: TestClient, output: Path, state: str, evidence_stage: str, asset_versions: dict):
+def render_site(client: TestClient, output: Path, demo: dict, evidence_stage: str, asset_versions: dict):
+    state = demo["state"]
     remaining = deque(["/"])
     visited = set()
     while remaining:
@@ -75,7 +76,12 @@ def render_site(client: TestClient, output: Path, state: str, evidence_stage: st
         destination = output / current
         destination.parent.mkdir(parents=True, exist_ok=True)
         if current.suffix != ".html":
-            destination.write_bytes(response.content)
+            if current.suffix == ".json" and state == "confirmation":
+                dossier = response.json()
+                dossier["sample_review"] = {"decision": "confirmation", "claim_id": demo["claim_id"]}
+                destination.write_text(json.dumps(dossier, ensure_ascii=False, indent=2), encoding="utf-8")
+            else:
+                destination.write_bytes(response.content)
             continue
 
         document = html.document_fromstring(response.text)
@@ -118,6 +124,28 @@ def post_sample(client, route, data):
         raise RuntimeError(f"Could not build sample transition {route}: HTTP {result.status_code}")
 
 
+def write_offline_worker(output, versions, routes_by_stage):
+    def url(path):
+        if path.name == "index.html":
+            return "./" if path.parent == PurePosixPath(".") else path.parent.as_posix() + "/"
+        return path.as_posix() + ("?v=" + versions[path] if path in versions else "")
+
+    static = {PurePosixPath(p.relative_to(output).as_posix()) for p in (output / "static").rglob("*")
+              if p.is_file() and p.suffix != ".glb" and "turntable" not in p.name and p.suffix != ".txt"}
+    core = sorted({url(path) for path in static} | {"./"})
+    demo = sorted({url(page_file(route, state, stage)) for stage, routes in routes_by_stage.items() for route in routes
+                   for state in ("proposed", "approved", "rejected", "confirmation")
+                   })
+    worker = (PROJECT_ROOT / "app" / "service-worker.js").read_bytes()
+    digest = hashlib.sha256(worker)
+    for file in sorted(output.rglob("*")):
+        if file.is_file():
+            digest.update(file.relative_to(output).as_posix().encode())
+            digest.update(file.read_bytes())
+    config = f"const RELEASE={json.dumps(digest.hexdigest()[:12])}, CORE={json.dumps(core)}, DEMO={json.dumps(demo)};\n"
+    (output / "service-worker.js").write_bytes(config.encode() + worker)
+
+
 def build(output: Path):
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
@@ -144,6 +172,7 @@ def build(output: Path):
                        and not e.get("historical") and not e.get("pending_check")]
         # Build each supplier stage once, then branch its fastener decisions.
         # Both reviews retain their evidence, worksheet and exports in either order.
+        offline_routes = {}
         for stage in ("draft", "received", "verified"):
             if stage != "draft":
                 with TestClient(create_app(cfg), follow_redirects=False) as client:
@@ -158,7 +187,20 @@ def build(output: Path):
             with closing(connect(cfg.db_path)) as conn:
                 snapshot = conn.execute("SELECT snapshot_json FROM rvc_runs ORDER BY id DESC LIMIT 1").fetchone()
                 baseline = json.loads(snapshot["snapshot_json"])["rvc"]["transaction_value"]["floor"]
-            for state, action in (("proposed", None), ("approved", "approve"), ("rejected", "reject")):
+                request = evidence_request(conn, cfg.product_line, PAD_COMPONENT)
+                routes = {"/", "/docs", "/flags", "/flags?status=all", "/worksheet", "/export", REQUEST_PATH,
+                          "/input/" + PAD_COMPONENT, "/input/RM-STL-HR-476", "/export/latest/json", "/export/latest/csv",
+                          f"/doc/{origin['doc_id']}?claim={origin['claim_id']}",
+                          f"/doc/{request['source_doc_id']}?claim={request['source_claim_id']}"}
+                if reply := request["response"]:
+                    routes.add(f"/doc/{reply['doc_id']}")
+                    if reply["claim_id"]:
+                        routes.add(f"/doc/{reply['doc_id']}?claim={reply['claim_id']}")
+                steel = conn.execute("SELECT evidence_json FROM inputs WHERE component_item=?", ("RM-STL-HR-476",)).fetchone()
+                routes.update(f"/doc/{e['doc_id']}?claim={e['claim_id']}" for e in json.loads(steel[0])
+                              if e["type"] in ("origin", "mill") and e.get("claim_id"))
+                offline_routes[stage] = routes
+            for state, action in (("proposed", None), ("approved", "approve"), ("rejected", "reject"), ("confirmation", None)):
                 sample = replace(cfg, db_path=Path(scratch) / f"{state}-{stage}.db")
                 shutil.copyfile(cfg.db_path, sample.db_path)
                 demo = {"state": state, "claim_id": origin["claim_id"], "baseline": baseline,
@@ -167,8 +209,10 @@ def build(output: Path):
                 with TestClient(create_app(sample, public_demo=demo), follow_redirects=False) as client:
                     if action:
                         post_sample(client, f"/claim/{origin['claim_id']}/{action}", {})
-                    count = render_site(client, output, state, stage, asset_versions)
+                    count = render_site(client, output, demo, stage, asset_versions)
                     print(f"{state}/{stage}: {count} pages and downloads", flush=True)
+
+    write_offline_worker(output, asset_versions, offline_routes)
 
 
 if __name__ == "__main__":

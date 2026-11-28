@@ -23,7 +23,7 @@ def evidence_request(conn, product_line, component=None):
         evidence = [item for item in json.loads(row["evidence_json"])
                     if not item.get("historical") and item["claims_status"] != "rejected"]
         for ref in evidence:
-            if ref["type"] != "attachment_ref":
+            if ref["type"] != "attachment_ref" or ref.get("pending_check"):
                 continue
             invoices = {item["raw"] for item in evidence if item["doc_id"] == ref["doc_id"]
                         and item["type"] == "invoice_no"}

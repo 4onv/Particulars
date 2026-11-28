@@ -15,5 +15,5 @@ httpx>=0.27,<0.29
 # real data room. Everything degrades gracefully: a missing optional dependency never
 # breaks the pipeline - the affected document is recorded as "skipped: dependency missing".
 #
-# Optional OCR (not pip-installable): install the Tesseract binary and
-# add `pytesseract>=0.3.10` to scan photographed certificates.
+# Optional offline OCR for image-only PDF pages and photos: rapidocr-onnxruntime.
+# Alternatively install pytesseract plus the Tesseract binary and eng/fra languages.

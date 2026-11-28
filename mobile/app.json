@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Particulars",
+    "slug": "particulars",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png"
+  }
+}

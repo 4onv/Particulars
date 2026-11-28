@@ -1,6 +1,7 @@
 (() => {
-  const picker = document.querySelector("[data-reply-file]");
-  picker?.addEventListener("change", async () => {
+  document.addEventListener("change", async event => {
+    const picker = event.target.closest("[data-reply-file]");
+    if (!picker) return;
     const file = picker.files[0];
     const status = document.querySelector("[data-file-status]");
     status.textContent = "";
@@ -25,11 +26,10 @@
     }
   });
 
-  const copy = document.querySelector("[data-copy-request]");
-  if (!copy) return;
-  const draft = document.querySelector("[data-request-draft]");
-  const status = document.querySelector("[data-copy-status]");
-  copy.addEventListener("click", async () => {
+  document.addEventListener("click", async event => {
+    if (!event.target.closest("[data-copy-request]")) return;
+    const draft = document.querySelector("[data-request-draft]");
+    const status = document.querySelector("[data-copy-status]");
     const subject = draft.querySelector("[data-draft-subject]").textContent;
     const body = draft.querySelector("[data-draft-body]").textContent;
     try {

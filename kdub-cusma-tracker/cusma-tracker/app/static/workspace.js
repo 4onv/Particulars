@@ -9,24 +9,9 @@
   const navigation = performance.getEntriesByType("navigation")[0]?.type;
   const internalVisit = document.referrer.startsWith(siteBase.href);
   const arriving = navigation === "reload" || (!internalVisit && navigation !== "back_forward");
-  const autoPlay = overview && arriving && !location.hash && !reducedMotion.matches
+  const autoPlay = overview && root.hasAttribute("data-show-intro") && arriving && !location.hash && !reducedMotion.matches
     && typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
   if (autoPlay) root.classList.add("intro-pending");
-
-  // Keep native links, form redirects and browser history in charge of navigation.
-  const enteredFromWorkspace = internalVisit && navigation === "navigate" && !location.hash && !autoPlay;
-  if ("onpagereveal" in window) {
-    window.addEventListener("pagereveal", event => {
-      if (event.viewTransition) {
-        // A source citation or restored scroll position should hold its place.
-        if (location.hash || reducedMotion.matches || window.scrollY > 0) event.viewTransition.skipTransition();
-      } else if (enteredFromWorkspace && !reducedMotion.matches) {
-        root.classList.add("page-entering");
-      }
-    });
-  } else if (enteredFromWorkspace && !reducedMotion.matches) {
-    root.classList.add("page-entering");
-  }
 
   document.addEventListener("DOMContentLoaded", () => {
     const intro = document.getElementById("intro");
@@ -130,49 +115,6 @@
     }
     root.classList.remove("intro-pending");
 
-    const search = document.querySelector("[data-input-search]");
-    const filter = document.querySelector("[data-status-filter]");
-    if (search && filter) {
-      const rows = Array.from(document.querySelectorAll(".material-row"));
-      const empty = document.querySelector("[data-no-matches]");
-      const report = document.querySelector("[data-filter-result]");
-      function updateRows() {
-        const query = search.value.trim().toLocaleLowerCase();
-        let visible = 0;
-        for (const row of rows) {
-          row.hidden = (filter.value !== "" && filter.value !== row.dataset.status) ||
-            !row.querySelector("summary").textContent.toLocaleLowerCase().includes(query);
-          if (!row.hidden) visible++;
-        }
-        empty.hidden = visible > 0 || rows.length === 0;
-        report.textContent = visible + (visible === 1 ? " input shown" : " inputs shown");
-      }
-      search.addEventListener("input", updateRows);
-      filter.addEventListener("change", updateRows);
-      document.querySelector("[data-clear-filter]").addEventListener("click", () => {
-        search.value = ""; filter.value = ""; updateRows(); search.focus();
-      });
-    }
-
-    function syncAnchor() {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target?.matches("details.index-row")) target.open = true;
-      if (overview) {
-        const current = location.hash === "#materials" ? "materials" : "overview";
-        for (const link of document.querySelectorAll(".nav-link[data-section]")) {
-          const active = link.dataset.section === current;
-          link.classList.toggle("selected", active);
-          if (active) link.setAttribute("aria-current", "page");
-          else link.removeAttribute("aria-current");
-        }
-      }
-    }
-    const menu = document.querySelector(".mobile-menu");
-    menu?.addEventListener("click", event => {
-      if (event.target.closest("a")) menu.open = false;
-    });
-    syncAnchor();
-    window.addEventListener("hashchange", syncAnchor);
   });
 
 })();

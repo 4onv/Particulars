@@ -4,7 +4,8 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const overview = root.dataset.view === "overview";
-  const siteBase = new URL("../", document.currentScript.src);
+  const script = new URL(document.currentScript.src);
+  const siteBase = new URL("../", script);
   const navigation = performance.getEntriesByType("navigation")[0]?.type;
   const internalVisit = document.referrer.startsWith(siteBase.href);
   const arriving = navigation === "reload" || (!internalVisit && navigation !== "back_forward");
@@ -22,6 +23,7 @@
       const skip = intro.querySelector("[data-close-intro]");
       const request = new AbortController();
       const entered = performance.now();
+      let frame;
       let objectURL;
       let timer;
       let closing = false;
@@ -66,7 +68,9 @@
       skip.addEventListener("click", finish);
       intro.addEventListener("close", () => {
         clearTimeout(timer);
+        cancelAnimationFrame(frame);
         request.abort();
+        stage.querySelector("canvas")?.remove();
         if (objectURL) URL.revokeObjectURL(objectURL);
         root.classList.remove("intro-pending", "intro-active", "brand-in-flight");
         document.getElementById("main")?.focus({preventScroll: true});
@@ -78,8 +82,8 @@
       const poster = preview.cloneNode();
       stage.append(poster);
       // Keep the still on screen if the animation is slow to download.
-      scheduleExit(7500);
-      async function playTurn() {
+      scheduleExit(6600);
+      async function playFilm() {
         // Some older browsers can display still AVIF images but cannot play a sequence.
         const avif = await window.ImageDecoder?.isTypeSupported("image/avif").catch(() => false);
         for (const format of avif ? ["avif", "webp"] : ["webp"]) {
@@ -101,7 +105,7 @@
             });
             if (!intro.open || closing) return;
             poster.replaceWith(phone);
-            scheduleExit(3850);
+            scheduleExit(Math.min(3850, Math.max(0, 6600 - (performance.now() - entered))));
             return;
           } catch {
             if (objectURL) URL.revokeObjectURL(objectURL);
@@ -110,7 +114,45 @@
         }
         if (intro.open && !closing) scheduleExit(Math.max(0, 3500 - (performance.now() - entered)));
       }
-      playTurn();
+      async function playTurn() {
+        const canvas = document.createElement("canvas");
+        canvas.setAttribute("aria-hidden", "true");
+        stage.append(canvas);
+        const restoreFilm = () => {
+          stage.classList.remove("live");
+          canvas.remove();
+          if (intro.open && !closing) playFilm();
+        };
+        try {
+          const [module] = await Promise.all([
+            import(new URL("phone-studio.js", script).href),
+            new Promise(resolve => setTimeout(resolve, 340))
+          ]);
+          if (!intro.open || closing) return;
+          const draw = await module.createPhone(canvas, new URL("images/iphone-17-pro-max.glb", script), request.signal);
+          if (!intro.open || closing) return;
+          if (!draw(0)) { restoreFilm(); return; }
+          stage.classList.add("live");
+          // Give the opening lighting cue time to travel before the chassis moves.
+          const start = Math.max(entered + 1420, performance.now() + 100);
+          const duration = 3250;
+          // A late GPU initialization still gets a complete turn. A background tab
+          // can suspend animation frames, so keep a separate deadline for dismissal.
+          scheduleExit(start + duration + 1100 - performance.now());
+          function turn(now) {
+            if (closing || !intro.open) return;
+            const progress = Math.min(1, Math.max(0, (now - start) / duration));
+            if (!draw(progress)) { restoreFilm(); return; }
+            if (progress < 1) frame = requestAnimationFrame(turn);
+            else scheduleExit(320);
+          }
+          frame = requestAnimationFrame(turn);
+        } catch {
+          restoreFilm();
+        }
+      }
+      if (navigator.connection?.saveData || navigator.onLine === false) scheduleExit(3350);
+      else playTurn();
     }
     root.classList.remove("intro-pending");
 

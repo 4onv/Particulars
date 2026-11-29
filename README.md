@@ -7,6 +7,40 @@ supplier evidence, review decision and regional value content estimate.
 
 [Open Particulars on GitHub Pages](https://4onv.github.io/Particulars/)
 
+## Architecture
+
+On the public site, dropping a ZIP starts a Web Worker on the reviewer’s device.
+Pyodide runs the Python pipeline there. It fingerprints files with SHA-256, extracts
+claims with their source pages and quotations, and links them to bill-of-materials rows
+using identifiers such as invoice and heat numbers. Python calculates regional value
+content (RVC) scenarios from those records.
+
+```mermaid
+flowchart TD
+    ZIP["Company ZIP on the reviewer's device"] --> Worker["Web Worker · Python via Pyodide"]
+    Worker --> DB[("SQLite · documents, claims and materials")]
+    DB --> Review["Reconcile evidence, flag conflicts and calculate RVC"]
+    Review --> Snapshot["Save workspace snapshot in IndexedDB"]
+    Snapshot --> Reader["Review sources and export a JSON or CSV dossier"]
+```
+
+GitHub Actions builds the public examples and browser runtime for GitHub Pages to
+serve. The uploaded ZIP stays on the reviewer’s device. For privately hosted
+reviews, FastAPI and Jinja2 serve the same Python pipeline’s records from a persistent
+SQLite database. The Expo mobile app uses a React Native WebView to open the selected
+workspace and the phone’s share sheet to hand off a dossier.
+
+## Models and services used
+
+| Task | Implementation |
+| --- | --- |
+| Extract claims | The default `MockLLM` extractor uses table parsers and text-matching rules. On a private deployment, an operator can opt into an OpenAI-compatible model and endpoint. That sends document text to the configured provider. Particulars checks proposed quotations against the source page before storing them. |
+| Answer evidence questions | An on-device TF-IDF classifier matches a question to similar English, French or Spanish examples. The assistant builds its answer from the selected material’s records and cites the source passages. |
+| Read scans | Optional browser OCR uses Tesseract.js with English, French and Spanish language data. The private Python pipeline can use RapidOCR with ONNX Runtime or a local Tesseract installation. |
+| Translate source passages | The optional offline translation tool uses Argos OPUS-MT models to produce French–English reading copies in either direction. Citations retain the original wording. |
+
+## Open a workspace
+
 Drop a company ZIP anywhere on the homepage or select **Choose ZIP**. The browser
 indexes the archive and asks which assembly to analyze if it finds several.
 For scans, enable **Read scanned documents with OCR** before dropping the source ZIP.
@@ -142,3 +176,10 @@ The arrow keys turn it and Home restores the starting view.
 The opening renders MajdyModels’ silver iPhone 17 Pro Max and the sample dashboard
 in 3D on supported devices. [Download the adapted model](https://4onv.github.io/Particulars/static/images/iphone-17-pro-max.glb) ·
 [Model credit and CC BY 4.0 license](kdub-cusma-tracker/cusma-tracker/app/static/images/iphone-17-pro-max-CREDITS.txt).
+
+## What we'd do with more time
+
+1. **Test reliability in a real purchasing department.** Pilot Particulars with a manufacturer and compare its findings with a coordinator’s review of the same supplier files. Measure missed conflicts, false alarms and time spent locating the supporting document.
+2. **Help reviewers confirm Harmonized System (HS) codes.** Build on the existing suggested codes from configuration and supplier records. Show plausible alternatives, cite the relevant tariff entries and identify the product detail a reviewer needs to confirm the classification.
+3. **Move the database online for shared company workspaces.** Let teammates review the same records concurrently in a hosted database. Give company admins control over membership and roles, restrict document access by company, and preserve a history of who changed each decision.
+4. **Connect to a buyer’s AI through a Model Context Protocol (MCP) server.** Let an authorized buyer’s assistant ask which document supports a part’s origin and retrieve the exact citation and any outstanding flags. Limit responses to records that buyer has permission to see.

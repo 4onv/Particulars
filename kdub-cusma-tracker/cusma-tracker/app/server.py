@@ -30,7 +30,7 @@ from .bom_tables import inspect_bom_tables
 from .export import build_dossier, flag_inventory, write_dossier_csv
 from .evidence import RequestError, evidence_request, receive_response, verify_response
 from .evidence_assistant import assistant_context
-from .country_report import country_report
+from .country_report import NAMES as COUNTRY_NAMES, country_report
 from .reconcile import reconcile
 from .readings import catalog, label_reader, reading
 
@@ -152,7 +152,8 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 if (source["type"] in ("origin", "mill") and source.get("country")
                         and not source.get("historical") and not source.get("pending_check")
                         and source.get("claims_status") != "rejected" and source.get("quote")):
-                    comparison.setdefault(source["country"], source)
+                    code = source["country"]
+                    comparison.setdefault(code, {**source, "country_names": COUNTRY_NAMES.get(code, [code] * 3)})
         ctx.update({"input": dict(row), "evidence": evidence, "flags": flags, "hs": hs,
                     "assistant_context": assistant_context(row, evidence, ctx.get("evidence_request")),
                     "conflicting_sources": list(comparison.values())})

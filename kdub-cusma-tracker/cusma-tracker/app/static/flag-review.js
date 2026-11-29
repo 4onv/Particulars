@@ -95,8 +95,81 @@
     }
   }
 
+  const fold = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  let previousSearch;
+  const searchableRows = new WeakMap();
+
+  // Build these controls on the client so older on-device HTML snapshots get the same search.
+  function mountSearch() {
+    let board = document.querySelector("[data-flag-board]");
+    if (!board) {
+      board = document.querySelector("nav.filter-tabs + section.panel");
+      if (!board?.querySelector(".flag-cols")) return null;
+      board.dataset.flagBoard = "";
+      for (const row of board.querySelectorAll('details[id^="flag-"]')) row.dataset.flagId = row.id.slice(5);
+    }
+    const existing = board.querySelector("[data-flag-search]");
+    if (existing) return existing;
+    const bar = document.createElement("div");
+    bar.className = "flag-search js-only";
+    bar.dataset.verbatim = "";
+    bar.innerHTML = `<label class="search-box">
+      <svg class="icon" aria-hidden="true" focusable="false"><use></use></svg>
+      <input type="search" data-flag-search></label>
+      <button type="button" class="text-link" data-clear-flag-search hidden></button>
+      <span class="small" data-flag-matches role="status"></span>`;
+    bar.querySelector("use").setAttribute("href", new URL("static/vendor/tabler.svg#search", site).href);
+    board.prepend(bar);
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.hidden = true;
+    empty.dataset.flagNoMatch = "";
+    empty.dataset.verbatim = "";
+    board.append(empty);
+    return bar.querySelector("input");
+  }
+
+  function filterBoard(board) {
+    const input = board?.querySelector("[data-flag-search]");
+    if (!input) return;
+    const clear = board.querySelector("[data-clear-flag-search]");
+    const empty = board.querySelector("[data-flag-no-match]");
+    const lang = language();
+    if (input.lang !== document.documentElement.lang) {
+      input.lang = document.documentElement.lang;
+      input.placeholder = ["Find a part, file, or finding", "Rechercher une pièce, un fichier ou un problème", "Buscar una pieza, un archivo o un hallazgo"][lang];
+      input.setAttribute("aria-label", ["Search this flag list", "Rechercher dans cette liste de signalements", "Buscar en esta lista de alertas"][lang]);
+      clear.textContent = ["Clear search", "Effacer la recherche", "Borrar búsqueda"][lang];
+      empty.textContent = ["No matches in this tab. Try a part number or file name.",
+        "Aucun résultat dans cet onglet. Essayez un numéro de pièce ou un nom de fichier.",
+        "No hay coincidencias en esta pestaña. Prueba con un número de pieza o un nombre de archivo."][lang];
+    }
+    const terms = fold(input.value.trim()).split(/\s+/).filter(Boolean);
+    let matches = 0;
+    let total = 0;
+    for (const row of board.querySelectorAll("[data-flag-id]")) {
+      let found = true;
+      if (!row.hidden && terms.length) {
+        let entry = searchableRows.get(row);
+        if (entry?.lang !== document.documentElement.lang) {
+          const fields = row.querySelectorAll("summary .record-name, .finding-body > p, a[href*='doc/'] [data-verbatim]");
+          entry = {lang: document.documentElement.lang, text: fold(Array.from(fields, field => field.textContent).join(" "))};
+          searchableRows.set(row, entry);
+        }
+        found = terms.every(term => /^#\d+$/.test(term) ? term.slice(1) === row.dataset.flagId : entry.text.includes(term));
+      }
+      row.classList.toggle("flag-search-miss", !found);
+      if (!row.hidden) { total++; if (found) matches++; }
+    }
+    clear.hidden = !input.value;
+    empty.hidden = !total || !terms.length || matches > 0;
+    board.querySelector("[data-flag-matches]").textContent = terms.length ? [
+      `${matches} of ${total}`, `${matches} sur ${total}`, `${matches} de ${total}`
+    ][language()] : "";
+  }
+
   function render() {
-    if (!prefix) { formatTimes(); return; }
+    if (!prefix) { formatTimes(); filterBoard(document.querySelector("[data-flag-board]")); return; }
     const lang = language();
     const totals = {all: inventory.size};
     const byKind = new Map();
@@ -153,6 +226,7 @@
     }
     formatTimes();
     board.querySelector("[data-flag-empty]").hidden = Boolean(totals[filter]);
+    filterBoard(board);
     if (lastNotice) message(lastNotice);
   }
 
@@ -179,6 +253,13 @@
   }
 
   function refresh() {
+    const input = mountSearch();
+    // Carry the query across status tabs, while allowing a direct link to reveal its flag.
+    const workspace = document.querySelector(".sidebar .brand")?.href;
+    if (input && previousSearch?.input && previousSearch.input !== input &&
+        previousSearch.workspace === workspace && !location.hash)
+      input.value = previousSearch.input.value;
+    previousSearch = input ? {input, workspace} : null;
     load();
     render();
     if (prefix || !location.pathname.startsWith(new URL("device-workspace/", site).pathname) ||
@@ -195,6 +276,19 @@
     link.textContent = link.dataset[document.documentElement.lang] || link.dataset.en;
     document.querySelector("nav.filter-tabs").before(hint, link);
   }
+
+  document.addEventListener("input", event => {
+    if (event.target.matches("[data-flag-search]")) filterBoard(event.target.closest("[data-flag-board]"));
+  });
+  document.addEventListener("click", event => {
+    const clear = event.target.closest("[data-clear-flag-search]");
+    if (!clear) return;
+    const board = clear.closest("[data-flag-board]");
+    const input = board.querySelector("[data-flag-search]");
+    input.value = "";
+    filterBoard(board);
+    input.focus();
+  });
 
   document.addEventListener("click", async event => {
     const button = event.target.closest("button[data-flag-action]");

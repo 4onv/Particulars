@@ -65,19 +65,43 @@
   .entry-dropzone .button { padding-inline: 10px }
 }
 
-.bracket-study { isolation: isolate; user-select: none }
-.bracket-study .bracket-poster { position: absolute; inset: 0; max-height: none }
-.bracket-stage { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: calc(100% - 32px); cursor: grab; touch-action: pan-y }
+.bracket-study {
+  isolation: isolate; user-select: none; border-color: #393c35;
+  background: radial-gradient(ellipse at 54% 27%, #31342e 0%, #20231f 47%, #171a17 88%);
+}
+.bracket-study .bracket-poster { position: absolute; inset: 0; height: calc(100% - 48px); max-height: none }
+.bracket-stage {
+  position: absolute; inset: 0 0 auto; display: block; width: 100%; height: calc(100% - 53px);
+  cursor: grab; touch-action: none;
+}
+.bracket-stage:focus-visible { outline-offset: -5px; border-radius: 16px 16px 6px 6px; outline-color: #f3c655 }
 .bracket-stage.is-turning { cursor: grabbing }
 .bracket-study[data-ready] .bracket-poster { visibility: hidden }
-.bracket-study figcaption { align-items: center; gap: 9px; bottom: 8px; background: transparent; line-height: 1.2 }
-.bracket-name { margin-right: auto; font-weight: 600 }
-.bracket-hint { color: #c8c7bf; font-size: 11px }
-.bracket-controls { display: flex; flex: none; gap: 3px }
-.bracket-controls button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0 0 3px; border: 1px solid #55554c; border-radius: 50%; color: #f9f5e8; background: #2d2d27; font: 24px/1 system-ui, sans-serif; cursor: pointer }
-.bracket-controls button:hover,.bracket-controls button:focus-visible { color: #1c1c18; background: #f3c655; border-color: #f3c655 }
+.bracket-study figcaption { align-items: center; gap: 7px; inset: auto 12px 8px; padding: 0; background: transparent; line-height: 1.2 }
+.bracket-label { display: grid; gap: 3px; min-width: 0; padding-inline-start: 2px }
+.bracket-name { font-weight: 600; color: #f4f1e6 }
+.bracket-hint { font-size: 11px; color: #c9cabe }
+.bracket-controls { display: flex; flex: none; padding: 2px; border: 1px solid #4b5045; border-radius: 11px; background: #20231e }
+.bracket-controls button {
+  display: grid; place-items: center; width: 34px; height: 36px; padding: 0; border: 0; border-radius: 8px;
+  color: #ecefe5; background: transparent; cursor: pointer; touch-action: manipulation;
+}
+.bracket-controls button svg { width: 15px; height: 15px }
+.bracket-controls [data-turn=left] svg { transform: rotate(180deg) }
+.bracket-controls [data-turn=up] svg { transform: rotate(-90deg) }
+.bracket-controls [data-turn=down] svg { transform: rotate(90deg) }
+.bracket-controls [data-turn=reset] { margin-inline-start: 3px; position: relative; color: #edcf83 }
+.bracket-controls [data-turn=reset]::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: -2px; width: 1px; background: #52574b }
+.bracket-controls [data-turn=reset] svg { width: 19px; height: 19px }
+@media(hover:hover) { .bracket-controls button:hover { color: white; background: #41473c } }
+.bracket-controls button:focus-visible { outline: 2px solid #f3c655; outline-offset: -2px }
+.bracket-controls button:active { color: #171915; background: #f3c655 }
 .bracket-stage[hidden], .bracket-controls[hidden], .bracket-hint[hidden] { display: none }
 @media(max-width:670px) {
-  .entry-study.bracket-study { height: clamp(200px,52vw,285px) }
+  .entry-study.bracket-study { height: clamp(224px,55vw,300px) }
   .bracket-study figcaption { inset: auto 8px 7px }
+}
+@media(pointer:coarse) {
+  .bracket-controls button { width: clamp(34px,10vw,44px); height: 42px }
+  .bracket-stage { height: calc(100% - 58px) }
 }

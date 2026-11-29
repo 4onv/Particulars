@@ -1,15 +1,33 @@
 <figure class="entry-study bracket-study" data-bracket-viewer>
   <img class="bracket-poster" src="static/images/bracket-study.webp" width="560" height="420"
        alt="Bent metal bracket with three mounting holes and a vertical slot"
-       data-fr-alt="Équerre en métal avec trois trous de fixation et une fente verticale" draggable="false">
-  <canvas class="bracket-stage" aria-hidden="true" hidden></canvas>
+       data-fr-alt="Équerre en métal avec trois trous de fixation et une fente verticale"
+       data-es-alt="Soporte metálico doblado con tres orificios de montaje y una ranura vertical" draggable="false">
+  <canvas class="bracket-stage" role="img" tabindex="0" aria-describedby="bracket-keys" hidden
+          aria-label="Interactive mounting bracket" data-fr-aria-label="Équerre de fixation interactive" data-es-aria-label="Soporte de montaje interactivo"></canvas>
   <figcaption>
-    <span class="bracket-name" data-fr="Équerre de fixation">Mounting bracket</span>
-    <span class="bracket-hint" data-fr="Faire glisser pour pivoter" hidden>Drag to rotate</span>
-    <div class="bracket-controls" role="group" aria-label="Rotate mounting bracket" data-fr-aria-label="Faire pivoter l’équerre" hidden>
-      <button type="button" data-turn="-1" aria-label="Turn bracket left" data-fr-aria-label="Tourner l’équerre à gauche">‹</button>
-      <button type="button" data-turn="1" aria-label="Turn bracket right" data-fr-aria-label="Tourner l’équerre à droite">›</button>
-    </div>
+    <span class="bracket-label">
+      <strong class="bracket-name" data-fr="Équerre de fixation" data-es="Soporte de montaje">Mounting bracket</strong>
+      <span class="bracket-hint" data-fr="Glissez pour faire pivoter" data-es="Arrastra para girar" hidden>Drag to rotate</span>
+    </span>
+    <span id="bracket-keys" class="sr-only" data-fr="Glissez dans n’importe quelle direction ou utilisez les flèches. La touche Début rétablit la vue initiale."
+          data-es="Arrastra en cualquier dirección o usa las teclas de flecha. Pulsa Inicio para restablecer la vista.">Drag in any direction or use the arrow keys. Press Home to reset the view.</span>
+    <span class="bracket-controls" role="group" aria-label="Rotate mounting bracket" data-fr-aria-label="Faire pivoter l’équerre" data-es-aria-label="Girar el soporte de montaje" hidden>
+      {% for direction,en,fr,es in [
+        ('left','Turn left','Pivoter à gauche','Girar a la izquierda'),
+        ('right','Turn right','Pivoter à droite','Girar a la derecha'),
+        ('up','Turn up','Pivoter vers le haut','Girar hacia arriba'),
+        ('down','Turn down','Pivoter vers le bas','Girar hacia abajo'),
+        ('reset','Reset view','Rétablir la vue','Restablecer la vista')
+      ] %}
+      <button type="button" data-turn="{{ direction }}" aria-label="{{ en }}" data-fr-aria-label="{{ fr }}" data-es-aria-label="{{ es }}"
+              title="{{ en }}" data-fr-title="{{ fr }}" data-es-title="{{ es }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          {% if direction == 'reset' %}<path d="M4 5v5h5M4.7 9a7.5 7.5 0 1 1 .6 7.2"/>{% else %}<path d="m9 5 7 7-7 7"/>{% endif %}
+        </svg>
+      </button>
+      {% endfor %}
+    </span>
   </figcaption>
 </figure>
 <script defer src="{{ asset('bracket-viewer.js') }}"></script>

@@ -134,7 +134,11 @@
       <h2 id="source-reader-title" data-reader-title></h2>
       <blockquote class="reader-quote" data-reader-quote hidden></blockquote>
       <details class="reader-flags" hidden><summary data-reader-flag-count></summary><ul></ul></details>
-      <div class="reader-scroll" tabindex="0"><div class="reading-label" data-reader-label role="status"></div><pre data-reader-content></pre></div>
+      <div class="reader-source-tools"><div class="reader-source-head"><div class="reading-label" data-reader-label role="status"></div>
+        <button type="button" class="text-link" data-reader-copy hidden></button></div>
+        <span class="small" role="status" data-reader-copy-status></span>
+        <textarea data-reader-manual-copy hidden readonly rows="3"></textarea></div>
+      <div class="reader-scroll" tabindex="0"><pre data-reader-content></pre></div>
       <footer class="reader-foot"><div class="reader-arrows"><button type="button" class="button ghost" data-reader-prev></button>
         <button type="button" class="button ghost" data-reader-next></button></div>
         <a class="text-link" data-reader-full target="_blank" rel="noopener"></a></footer></div>`;
@@ -142,12 +146,41 @@
     dialog.querySelector("[data-reader-close]").onclick = () => dialog.close();
     dialog.querySelector("[data-reader-prev]").onclick = () => read(index - 1);
     dialog.querySelector("[data-reader-next]").onclick = () => read(index + 1);
+    dialog.querySelector("[data-reader-copy]").onclick = copyCitation;
+    dialog.querySelector("[data-reader-prev]").setAttribute("aria-keyshortcuts", "ArrowLeft");
+    dialog.querySelector("[data-reader-next]").setAttribute("aria-keyshortcuts", "ArrowRight");
+    dialog.addEventListener("keydown", event => {
+      if (event.target.matches("textarea") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !window.getSelection()?.isCollapsed) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const next = index + (event.key === "ArrowLeft" ? -1 : 1);
+      if (links[next]) { event.preventDefault(); read(next); }
+    });
     dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener("close", () => {
       request?.abort();
       document.documentElement.classList.remove("source-reader-open");
       if (origin?.isConnected) origin.focus({preventScroll: true});
     });
+  }
+
+  async function copyCitation() {
+    const field = dialog.querySelector("[data-reader-manual-copy]");
+    const status = dialog.querySelector("[data-reader-copy-status]");
+    const current = request;
+    if (!field.value) return;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      if (!current.signal.aborted) status.textContent = t("Citation copied.", "Citation copiée.", "Cita copiada.");
+    } catch {
+      if (current.signal.aborted) return;
+      field.hidden = false;
+      field.focus();
+      field.select();
+      status.textContent = t("Citation selected. Use your device’s Copy command.",
+        "Citation sélectionnée. Utilisez la commande Copier de votre appareil.",
+        "Cita seleccionada. Usa la opción Copiar de tu dispositivo.");
+    }
   }
 
   function showRelatedFlags(page, url) {
@@ -196,6 +229,15 @@
       ? t("Back to flag #" + flagId, "Retour au signalement nº " + flagId, "Volver a la alerta n.º " + flagId) : t("Close", "Fermer", "Cerrar");
     get("prev").textContent = t("← Previous", "← Précédente", "← Anterior");
     get("next").textContent = t("Next →", "Suivante →", "Siguiente →");
+    get("prev").title = t("Previous source (left arrow)", "Source précédente (flèche gauche)", "Fuente anterior (flecha izquierda)");
+    get("next").title = t("Next source (right arrow)", "Source suivante (flèche droite)", "Fuente siguiente (flecha derecha)");
+    get("copy").hidden = true;
+    get("copy").textContent = t("Copy citation", "Copier la citation", "Copiar cita");
+    get("copy-status").textContent = "";
+    const manual = get("manual-copy");
+    manual.value = "";
+    manual.hidden = true;
+    manual.setAttribute("aria-label", t("Citation to copy", "Citation à copier", "Cita para copiar"));
     get("prev").disabled = index === 0;
     get("next").disabled = index === links.length - 1;
     get("full").href = url.href;
@@ -244,7 +286,11 @@
         } else content.append(document.createTextNode(child.textContent));
       }
       const mark = content.querySelector("mark");
-      if (mark) scroller.scrollTop += Math.max(0, mark.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 72);
+      if (mark) {
+        manual.value = get("title").textContent + " · " + t("p. ", "p. ", "pág. ") + pageNumber + "\n" + mark.textContent;
+        get("copy").hidden = false;
+        scroller.scrollTop += Math.max(0, mark.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 72);
+      }
     } catch {
       if (!controller.signal.aborted) label.textContent = t("Couldn’t load the preview. Open the full document or try this citation again.", "Impossible de charger l’aperçu. Ouvrez le document complet ou réessayez cette citation.", "No se pudo cargar la vista previa. Abre el documento completo o vuelve a seleccionar la cita.");
     }

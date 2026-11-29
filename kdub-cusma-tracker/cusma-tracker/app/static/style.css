@@ -203,6 +203,16 @@ footer a { text-decoration: underline; text-underline-offset: 2px }
 .filter-tabs a { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font-size: 13px }
 .filter-tabs a[aria-current] { background: var(--black); color: white }.filter-tabs span { opacity: .72 }
 .filter-tabs b { font-weight: 550 }
+.flag-search { flex-wrap: wrap; align-items: center; gap: 4px 14px; width: 100%; margin-bottom: 10px }
+.flag-search .search-box { flex: 1 1 260px; max-width: 440px; min-height: 42px }
+.flag-search .search-box input { flex: 1; width: 100%; font-size: 14px }
+.flag-search button { min-height: 42px }
+.flag-search [role=status] { font-variant-numeric: tabular-nums }
+.index-row.flag-search-miss { display: none }
+@media (max-width: 600px) {
+  .flag-search .search-box { flex-basis: 100% }
+  .flag-search .search-box input { font-size: 16px }
+}
 .flag-decision { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 13px; width: 100% }
 .flag-decision h3 { font-size: 15px; margin: 0 0 5px }
 .flag-decision p { margin: 3px 0 }

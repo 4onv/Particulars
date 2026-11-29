@@ -89,8 +89,15 @@
 
   function anchorTarget(hash) {
     if (!hash) return null;
-    try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
+    let target;
+    try { target = document.getElementById(decodeURIComponent(hash.slice(1))); }
     catch { return null; }
+    if (target?.classList.contains("flag-search-miss")) {
+      const search = target.closest("[data-flag-board]").querySelector("[data-flag-search]");
+      search.value = "";
+      search.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    return target;
   }
 
   function showPosition(url, position) {

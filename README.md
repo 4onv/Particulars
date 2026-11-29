@@ -79,8 +79,10 @@ estimate from **87.51% to 92.25%**.
 
 You can also mark the invoice **Needs supplier confirmation** and record a reviewer note
 on your device. To compare an actual conflict in the sample, open **Review flags** and
-choose **Compare conflicting sources** on the steel finding. Open either citation and use
-**Next** or **Previous** to compare the original passages. **Close** returns you to the
+choose **Compare conflicting sources** on the steel finding. Search the current flag list
+by part number, filename, finding text or flag ID. Open either citation and use
+**Next** or **Previous** (or the left and right arrow keys) to compare the original passages.
+**Copy citation** copies the quoted wording, filename and page. **Close** returns you to the
 same review. Choose **Full document** to see every linked finding and its review
 status. **Back to flag #…** reopens the exact finding, including when the document
 was opened in a separate tab.
@@ -121,6 +123,9 @@ The [tracker guide](kdub-cusma-tracker/cusma-tracker/README.md) covers configura
 testing, evidence handling and limitations. Built for *Your Data, Working for You* at
 [K-Dub Hacks 2026](https://kdubhacks.com/).
 
-The opening features MajdyModels’ iPhone 17 Pro Max with a silver finish and the
-sample dashboard. [Download the adapted model](https://4onv.github.io/Particulars/static/images/iphone-17-pro-max.glb) ·
+On the workspace chooser, drag the mounting bracket in any direction to inspect it.
+The arrow keys turn it and Home restores the starting view.
+
+The opening renders MajdyModels’ silver iPhone 17 Pro Max and the sample dashboard
+in 3D on supported devices. [Download the adapted model](https://4onv.github.io/Particulars/static/images/iphone-17-pro-max.glb) ·
 [Model credit and CC BY 4.0 license](kdub-cusma-tracker/cusma-tracker/app/static/images/iphone-17-pro-max-CREDITS.txt).

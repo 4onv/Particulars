@@ -26,6 +26,13 @@
   <p>The conservative estimate {% if snapshot.rvc.transaction_value.floor == public_demo.baseline %}stays at {{ pct(public_demo.baseline) }}{% else %}moved from {{ pct(public_demo.baseline) }} to {{ pct(snapshot.rvc.transaction_value.floor) }}{% endif %}. The dossier includes your decision.</p></div>
   <a class="button" data-review-target="proposed" href="/_sample/proposed/">Undo decision</a></div>
 {% endif %}
+<section class="panel followup-list" data-followup-list {% if not supplier_followups %}hidden{% endif %}>
+  <h2 data-fr="Relances fournisseurs" data-es="Seguimiento de proveedores">Supplier follow-ups</h2>
+  <ul>{% for item in supplier_followups %}<li><a href="{{ request.url_for('supplier_request_page', component=item.component).path }}">
+    <span><strong data-verbatim>{{ item.supplier }}</strong><small data-verbatim>{{ item.component }} · {{ item.invoice }}</small></span>
+    <time datetime="{{ item.followup.follow_up_on }}" data-followup-due>{{ item.followup.follow_up_on }}</time>
+  </a></li>{% endfor %}</ul>
+</section>
 <div class="metric-strip">
   <a class="assembly-card" href="#materials">
     <div class="assembly-text"><span class="assembly-label">Product line</span><strong data-verbatim>{{ product_line }}</strong>

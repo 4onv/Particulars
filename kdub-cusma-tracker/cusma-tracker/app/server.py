@@ -28,7 +28,7 @@ from .db import audit, connect, flag_review_history, kv_get, kv_set, now, usd_ca
 from .calc import run_calc
 from .bom_tables import inspect_bom_tables
 from .export import build_dossier, flag_inventory, write_dossier_csv
-from .evidence import RequestError, evidence_request, receive_response, verify_response
+from .evidence import RequestError, evidence_request, receive_response, record_followup, verify_response, waiting_for_supplier
 from .evidence_assistant import assistant_context
 from .country_report import NAMES as COUNTRY_NAMES, country_report
 from .reconcile import reconcile
@@ -87,6 +87,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         c = conn()
         ctx = base_ctx(request, c)
         ctx["evidence_request"] = evidence_request(c, cfg.product_line)
+        ctx["supplier_followups"] = [] if public_demo else waiting_for_supplier(c, cfg.product_line)
         inputs = []
         for row in c.execute(
                 "SELECT i.*, s.name AS supplier_name, COALESCE(f.n, 0) AS open_flags"
@@ -207,6 +208,14 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         return write_request(request, component, source_claim_id, {"title": title, "text": text},
                              lambda c, d: receive_response(c, cfg.product_line, d, title, text, previous_doc_id))
 
+    @app.post("/evidence-request/{component}/follow-up/{action}")
+    def supplier_followup(request: Request, component: str, action: str, source_claim_id: str = Form(...),
+                          sent_on: str = Form(""), follow_up_on: str = Form("")):
+        if public_demo:
+            raise HTTPException(405, "Public workspaces save follow-ups on this device")
+        return write_request(request, component, source_claim_id, {"sent_on": sent_on, "follow_up_on": follow_up_on},
+                             lambda c, d: record_followup(c, cfg.product_line, d, sent_on, follow_up_on, action))
+
     @app.post("/evidence-request/{component}/verify")
     def supplier_verify(request: Request, component: str, country: str = Form(""), quote: str = Form(""),
                         doc_id: int | None = Form(None), source_claim_id: str = Form("")):
@@ -251,7 +260,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
         return back_to_review(request, "/")
 
     @app.post("/flag/{flag_id}/{action}")
-    def flag_action(request: Request, flag_id: int, action: str):
+    def flag_action(request: Request, flag_id: int, action: str, return_queue: str = ""):
         statuses = {"acknowledge": "acknowledged", "confirm": "confirmed", "dismiss": "dismissed",
                     "resolve": "resolved", "reopen": "open"}
         if action not in statuses:
@@ -274,6 +283,9 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
                 audit(c, "web-ui", f"flag:{new_status}", "flag", str(flag_id),
                       before={"status": row["status"]}, after=decision, commit=False)
                 run_calc(c, cfg, rules, actor="web-ui", commit=False)
+        if (return_queue in ("open", "all") and action in ("confirm", "dismiss")
+                and row["severity"] != "info" and row["status"] == "open"):
+            return RedirectResponse(f"/flags?status={return_queue}&reviewed={flag_id}#decision-saved", 303)
         review_tab = "notes" if row["severity"] == "info" and new_status == "open" else new_status
         return RedirectResponse(f"/flags?status={review_tab}#flag-{flag_id}", 303)
 
@@ -306,7 +318,7 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
 
     # ----------------------------- flags board -----------------------------
     @app.get("/flags")
-    def flags_board(request: Request, status: str = "open"):
+    def flags_board(request: Request, status: str = "open", reviewed: int | None = None):
         c = conn()
         ctx = base_ctx(request, c)
         ctx["evidence_request"] = evidence_request(c, cfg.product_line)
@@ -314,12 +326,17 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             status = "open"
         queue = "CASE WHEN f.status='open' AND f.severity='info' THEN 'notes' ELSE f.status END"
         where = "" if public_demo or status == "all" else f" WHERE {queue} = ?"
+        params = (status,) if where else ()
+        if where and status == "open" and reviewed is not None:
+            # Keep the hidden, just-reviewed row in order as the cursor for the next finding.
+            where += " OR f.id = ?"
+            params += (reviewed,)
         rows = [dict(r) for r in c.execute(
             f"SELECT f.*, {queue} AS queue, d.path AS evidence_path, CASE WHEN f.kind = 'BOM_MAPPING'"
             " THEN json_extract(NULLIF(d.meta_json,''), '$.bom_import_issues') END AS mapping_issues"
             " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id"
             + where + " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1"
-            " WHEN 'low' THEN 2 ELSE 3 END, f.id", (status,) if where else ())]
+            " WHEN 'low' THEN 2 ELSE 3 END, f.id", params)]
         secondary_sources = {}
         for source in c.execute(
                 "SELECT fd.flag_id, d.id, d.path FROM flag_documents fd JOIN flags f ON f.id=fd.flag_id"
@@ -342,7 +359,15 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             "SELECT kind, SUM(status='open' AND severity!='info') AS n FROM flags"
             " WHERE severity!='info' GROUP BY kind ORDER BY n DESC, kind")]
         c.close()
-        ctx.update({"flags": rows, "status_filter": status, "counts": counts, "review_kinds": kinds,
+        receipt = None
+        if not public_demo and reviewed and status in ("open", "all") and histories.get(reviewed):
+            for position, finding in enumerate(rows):
+                if finding["id"] == reviewed and finding["status"] in ("confirmed", "dismissed"):
+                    remaining = rows[position + 1:] + rows[:position]
+                    next_id = next((item["id"] for item in remaining if item["queue"] == "open"), None)
+                    receipt = {"id": reviewed, "next_id": next_id, **histories[reviewed][-1]}
+                    break
+        ctx.update({"flags": rows, "status_filter": status, "counts": counts, "review_kinds": kinds, "receipt": receipt,
                     "record_review_ip": record_review_ip})
         return templates.TemplateResponse(request, "flags.html", ctx)
 
@@ -360,11 +385,25 @@ def create_app(cfg=None, *, public_demo=None, rules=None, snapshot_routes=False)
             " FROM docs d LEFT JOIN docs original ON original.id=d.duplicate_of"
             " LEFT JOIN (SELECT doc_id, COUNT(*) AS total FROM claims GROUP BY doc_id) n ON n.doc_id=d.id"
             " ORDER BY d.id").fetchall()
+        # Search for identifiers already linked to the document without including its body.
+        references = {}
+        for doc_id, reference in c.execute(
+            "SELECT doc_id, subject_ref FROM claims WHERE subject_type IN ('input','bom_line','ap_entry','supplier')"
+            " UNION SELECT doc_id, value FROM claims WHERE predicate IN"
+            " ('invoice_no','cert_no','report_no','po_ref','heat_no','parent_item','vendor_code','vendor_alias')"
+            " OR (subject_type='supplier' AND predicate='name')"
+            " UNION SELECT fd.doc_id, i.component_item FROM flag_documents fd"
+            " JOIN flags f ON f.id=fd.flag_id JOIN inputs i ON i.component_item=f.subject_ref"
+            " ORDER BY 1, 2"
+        ):
+            if reference:
+                references.setdefault(doc_id, []).append(reference)
         c.close()
         documents = []
         example = None
         for row in rows:
             doc = dict(row)
+            doc["search_refs"] = references.get(doc["id"], []) if not doc["sensitive"] else []
             table_pages = doc.pop("table_pages")
             tables = inspect_bom_tables(doc, json.loads(table_pages), cfg.bom_columns) if table_pages else []
             doc["has_mapping"] = bool(tables)

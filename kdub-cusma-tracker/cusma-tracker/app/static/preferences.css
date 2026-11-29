@@ -175,6 +175,7 @@
   .workspace-options { left: 0; right: auto }
   .workspace-context > .workspace-current { padding-block: 3px; max-width: 70% }
 }
-@media (max-width: 360px) {
+@media (max-width: 520px) {
   .workspace-switch-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .workspace-switch summary { min-height: 44px }
 }

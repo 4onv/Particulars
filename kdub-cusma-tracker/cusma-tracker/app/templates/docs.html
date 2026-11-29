@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-heading"><div><h1>Document vault</h1><p>{{ docs|length }} files indexed for this workspace.</p></div>
   {% if mapping_example %}<a class="button" href="/doc/{{ mapping_example }}#import-mapping">{{ icon('layers-subtract') }}<span data-fr="Examiner une correspondance de colonnes">Inspect a column mapping</span></a>{% endif %}</div>
-<section class="panel" aria-label="Indexed documents">
+<section class="panel document-vault" aria-label="Indexed documents">
   <div class="index-head doc-cols" aria-hidden="true"><span>Source file</span><span>Language</span><span>Claims</span><span></span></div>
   {% for d in docs %}
-  <details class="index-row">
+  <details class="index-row"{% if d.search_refs %} data-document-refs="{{ d.search_refs|tojson|forceescape }}"{% endif %}>
     <summary class="doc-cols"><span class="record-name"><i class="row-icon">{{ icon('file-description') }}</i>
       <span><strong data-verbatim>{{ d.path|filename }}</strong><small>{{ d.kind|upper }}{% if d.sensitive %} · Quarantined{% elif d.duplicate_of %} · Duplicate{% endif %}</small></span></span>
       <span>{{ language_name(d.language) }}</span><span>{{ d.nclaims }}</span><span class="disclose">{{ icon('chevron-down') }}</span></summary>

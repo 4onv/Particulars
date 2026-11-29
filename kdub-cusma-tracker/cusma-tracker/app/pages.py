@@ -158,6 +158,12 @@ def build(output: Path):
                 archive.write(source, source.relative_to(sample_source).as_posix())
         for name in ("config.json", "rules.json", "tracker.labels.json", "tracker.readings.json"):
             archive.write(sample_source / name, name)
+    revised_example = output / "examples" / "rivage-revised.zip"
+    shutil.copyfile(output / "examples" / "rivage.zip", revised_example)
+    with ZipFile(revised_example, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("vault/archives/lot-28/declaration-trame.txt",
+                         "Trame Nord Inc.\nDéclaration du fournisseur pour Rivage Cycle Works\n"
+                         "Article : P18-STRAP\nLot : TN-28\nPays d'origine : Canada\n")
     rules = json.loads((PROJECT_ROOT / "rules.json").read_text(encoding="utf-8"))
     with TemporaryDirectory() as scratch:
         # Never use an operator's configured vault, database or LLM in a public build.

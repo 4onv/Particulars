@@ -14,7 +14,7 @@
   {% for sheet in ['style.css','preferences.css','intro.css','workspace-entry.css'] %}<link rel="stylesheet" href="{{ asset(sheet) }}">{% endfor %}
   <script src="{{ asset('workspace.js') }}"></script>
   <script defer src="static/vendor/purify.min.js"></script>
-  {% for script in ['fr.js','es.js','preferences.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
+  {% for script in ['fr.js','es.js','preferences.js','workspace-revisions.js','workspace-import.js'] %}<script defer src="{{ asset(script) }}"></script>{% endfor %}
 </head>
 <body class="entry-page" data-import-worker="{{ asset('import-worker.js') }}">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -37,6 +37,12 @@
       <p class="entry-lead" data-fr="Retrouvez le pays d’origine de chaque pièce et le document du fournisseur qui le confirme." data-es="Encuentra el país de origen de cada pieza y el documento del proveedor que lo respalda.">Find each part’s country of origin and the supplier document that proves it.</p>
       <a class="button primary entry-quick-demo" href="workspaces/bramhaven/#tour">{{ icon('player-play')|replace('/static/', 'static/') }}<span data-fr="Ouvrir la démo Bramhaven" data-es="Abrir la demo de Bramhaven">Open the Bramhaven demo</span></a>
       <div class="entry-intake js-only" id="zip-intake">
+        <div id="revision-intake" class="revision-intake" hidden>
+          <strong id="revision-target" data-verbatim></strong>
+          <p data-fr="Choisissez le ZIP complet mis à jour pour le même assemblage. Les deux versions resteront disponibles." data-es="Elige el ZIP completo actualizado del mismo ensamble. Se guardarán ambas versiones.">Choose the updated full ZIP for the same assembly. Both versions will be kept.</p>
+          <a id="revision-example" download href="examples/rivage-revised.zip" hidden data-fr="Télécharger le ZIP Rivage mis à jour" data-es="Descargar el ZIP actualizado de Rivage">Download the revised Rivage ZIP</a>
+          <button id="revision-cancel" type="button" class="entry-forget" data-fr="Annuler la comparaison" data-es="Cancelar comparación">Cancel comparison</button>
+        </div>
         <div class="entry-dropzone" role="group" aria-labelledby="drop-title">
           <svg class="upload-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
           <div><strong id="drop-title" data-fr="Déposez votre ZIP ici">Drop your ZIP here</strong>
@@ -57,6 +63,7 @@
         <p data-fr="Ajoutez la nomenclature avec les identifiants de pièces et les quantités, puis les factures ou certificats fournisseurs. Vous pouvez garder votre structure de dossiers.">Include the bill of materials with part IDs and quantities, plus any supplier invoices or certificates. Keep your existing folder structure.</p>
           <p data-fr="Le navigateur lit les fichiers CSV, TSV, XLSX, DOCX, EML, texte et PDF avec texte sélectionnable. Activez la reconnaissance optique de caractères (ROC) pour les images et les pages PDF numérisées prises en charge. Vérifiez toujours le texte reconnu dans le document original.">The browser reads CSV, TSV, XLSX, DOCX, EML, plain text and PDFs with selectable text. Turn on optical character recognition (OCR) for supported images and scanned PDF pages. Check recognized text against the original.</p>
         <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
+        <a href="#compare-rivage" data-fr="Comparer le ZIP mis à jour de l’exemple Rivage" data-es="Comparar el ZIP actualizado del ejemplo Rivage">Compare an updated ZIP with the Rivage example</a>
         <a href="https://github.com/4onv/Particulars/blob/kdub-cusma-tracker/kdub-cusma-tracker/cusma-tracker/README.md#open-an-event-workspace" data-fr="Formats, correspondances et import local">File formats, column mapping and local import</a>
       </details>
       <details class="entry-help"><summary data-fr="Comment le pays est-il établi ?">How is a country attributed?</summary>
@@ -78,6 +85,7 @@
     </div>
     {% include 'bracket_viewer.html' %}
   </section>
+  <section id="revision-report" class="revision-report" hidden tabindex="-1" aria-labelledby="revision-title"></section>
   <section id="saved-area" hidden class="entry-samples" aria-labelledby="saved-title">
     <div class="entry-sample-intro"><h2 id="saved-title" data-fr="Sur cet appareil">On this device</h2>
       <p data-fr="Reprenez l’analyse d’une entreprise.">Reopen a company’s evidence dashboard.</p></div>

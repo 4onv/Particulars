@@ -17,7 +17,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS docs (
   id INTEGER PRIMARY KEY,
@@ -60,6 +60,14 @@ CREATE TABLE IF NOT EXISTS supplier_responses (
 );
 CREATE INDEX IF NOT EXISTS idx_response_request
   ON supplier_responses(product_line, component, source_claim_id, doc_id);
+CREATE TABLE IF NOT EXISTS supplier_followups (
+  product_line TEXT NOT NULL,
+  component TEXT NOT NULL,
+  source_claim_id INTEGER NOT NULL REFERENCES claims(id),
+  sent_on TEXT NOT NULL,
+  follow_up_on TEXT,
+  PRIMARY KEY(product_line, component, source_claim_id)
+);
 CREATE TABLE IF NOT EXISTS suppliers (
   id INTEGER PRIMARY KEY,
   vendor_code TEXT UNIQUE,
@@ -167,7 +175,7 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version < SCHEMA_VERSION:
             conn.executescript(f"BEGIN IMMEDIATE;\n{SCHEMA}")
-            if conn.execute("SELECT 1 FROM flags LIMIT 1").fetchone():
+            if version < 2 and conn.execute("SELECT 1 FROM flags LIMIT 1").fetchone():
                 # Recover relationships recorded before findings had a document index.
                 from .reconcile import backfill_flag_documents
                 backfill_flag_documents(conn)

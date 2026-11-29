@@ -24,7 +24,7 @@
 </div></div>
 
 {% if error %}<p class="notice request-error" role="alert">{{ error }}</p>{% endif %}
-<div class="request-layout">
+<div class="request-layout" data-followup-context="{{ {'component': item.component, 'supplier': item.supplier, 'invoice': item.invoice, 'claim': item.source_claim_id, 'stage': item.stage, 'record': item.followup}|tojson|forceescape }}">
   <aside class="panel request-context">
     <div class="request-icon">{{ icon('file-invoice') }}</div>
     <h2>Invoice {{ item.invoice }}</h2>
@@ -35,6 +35,22 @@
     <a class="text-link" href="/doc/{{ item.source_doc_id }}?claim={{ item.source_claim_id }}#c{{ item.source_claim_id }}">Read invoice {{ icon('arrow-right') }}</a>
   </aside>
   <div class="request-work">
+    {% if not public_demo and item.stage == 'draft' %}
+    <noscript>
+      <section class="panel"><h2>Supplier follow-up</h2>
+        {% if item.followup %}<p>Sent on {{ item.followup.sent_on }}{% if item.followup.follow_up_on %} · Follow up on {{ item.followup.follow_up_on }}{% endif %}</p>{% endif %}
+        <form method="post" action="{{ url }}/follow-up/save" class="request-form">
+          <input type="hidden" name="source_claim_id" value="{{ item.source_claim_id }}">
+          <label>Date sent<input type="date" name="sent_on" value="{{ item.followup.sent_on if item.followup else values.get('sent_on','') }}" required></label>
+          <label>Follow up on<input type="date" name="follow_up_on" value="{{ values.get('follow_up_on', (item.followup.follow_up_on or '') if item.followup else '') }}" required></label>
+          <button>{{ 'Save follow-up date' if item.followup else 'Mark request sent' }}</button>
+        </form>
+        {% if item.followup and item.followup.follow_up_on %}<form method="post" action="{{ url }}/follow-up/close" class="actions">
+          <input type="hidden" name="source_claim_id" value="{{ item.source_claim_id }}"><button>Close follow-up</button>
+        </form>{% endif %}
+      </section>
+    </noscript>
+    {% endif %}
     {% if item.stage == 'draft' %}
     <section class="panel request-compose">
       <div class="panel-header"><div><h2>Supplier request</h2><p>Copy the subject and message into your email to the supplier.</p></div></div>

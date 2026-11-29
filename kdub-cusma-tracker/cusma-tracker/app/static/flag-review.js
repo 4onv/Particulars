@@ -166,6 +166,7 @@
     board.querySelector("[data-flag-matches]").textContent = terms.length ? [
       `${matches} of ${total}`, `${matches} sur ${total}`, `${matches} de ${total}`
     ][language()] : "";
+    if (lastNotice) message(lastNotice);
   }
 
   function render() {
@@ -227,18 +228,57 @@
     formatTimes();
     board.querySelector("[data-flag-empty]").hidden = Boolean(totals[filter]);
     filterBoard(board);
-    if (lastNotice) message(lastNotice);
   }
 
   function queueFor(flag) {
     return flag.status === "open" && flag.severity === "info" ? "notes" : flag.status;
   }
 
+  function offerNext(panel, saved) {
+    let link = panel.querySelector("[data-flag-next]");
+    let end = panel.querySelector("[data-flag-next-end]");
+    if (link) link.hidden = true;
+    if (end) end.hidden = true;
+    if (!saved.continueQueue) return;
+    const board = document.querySelector("[data-flag-board]");
+    const rows = Array.from(board.querySelectorAll("[data-flag-id]"));
+    const cursor = rows.findIndex(row => row.dataset.flagId === saved.id);
+    if (cursor < 0) return;
+    // Follow the visible table order, wrapping once when the reviewer started in the middle.
+    for (let step = 1; step < rows.length; step++) {
+      const row = rows[(cursor + step) % rows.length];
+      if (row.hidden || row.classList.contains("flag-search-miss") ||
+          !row.querySelector("summary [data-flag-status].open") || row.querySelector("summary .badge.info")) continue;
+      if (!link) {
+        link = document.createElement("a");
+        link.className = "button primary";
+        link.dataset.flagNext = "";
+        panel.append(link);
+      }
+      link.dataset.verbatim = "";
+      link.textContent = ["Review next open flag", "Vérifier le signalement suivant", "Revisar la siguiente alerta abierta"][language()];
+      link.href = "#" + row.id;
+      link.hidden = false;
+      return;
+    }
+    if (!end) {
+      end = document.createElement("span");
+      end.className = "small";
+      end.dataset.flagNextEnd = "";
+      panel.append(end);
+    }
+    end.dataset.verbatim = "";
+    end.textContent = board.querySelector("[data-flag-search]").value.trim()
+      ? ["No open flags left for this search.", "Aucun autre signalement à vérifier pour cette recherche.", "No quedan alertas abiertas para esta búsqueda."][language()]
+      : ["No open flags left in this list.", "Aucun autre signalement à vérifier dans cette liste.", "No quedan alertas abiertas en esta lista."][language()];
+    end.hidden = false;
+  }
+
   function message(saved) {
     const panel = document.querySelector("[data-flag-feedback]");
     if (!panel) return;
     panel.hidden = false;
-    const link = panel.querySelector("a");
+    const link = panel.querySelector("a.text-link");
     const text = panel.querySelector("[role=status]");
     if (saved.error) {
       text.textContent = ["Couldn’t save this decision. Allow browser storage and try again.", "Impossible d’enregistrer la décision. Autorisez le stockage dans le navigateur, puis réessayez.", "No se pudo guardar la decisión. Permite el almacenamiento en el navegador y vuelve a intentarlo."][language()];
@@ -250,6 +290,7 @@
       link.hash = "flag-" + saved.id;
       link.hidden = false;
     }
+    offerNext(panel, saved);
   }
 
   function refresh() {
@@ -257,9 +298,14 @@
     // Carry the query across status tabs, while allowing a direct link to reveal its flag.
     const workspace = document.querySelector(".sidebar .brand")?.href;
     if (input && previousSearch?.input && previousSearch.input !== input &&
-        previousSearch.workspace === workspace && !location.hash)
+        previousSearch.workspace === workspace && (!location.hash || location.hash === "#decision-saved"))
       input.value = previousSearch.input.value;
     previousSearch = input ? {input, workspace} : null;
+    const receipt = document.querySelector("[data-flag-feedback][data-reviewed-id]");
+    if (receipt) {
+      const {reviewedId, reviewedStatus, reviewedAt} = receipt.dataset;
+      lastNotice = {id: reviewedId, status: reviewedStatus, reviewed_at: reviewedAt, continueQueue: true};
+    }
     load();
     render();
     if (prefix || !location.pathname.startsWith(new URL("device-workspace/", site).pathname) ||
@@ -281,6 +327,16 @@
     if (event.target.matches("[data-flag-search]")) filterBoard(event.target.closest("[data-flag-board]"));
   });
   document.addEventListener("click", event => {
+    if (event.target.closest("[data-flag-next]") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      const previous = lastNotice && document.getElementById("flag-" + lastNotice.id);
+      if (previous) previous.open = false;
+      const panel = document.querySelector("[data-flag-feedback]");
+      panel.hidden = true;
+      delete panel.dataset.reviewedId;
+      lastNotice = null;
+      // The ordinary in-page link updates history, opens the next flag and moves focus.
+      return;
+    }
     const clear = event.target.closest("[data-clear-flag-search]");
     if (!clear) return;
     const board = clear.closest("[data-flag-board]");
@@ -304,7 +360,9 @@
       const decision = {status: action.to, reviewed_at: new Date().toISOString(), source: "device"};
       const history = [...(current?.history || []), decision];
       localStorage.setItem(storageKey, JSON.stringify({status: decision.status, reviewed_at: decision.reviewed_at, history}));
-      lastNotice = {id, ...decision};
+      const queue = button.closest("[data-flag-board]").dataset.flagBoard;
+      const continueQueue = (queue === "all" || queue === "open") && queueFor(flag) === "open";
+      lastNotice = {id, ...decision, continueQueue};
     };
     try {
       if (navigator.locks) await navigator.locks.request(storageKey, save);

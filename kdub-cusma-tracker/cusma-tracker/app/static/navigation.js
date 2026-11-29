@@ -21,6 +21,8 @@
   let activeSection = "";
   let materials;
   let sectionLinks = [];
+  const vaultQueries = new Map();
+  let refreshVault;
 
   function newEntry() {
     return Math.random().toString(36).slice(2);
@@ -54,7 +56,111 @@
     if (materials && !scrollFrame) scrollFrame = requestAnimationFrame(updateSection);
   }
 
+  function bindVault() {
+    refreshVault = null;
+    // The column header also identifies vaults in older saved ZIP workspaces.
+    const vault = main.querySelector(".index-head.doc-cols")?.closest(".panel");
+    if (!vault) return;
+    const rows = Array.from(vault.querySelectorAll("details.index-row"));
+    if (!rows.length) return;
+    vault.classList.add("document-vault");
+    const hasReferences = rows.some(row => row.hasAttribute("data-document-refs"));
+    const bar = document.createElement("div");
+    bar.className = "vault-search";
+    bar.dataset.verbatim = "";
+    bar.innerHTML = `<div class="vault-search-field"><label class="search-box"><svg class="icon" aria-hidden="true"><use></use></svg>
+      <input type="search" enterkeyhint="search" autocomplete="off" data-vault-search></label>
+      <button type="button" class="ghost" hidden><span aria-hidden="true">×</span></button></div><span class="small" role="status"></span>`;
+    bar.querySelector("use").setAttribute("href", new URL("static/vendor/tabler.svg#search", site));
+    const input = bar.querySelector("input"), clear = bar.querySelector("button"), status = bar.querySelector("[role=status]");
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.dataset.verbatim = "";
+    empty.hidden = true;
+    vault.prepend(bar);
+    vault.append(empty);
+    const fold = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const records = rows.map(row => {
+      let refs = [];
+      try {
+        const values = JSON.parse(row.dataset.documentRefs || "[]");
+        if (Array.isArray(values)) refs = values.filter(value => typeof value === "string");
+      } catch { /* An older or externally prepared workspace may omit reference metadata. */ }
+      const hit = document.createElement("small");
+      hit.className = "vault-match";
+      hit.dataset.verbatim = "";
+      hit.hidden = true;
+      row.querySelector(".record-name > span")?.append(hit);
+      const name = row.querySelector(".record-name strong");
+      if (name) {
+        const segments = name.textContent.split(/([_/-]+)/);
+        name.replaceChildren();
+        segments.forEach((segment, i) => {
+          name.append(segment);
+          if (i % 2) name.append(document.createElement("wbr"));
+        });
+      }
+      return {row, hit, refs, keys: refs.map(fold)};
+    });
+    let copy, paths;
+    function localize() {
+      const lang = document.documentElement.lang;
+      const messages = {
+        fr: {name: "Rechercher dans les documents", placeholder: "Nom, dossier ou référence", files: "Nom ou dossier", clear: "Effacer", empty: "Aucun document trouvé. Essayez un autre terme.", of: "sur", reference: "Référence", claims: "affirmations", claim: "affirmation"},
+        es: {name: "Buscar en los documentos", placeholder: "Nombre, carpeta o referencia", files: "Nombre o carpeta", clear: "Borrar", empty: "No se encontraron documentos. Prueba con otro término.", of: "de", reference: "Referencia", claims: "afirmaciones", claim: "afirmación"},
+        en: {name: "Search the document vault", placeholder: "File name, folder or reference", files: "File name or folder", clear: "Clear", empty: "No documents found. Try a different search.", of: "of", reference: "Reference", claims: "claims", claim: "claim"}
+      };
+      copy = messages[lang] || messages.en;
+      input.setAttribute("aria-label", copy.name);
+      input.placeholder = hasReferences ? copy.placeholder : copy.files;
+      clear.setAttribute("aria-label", copy.clear);
+      clear.title = copy.clear;
+      empty.textContent = copy.empty;
+      paths = records.map(({row}) => {
+        const summary = row.querySelector("summary");
+        const claims = summary.children[2];
+        if (claims) claims.dataset.unit = Number(claims.textContent) === 1 ? copy.claim : copy.claims;
+        return fold([summary.querySelector("strong")?.textContent, summary.querySelector("small")?.textContent,
+          summary.children[1]?.textContent, row.querySelector(".document-meta p")?.textContent].join(" "));
+      });
+      apply();
+    }
+    function apply() {
+      const terms = fold(input.value).split(" ").filter(Boolean);
+      let visible = 0;
+      records.forEach(({row, hit, refs, keys}, index) => {
+        const unmatched = terms.filter(term => !paths[index].includes(term));
+        row.hidden = !unmatched.every(term => keys.some(key => key.includes(term)));
+        if (!row.hidden) visible++;
+        const ref = !unmatched.length || row.hidden ? -1 : keys.findIndex(key => unmatched.some(term => key.includes(term)));
+        hit.hidden = ref < 0;
+        if (ref >= 0) hit.textContent = copy.reference + " · " + refs[ref];
+      });
+      clear.hidden = !input.value;
+      status.textContent = terms.length ? [visible, copy.of, records.length].join(" ") : "";
+      empty.hidden = visible !== 0;
+    }
+    // Returning through the vault link or browser Back restores this workspace's list.
+    const vaultPath = location.pathname;
+    input.value = vaultQueries.get(vaultPath) || "";
+    input.addEventListener("input", () => {
+      if (input.value) vaultQueries.set(vaultPath, input.value);
+      else vaultQueries.delete(vaultPath);
+      apply();
+    });
+    clear.addEventListener("click", () => {
+      input.value = "";
+      vaultQueries.delete(vaultPath);
+      apply();
+      input.focus();
+    });
+    refreshVault = localize;
+    localize();
+  }
+
   function bindPage() {
+    bindVault();
     materials = main.querySelector("#materials");
     sectionLinks = materials ? document.querySelectorAll(".nav-link[data-section]") : [];
     activeSection = "";
@@ -235,6 +341,8 @@
   history.scrollRestoration = "manual";
   addEventListener("scroll", scheduledSection, {passive: true});
   addEventListener("resize", scheduledSection);
+  addEventListener("particulars:preferences", () => refreshVault?.());
+  addEventListener("particulars:navigate", () => refreshVault?.());
   addEventListener("pageshow", scheduledSection);
   addEventListener("hashchange", () => {
     const target = anchorTarget(location.hash);
@@ -252,18 +360,17 @@
   });
 
   // Downloads, modified clicks and links opening other tabs stay native.
-  const switcher = document.querySelector(".workspace-switch");
-  if (switcher) {
+  for (const popup of document.querySelectorAll(".workspace-switch, .mobile-menu")) {
     document.addEventListener("pointerdown", event => {
-      if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
+      if (popup.open && !popup.contains(event.target)) popup.open = false;
     });
-    switcher.addEventListener("keydown", event => {
-      if (event.key !== "Escape" || !switcher.open) return;
+    popup.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !popup.open) return;
       event.preventDefault();
-      switcher.open = false;
-      switcher.querySelector("summary").focus();
+      popup.open = false;
+      popup.querySelector("summary").focus();
     });
-    window.addEventListener("pageshow", () => { switcher.open = false; });
+    window.addEventListener("pageshow", () => { popup.open = false; });
   }
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

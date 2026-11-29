@@ -25,7 +25,12 @@
   <ul>{% for group in review_kinds %}<li data-review-kind="{{ group.kind }}" {% if not group.n %}hidden{% endif %}><span>{{ finding_label(group.kind) }}</span> <b>{{ group.n }}</b></li>{% endfor %}</ul>
 </details>
 {% elif status_filter == 'notes' %}<p class="small review-breakdown" data-fr="Ces observations documentent le traitement des fichiers. Elles ne nécessitent aucune décision.">These observations record how files were handled. They require no decision.</p>{% endif %}
-<div class="flag-feedback" hidden data-flag-feedback tabindex="-1"><span role="status" data-verbatim></span> <a href="/flags?status=all" class="text-link" data-fr="Consulter le signalement">View flag</a></div>
+<div class="flag-feedback" id="decision-saved" data-flag-feedback tabindex="-1"
+     {% if receipt %}data-reviewed-id="{{ receipt.id }}" data-reviewed-status="{{ receipt.status }}" data-reviewed-at="{{ receipt.reviewed_at }}"{% else %}hidden{% endif %}>
+  <span role="status" data-verbatim>{% if receipt %}Decision saved. {{ state_labels[receipt.status][0] }}{% endif %}</span>
+  <a href="/flags?status=all{% if receipt %}#flag-{{ receipt.id }}{% endif %}" class="text-link" data-fr="Consulter le signalement" data-es="Ver alerta">View flag</a>
+  {% if receipt %}{% if receipt.next_id %}<a class="button primary" data-flag-next href="#flag-{{ receipt.next_id }}">Review next open flag</a>{% else %}<span class="small" data-flag-next-end>No open flags left in this list.</span>{% endif %}{% endif %}
+</div>
 <section class="panel" aria-label="Findings" data-flag-board="{{ status_filter }}" {% if public_demo %}data-flag-guides="{{ guides|tojson|forceescape }}"{% endif %}>
   <div class="index-head flag-cols" aria-hidden="true"><span>Finding / subject</span><span>Severity</span><span>Status</span><span></span></div>
   {% for f in flags %}
@@ -53,7 +58,7 @@
             ('resolve','Mark fixed','Marquer comme corrigé','Marcar como corregido',['confirmed','acknowledged']),
             ('reopen','Reopen flag','Rouvrir le signalement','Reabrir alerta',['confirmed','acknowledged','resolved','dismissed'])] %}
             {% if public_demo %}<button type="button" class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-flag-action="{{ action }}" data-fr="{{ fr }}" data-es="{{ es }}" {% if f.status not in available %}hidden{% endif %}>{{ label }}</button>
-            {% elif f.status in available %}<form method="post" action="/flag/{{ f.id }}/{{ action }}"><button class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-fr="{{ fr }}" data-es="{{ es }}">{{ label }}</button></form>{% endif %}
+            {% elif f.status in available %}<form method="post" action="/flag/{{ f.id }}/{{ action }}{% if f.queue == 'open' and status_filter in ('open', 'all') %}?return_queue={{ status_filter }}{% endif %}"><button class="button {{ 'primary' if action in ('confirm','resolve') else 'ghost' }}" data-fr="{{ fr }}" data-es="{{ es }}">{{ label }}</button></form>{% endif %}
           {% endfor %}
         </div>
         {% if public_demo %}<noscript>Enable JavaScript to record a flag decision on this device.</noscript>{% endif %}

@@ -59,6 +59,28 @@ def test_reading_copy_is_private_and_keeps_citation_verbatim(env, client):
     assert not reading(catalog(cfg.db_path), source + " revised")
 
 
+def test_followup_keeps_sent_date_and_leaves_dashboard_on_receipt(env, client):
+    conn, _ = env
+    route = "/evidence-request/PC-ISOPAD-40A"
+    claim = client.get(route).context["evidence_request"]["source_claim_id"]
+    data = {"source_claim_id": claim, "sent_on": "2026-11-22", "follow_up_on": "2026-11-29"}
+    assert client.post(route + "/follow-up/save", data={**data, "source_claim_id": claim + 1}).status_code == 409
+    assert client.post(route + "/follow-up/save", data={**data, "follow_up_on": "2026-11-21"}).status_code == 422
+    for _ in range(2):
+        assert client.post(route + "/follow-up/save", data=data).status_code == 303
+    assert conn.execute("SELECT count(*) FROM audit_log WHERE action='evidence:followup'").fetchone()[0] == 1
+    assert client.post(route + "/follow-up/save", data={**data, "sent_on": "2026-11-24", "follow_up_on": "2026-12-04"}).status_code == 303
+    waiting, = client.get("/").context["supplier_followups"]
+    assert waiting["followup"] == {"sent_on": "2026-11-22", "follow_up_on": "2026-12-04"}
+    assert client.post(route + "/follow-up/close", data={"source_claim_id": claim}).status_code == 303
+    assert not client.get("/").context["supplier_followups"]
+    assert client.post(route + "/follow-up/save", data=data).status_code == 303
+    assert client.post(route + "/receive", data={"title": "Reply", "text": "Attachment received."}).status_code == 303
+    assert not client.get("/").context["supplier_followups"]
+    assert client.get(route).context["evidence_request"]["followup"] == {"sent_on": "2026-11-22", "follow_up_on": None}
+    assert client.post(route + "/follow-up/save", data=data).status_code == 409
+
+
 def test_supplier_reply_requires_a_cited_decision_and_survives_rebuild(env, client):
     conn, _ = env
     component = "PC-ISOPAD-40A"

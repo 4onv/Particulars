@@ -7,6 +7,10 @@ Choose **English**, **Français** or **Español** in the header and tap the moon
 appearance. The phone remembers these settings for the loading screen, connection
 errors, and dossier-sharing messages.
 
+In **Document vault**, search by filename or purchase order and tap a row to open it.
+**Full document** opens a citation inside the app. Use the Android Back button or
+the iOS back gesture to return to your review.
+
 ## Run on your phone
 
 1. Install [Expo Go for SDK 58](https://expo.dev/go?sdkVersion=58) on the phone.

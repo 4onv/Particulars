@@ -2,6 +2,8 @@
 import hashlib
 import json
 import re
+from collections import Counter
+from datetime import date
 
 from .countries import COUNTRY_CODES
 from .db import audit, now
@@ -14,6 +16,10 @@ class RequestError(ValueError):
 
 
 def evidence_request(conn, product_line, component=None):
+    return next(_evidence_requests(conn, product_line, {component} if component is not None else None), None)
+
+
+def _evidence_requests(conn, product_line, components):
     """Only draft from a current invoice reference attributable to one material."""
     candidates = []
     for row in conn.execute(
@@ -29,13 +35,13 @@ def evidence_request(conn, product_line, component=None):
                         and item["type"] == "invoice_no"}
             if len(invoices) == 1:
                 candidates.append((row, ref, invoices.pop()))
+    claim_counts = Counter(ref["claim_id"] for _, ref, _ in candidates)
+    material_counts = Counter(row["component_item"] for row, _, _ in candidates)
     for row, ref, invoice in candidates:
         item = row["component_item"]
-        if component is not None and item != component:
+        if components is not None and item not in components:
             continue
-        if sum(candidate[1]["claim_id"] == ref["claim_id"] for candidate in candidates) != 1:
-            continue
-        if sum(candidate[0]["component_item"] == item for candidate in candidates) != 1:
+        if claim_counts[ref["claim_id"]] != 1 or material_counts[item] != 1:
             continue
         reply = conn.execute(
             "SELECT r.*, d.meta_json, c.status, c.quote, c.value AS country FROM supplier_responses r"
@@ -49,10 +55,14 @@ def evidence_request(conn, product_line, component=None):
             response["text"] = json.loads(reply["meta_json"])["pages"][0]
             stage = "verified" if reply["status"] == "approved" else "received"
         attachment, supplier = ref["raw"], row["supplier"]
-        return {
+        followup = conn.execute(
+            "SELECT sent_on, follow_up_on FROM supplier_followups WHERE product_line=? AND component=? AND source_claim_id=?",
+            (product_line, item, ref["claim_id"])).fetchone()
+        yield {
             "component": item, "description": row["description"], "supplier": supplier, "invoice": invoice,
             "attachment": attachment, "source_claim_id": ref["claim_id"], "source_doc_id": ref["doc_id"],
             "source_quote": ref["quote"], "stage": stage, "response": response,
+            "followup": dict(followup) if followup else None,
             "subject": f"Attachment {attachment} for invoice {invoice} · {item}",
             "subject_fr": f"Pièce jointe {attachment} pour la facture {invoice} · {item}",
             "subject_es": f"Documento adjunto {attachment} de la factura {invoice} · {item}",
@@ -72,7 +82,48 @@ def evidence_request(conn, product_line, component=None):
                      f"as the origin of this part? Please include the invoice and part numbers "
                      f"with your reply.\n\nThank you."),
         }
-    return None
+
+
+def waiting_for_supplier(conn, product_line):
+    """Only remind on the same current invoice reference and before receipt."""
+    components = {row["component"] for row in conn.execute(
+        "SELECT DISTINCT component FROM supplier_followups WHERE product_line=? AND follow_up_on IS NOT NULL",
+        (product_line,))}
+    if not components:
+        return []
+    waiting = [item for item in _evidence_requests(conn, product_line, components)
+               if item["stage"] == "draft" and item["followup"] and item["followup"]["follow_up_on"]]
+    return sorted(waiting, key=lambda item: (item["followup"]["follow_up_on"], item["supplier"], item["component"]))
+
+
+def record_followup(conn, product_line, request, sent_on, follow_up_on, action):
+    if request["stage"] != "draft":
+        raise RequestError("A reply is already on file for this request.", 409)
+    previous = request["followup"]
+    if action == "close" and not previous:
+        return
+    sent_on = previous["sent_on"] if previous else sent_on
+    if action == "close":
+        follow_up_on = None
+    elif action == "save":
+        try:
+            sent = date.fromisoformat(sent_on)
+            due = date.fromisoformat(follow_up_on)
+            if sent.isoformat() != sent_on or due.isoformat() != follow_up_on or due < sent:
+                raise ValueError
+        except ValueError:
+            raise RequestError("Choose a follow-up date on or after the date sent.")
+    else:
+        raise RequestError("Unknown follow-up action.")
+    record = {"sent_on": sent_on, "follow_up_on": follow_up_on}
+    if previous == record:
+        return
+    key = (product_line, request["component"], request["source_claim_id"])
+    conn.execute("INSERT INTO supplier_followups(product_line, component, source_claim_id, sent_on, follow_up_on)"
+                 " VALUES(?,?,?,?,?) ON CONFLICT(product_line, component, source_claim_id) DO UPDATE"
+                 " SET follow_up_on=excluded.follow_up_on", (*key, sent_on, follow_up_on))
+    audit(conn, "web-ui", "evidence:followup", "claim", request["source_claim_id"],
+          before=previous, after=record, commit=False)
 
 
 def receive_response(conn, product_line, request, title, text, previous_doc_id=None):
@@ -102,6 +153,8 @@ def receive_response(conn, product_line, request, title, text, previous_doc_id=N
          len(raw), now(), json.dumps({"pages": [text]}, ensure_ascii=False))).lastrowid
     conn.execute("INSERT INTO supplier_responses(doc_id, product_line, component, source_claim_id, title)"
                  " VALUES(?, ?, ?, ?, ?)", (doc, product_line, request["component"], request["source_claim_id"], title))
+    conn.execute("UPDATE supplier_followups SET follow_up_on=NULL WHERE product_line=? AND component=? AND source_claim_id=?",
+                 (product_line, request["component"], request["source_claim_id"]))
     audit(conn, "web-ui", "evidence:received", "doc", doc,
           after={"invoice": request["invoice"], "component": request["component"],
                  "source_claim_id": request["source_claim_id"]}, commit=False)

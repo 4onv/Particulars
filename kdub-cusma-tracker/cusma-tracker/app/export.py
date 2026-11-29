@@ -85,7 +85,8 @@ def build_dossier(conn, rules) -> dict:
         })
 
     flags = [dict(r) for r in conn.execute(
-        "SELECT id, kind, severity, subject_ref, message, status FROM flags ORDER BY severity, id")]
+        "SELECT f.id, f.kind, f.severity, f.subject_ref, f.message, f.status, d.sha256 AS source_sha256"
+        " FROM flags f LEFT JOIN docs d ON d.id=f.evidence_doc_id ORDER BY f.severity, f.id")]
     histories = flag_review_history(conn)
     for flag in flags:
         history = histories.get(flag["id"], [])

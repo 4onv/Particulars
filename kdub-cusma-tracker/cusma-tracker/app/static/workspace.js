@@ -13,7 +13,27 @@
     && typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
   if (autoPlay) root.classList.add("intro-pending");
 
+  function addRevisionLink() {
+    const path = location.pathname.slice(siteBase.pathname.length);
+    const saved = /^device-workspace\/([0-9a-f-]{36})\/$/.exec(path);
+    const slot = saved?.[1] || (path === "workspaces/rivage/" ? "rivage" : "");
+    const actions = document.querySelector(".dashboard .page-heading .actions");
+    if (!slot || !actions || actions.querySelector("[data-compare-revision]")) return;
+    const link = document.createElement("a");
+    link.className = "button ghost";
+    link.rel = "external";
+    link.dataset.compareRevision = "";
+    link.href = new URL("#compare-" + slot, siteBase);
+    link.dataset.fr = "Comparer un ZIP mis à jour";
+    link.dataset.es = "Comparar ZIP actualizado";
+    link.dataset.en = "Compare replacement ZIP";
+    link.textContent = link.dataset[root.lang] || link.dataset.en;
+    actions.append(link);
+  }
+  window.addEventListener("particulars:navigate", addRevisionLink);
+
   document.addEventListener("DOMContentLoaded", () => {
+    addRevisionLink();
     const intro = document.getElementById("intro");
     if (intro && autoPlay) {
       const stage = intro.querySelector(".phone-stage");

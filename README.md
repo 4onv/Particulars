@@ -87,6 +87,19 @@ same review. Choose **Full document** to see every linked finding and its review
 status. **Back to flag #…** reopens the exact finding, including when the document
 was opened in a separate tab.
 
+In **Document vault**, search for a filename, folder or extracted reference. Try
+`PO-26-0211` in Bramhaven to find the invoice carrying that purchase order.
+After a flag decision, **Review next open flag** stays within the current search.
+
+After contacting a supplier, open the evidence request, choose **Mark request sent**,
+and record the sent and follow-up dates. **Supplier follow-ups** on the dashboard
+shows whom to contact and when. Receiving the reply clears the reminder.
+
+To compare supplier deliveries, choose **Compare replacement ZIP** on a saved workspace
+and select the complete revised archive for the same product. Open a finding in either
+version to see its sources. Both versions remain available on this device.
+[Try the comparison with Rivage’s revised sample ZIP](https://4onv.github.io/Particulars/#compare-rivage).
+
 Choose **Confirm issue** when the finding needs follow-up, or **Dismiss flag** if it
 doesn’t apply. A confirmed issue can be marked fixed, and a closed flag can be reopened.
 Open a flag and look under **Decision history** to see when it was confirmed, dismissed, fixed or reopened. The public examples and ZIP workspaces save decisions and their timestamps in the current browser. GitHub Pages does not collect a reviewer’s IP address. A private server can optionally record the connection address for its operator.

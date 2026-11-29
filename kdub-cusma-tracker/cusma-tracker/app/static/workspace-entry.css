@@ -50,6 +50,32 @@
 .saved-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; border-bottom: 1px solid var(--line) }
 .entry-sample-list .saved-row a { padding: 12px 0; border: 0; overflow-wrap: anywhere }
 .saved-row button { padding: 6px 0 }
+.saved-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px }
+.entry-sample-list .saved-actions a, .saved-actions .entry-forget { font-size: 13px; margin: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px }
+.revision-intake { width: 100%; padding: 14px; border-inline-start: 3px solid var(--brass); background: var(--panel); border-radius: 4px }
+.revision-intake p, .revision-report > p { margin: 7px 0; color: var(--muted) }
+.revision-intake a { display: inline-block; margin: 5px 12px 0 0; text-decoration: underline }
+.revision-report { margin-top: 32px; padding: clamp(16px,3vw,32px); border: 1px solid var(--line); background: var(--panel); border-radius: 15px; overflow-wrap: anywhere; scroll-margin-top: 16px }
+.revision-intake[hidden], .revision-intake [hidden], .revision-report[hidden] { display: none }
+.revision-report h2 { margin: 0 }
+.revision-versions { display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 600; font-size: 14px; margin: 15px 0 6px }
+.revision-groups { margin: 18px 0; border-top: 1px solid var(--line) }
+.revision-group { border-bottom: 1px solid var(--line) }
+.revision-summary { padding: 13px 2px; display: flex; align-items: center; gap: 12px }
+.revision-summary strong { margin-inline-start: auto; font-variant-numeric: tabular-nums }
+details.revision-group > summary::before { content: "›"; font-size: 17px; width: 10px; line-height: 1 }
+details.revision-group[open] > summary::before { transform: rotate(90deg) }
+.revision-group ul { list-style: none; margin: 0; padding: 0 0 12px 22px }
+.revision-group li { padding: 10px 0 }
+.revision-group p { margin: 3px 0; line-height: 1.48 }
+.revision-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px }
+.revision-group .revision-links a { padding: 5px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--brass) }
+@media(max-width:670px) {
+  .saved-row { grid-template-columns: minmax(0,1fr); gap: 0; padding: 6px 0 }
+  .saved-actions { justify-content: flex-start }
+  .entry-sample-list .saved-actions a, .saved-actions .entry-forget { min-height: 44px; padding: 10px 2px }
+  .revision-group .revision-links a { min-height: 44px; display: inline-flex; align-items: center }
+}
 .import-options label { display: block; font-weight: 550; margin: 10px 0 4px }
 .import-options input:not([type="checkbox"]),.import-options textarea { display: block; width: min(100%,390px); padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit }
 @media(max-width: 670px) {

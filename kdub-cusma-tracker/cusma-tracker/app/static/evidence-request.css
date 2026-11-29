@@ -23,6 +23,30 @@
 .request-replace { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px }
 .request-replace > summary { width: fit-content; font-weight: 550 }
 .request-replace > p { margin-top: 8px; color: var(--muted) }
+.followup-panel > p { margin: 5px 0 14px; color: var(--muted) }
+.followup-panel [role=status]:empty, .followup-panel [data-followup-storage]:empty { display: none }
+.followup-panel [role=status]:not(:empty), .followup-panel [data-followup-storage]:not(:empty) { display: block; margin: 10px 0 0; color: var(--muted); font-size: 12px }
+.followup-form { display: flex; align-items: end; flex-wrap: wrap; gap: 10px }
+.followup-form label { display: grid; min-width: 0; gap: 4px; font-size: 13px; font-weight: 550 }
+.followup-form label[hidden], .followup-controls[hidden], .followup-list[hidden] { display: none }
+.followup-form input[type=date] { color: var(--ink); font: inherit; padding: 8px 10px; min-height: 44px; border: 1px solid var(--line); background: var(--field,white); border-radius: 7px; min-width: 0 }
+.followup-form button, .followup-close button { min-height: 44px }
+.followup-close { margin-top: 4px }
+.followup-list { margin-bottom: 18px }
+.followup-list ul { list-style: none; padding: 0; margin: 8px 0 0 }
+.followup-list li + li { border-top: 1px solid var(--line) }
+.followup-list a { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px 18px; padding: 10px 0; color: var(--ink); text-decoration: none; min-height: 44px }
+.followup-list a:hover strong { text-decoration: underline }
+.followup-list a span { min-width: 0; overflow-wrap: anywhere }
+.followup-list small { display: block; color: var(--muted); font-size: 12px }
+.followup-list time { font-size: 13px; color: var(--muted) }
+.followup-list .due-now { color: var(--brass); font-weight: 650 }
+@media (max-width: 530px) {
+  .followup-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end }
+  .followup-form button { grid-column: 1/-1 }
+  .followup-form label[hidden] + label { grid-column: 1/-1 }
+  .followup-list a { align-items: start; flex-direction: column }
+}
 @media (max-width: 800px) { .request-layout { grid-template-columns: minmax(0,1fr) } .request-context .request-icon { display: none } .request-context .request-meta { grid-template-columns: repeat(2,minmax(0,1fr)) } }
 
 html:lang(en) [data-reading-lang]:not([data-reading-lang="en"]),

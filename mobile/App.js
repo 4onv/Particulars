@@ -113,12 +113,20 @@ function Workspace({ labels, palette, theme, onPreferences }) {
     containerStyle={{ backgroundColor: palette.paper }}
     startInLoadingState
     renderLoading={() => <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: palette.paper }]}>
-      <ActivityIndicator accessibilityLabel={labels.loading} color={palette.brass} />
+      <ActivityIndicator accessible={false} color={palette.brass} />
+      <Text accessibilityLiveRegion="polite" style={[styles.loadingLabel, { color: palette.muted }]}>{labels.loading}</Text>
     </View>}
     allowsBackForwardNavigationGestures
     contentInsetAdjustmentBehavior="never"
     originWhitelist={["*"]}
     onShouldStartLoadWithRequest={({ url }) => inWorkspace(url, workspace)}
+    onOpenWindow={({ nativeEvent: { targetUrl } }) => {
+      // A full citation opens in a separate tab on desktop. Keep the same
+      // on-device workspace and native Back history when opened on a phone.
+      if (inWorkspace(targetUrl, workspace)) {
+        web.current?.injectJavaScript(`window.location.assign(${JSON.stringify(targetUrl)}); true;`);
+      }
+    }}
     onNavigationStateChange={({ url, canGoBack: back }) => {
       if (inWorkspace(url, workspace)) lastPage.current = url;
       canGoBack.current = back;
@@ -174,6 +182,7 @@ const styles = StyleSheet.create({
   frame: { flex: 1 },
   web: { flex: 1 },
   loading: { alignItems: "center", justifyContent: "center" },
+  loadingLabel: { marginTop: 12, fontSize: 15, fontWeight: "500" },
   recovery: { flex: 1, justifyContent: "center", alignItems: "flex-start", padding: 28 },
   heading: { fontSize: 27, fontWeight: "600", letterSpacing: -0.8 },
   detail: { marginVertical: 14, fontSize: 16, lineHeight: 24 },

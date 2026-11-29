@@ -1,10 +1,26 @@
 from contextlib import closing
+import json
 
 from fastapi.testclient import TestClient
 from lxml import html
 
 from app.db import connect
 from app.server import create_app
+
+
+def test_vault_indexes_linked_part_without_exposing_quarantined_references(env):
+    conn, cfg = env
+    withheld = conn.execute("SELECT id FROM docs WHERE json_extract(meta_json,'$.sensitive')=1").fetchone()[0]
+    conn.execute("INSERT INTO claims(doc_id,subject_type,subject_ref,predicate,value) VALUES(?,?,?,?,?)",
+                 (withheld, "doc", str(withheld), "invoice_no", "WITHHELD-TEST-REF"))
+    conn.commit()
+    with TestClient(create_app(cfg)) as client:
+        response = client.get("/docs")
+        assert response.status_code == 200
+        assert "WITHHELD-TEST-REF" not in response.text
+        page = html.fromstring(response.text)
+        invoice, = page.xpath("//details[.//strong[text()='inv_NL-26-1107.txt']]")
+        assert "RM-STL-HR-476" in json.loads(invoice.get("data-document-refs"))
 
 
 def test_document_links_both_origin_sources_and_duplicate_pair(env):

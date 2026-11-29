@@ -11,6 +11,10 @@
   const products = document.getElementById("product-select");
   const cancel = document.getElementById("cancel-analysis");
   const notice = document.getElementById("pack-status");
+  const revisionIntake = document.getElementById("revision-intake");
+  const reportPanel = document.getElementById("revision-report");
+  const revisions = window.ParticularsRevisions;
+  const rivage = {slot: "rivage", workspace: "Rivage Cycle Works", product: "RC-P18", archive: "rivage.zip"};
   const dropHint = document.querySelector(".entry-drop-hint");
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const MB = 1024 * 1024;
@@ -19,6 +23,10 @@
   let analysis;
   let busy = false;
   let message;
+  let comparisonBase, visibleReport, routeGeneration = 0;
+
+  const workspaceURL = meta => meta.slot === rivage.slot ? new URL("workspaces/rivage/", site) : new URL(meta.slot + "/", reader);
+  const findWorkspace = slot => slot === rivage.slot ? rivage : library.find(item => item.slot === slot);
 
   function t(en, fr, es) {
     return ({en, fr, es})[document.documentElement.lang] ?? en;
@@ -42,16 +50,34 @@
       const name = document.createElement("strong");
       name.textContent = meta.workspace;
       const details = document.createElement("small");
-      details.textContent = [meta.product, meta.materials + t(" materials", " matières", " materiales"), meta.documents + t(" documents", " documents", " documentos")].join(" · ");
+      details.textContent = [meta.product, meta.archive, meta.materials + t(" materials", " matières", " materiales"), meta.documents + t(" documents", " documents", " documentos")].filter(Boolean).join(" · ");
       text.append(name, details);
+      if (meta.previousSlot || library.some(item => item.previousSlot === meta.slot)) {
+        const date = document.createElement("small");
+        date.textContent = new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle:"medium", timeStyle:"short"}).format(meta.updated);
+        text.append(date);
+      }
       link.append(text);
+      const actions = document.createElement("div");
+      actions.className = "saved-actions";
+      const compare = document.createElement("a");
+      compare.href = "#compare-" + meta.slot;
+      compare.textContent = t("Compare replacement ZIP", "Comparer un ZIP mis à jour", "Comparar ZIP actualizado");
+      actions.append(compare);
+      if (meta.previousSlot && findWorkspace(meta.previousSlot)) {
+        const result = document.createElement("a");
+        result.href = "#comparison-" + meta.slot;
+        result.textContent = t("View comparison", "Voir la comparaison", "Ver comparación");
+        actions.append(result);
+      }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "entry-forget";
       remove.dataset.remove = meta.slot;
       remove.textContent = t("Remove", "Retirer", "Quitar");
       remove.setAttribute("aria-label", remove.textContent + " " + meta.workspace + " " + meta.product);
-      row.append(link, remove);
+      actions.append(remove);
+      row.append(link, actions);
       savedList.append(row);
     }
   }
@@ -59,6 +85,7 @@
   function setBusy(value) {
     busy = value;
     pick.disabled = value;
+    document.getElementById("revision-cancel").disabled = value;
     document.getElementById("scan-ocr").disabled = value;
     savedList.inert = value;
   }
@@ -94,9 +121,67 @@
     store.delete(IDBKeyRange.bound([slot], [slot, []]));
     for (const [path, content] of Object.entries(files)) store.put(content, [slot, decodeURIComponent(path)]);
     const metadata = tx.objectStore("meta");
+    if (meta?.previousSlot && meta.previousSlot !== rivage.slot) {
+      const parent = metadata.get(meta.previousSlot);
+      parent.onsuccess = () => { if (!parent.result) tx.abort(); };
+    }
     if (meta) metadata.put(meta, slot);
     else metadata.delete(slot);
     return done;
+  }
+
+  async function readDossier(meta) {
+    let source;
+    if (meta.slot === rivage.slot) {
+      const response = await fetch(new URL(revisions.dossierPath, workspaceURL(meta)));
+      if (response.ok) source = await response.text();
+    } else {
+      const connection = await storage();
+      source = await requestResult(connection.transaction("files").objectStore("files").get([meta.slot, revisions.dossierPath]));
+    }
+    return revisions.parse(source, meta.product);
+  }
+
+  function displayTarget() {
+    revisionIntake.hidden = !comparisonBase;
+    if (!comparisonBase) return;
+    document.getElementById("revision-target").textContent =
+      t("Compare with ", "Comparer avec ", "Comparar con ") + (comparisonBase.archive || comparisonBase.workspace) + " · " + comparisonBase.product;
+    document.getElementById("revision-example").hidden = comparisonBase.slot !== rivage.slot;
+  }
+
+  async function revisionRoute() {
+    const generation = ++routeGeneration;
+    const match = /^#(compare|comparison)-([a-z0-9-]+)$/i.exec(location.hash);
+    const selected = match && findWorkspace(match[2]);
+    const earlier = selected?.previousSlot && findWorkspace(selected.previousSlot);
+    comparisonBase = match?.[1] === "compare" ? selected : null;
+    visibleReport = null;
+    reportPanel.hidden = true;
+    displayTarget();
+    if (!match) return;
+    try {
+      if (!selected) throw new Error("revision-dossier");
+      if (comparisonBase) {
+        if (selected.settings) {
+          document.getElementById("column-aliases").value = selected.settings.columns || "";
+          document.getElementById("supplier-aliases").value = selected.settings.suppliers || "";
+          document.getElementById("scan-ocr").checked = selected.settings.ocr === true;
+        }
+        pick.focus();
+        revisionIntake.scrollIntoView({block:"center"});
+        return;
+      }
+      if (!earlier) throw new Error("revision-dossier");
+      const [before, after] = await Promise.all([readDossier(earlier), readDossier(selected)]);
+      if (generation !== routeGeneration) return;
+      visibleReport = {previous:earlier, latest:selected, before, after, baseURL:workspaceURL(earlier), latestURL:workspaceURL(selected)};
+      revisions.render(reportPanel, visibleReport);
+      reportPanel.focus({preventScroll:true});
+      reportPanel.scrollIntoView({block:"start"});
+    } catch (error) {
+      if (generation === routeGeneration) { showError(error); notice.scrollIntoView({block:"center"}); }
+    }
   }
 
   async function workerReady() {
@@ -196,15 +281,26 @@
     return '<!doctype html><html lang="en" data-view="' + view + '"><head>' + headMarkup + title.outerHTML + "</head><body>" + body.innerHTML + "</body></html>";
   }
 
-  async function install(pack) {
+  async function install(pack, archive, requestedBase) {
     if (pack.format !== "particulars-workspace" || pack.version !== 1 ||
         typeof pack.workspace !== "string" || typeof pack.product !== "string" ||
         ![pack.documents, pack.materials].every(n => Number.isSafeInteger(n) && n >= 0) ||
         !pack.files || typeof pack.files !== "object" || Array.isArray(pack.files) || !Object.hasOwn(pack.files, "index.html")) throw new Error("format");
     const keys = Object.keys(pack.files);
     if (keys.length > 15000 || !keys.every(validPath) || new Set(keys.map(decodeURIComponent)).size !== keys.length) throw new Error("format");
-    const existing = library.find(meta => meta.workspace === pack.workspace && meta.product === pack.product);
-    const slot = existing?.slot || crypto.randomUUID();
+    let existing = requestedBase || library.find(meta => meta.workspace === pack.workspace && meta.product === pack.product);
+    if (existing) {
+      if (existing.product !== pack.product) throw new Error("revision-product");
+      try {
+        await readDossier(existing);
+        revisions.parse(pack.files[revisions.dossierPath], pack.product);
+      } catch (error) {
+        // A regular import of an older prepared pack can still open as its own workspace.
+        if (requestedBase || error.message !== "revision-dossier") throw error;
+        existing = null;
+      }
+    }
+    const slot = crypto.randomUUID();
     activeReader = new URL(slot + "/", reader);
     let lastPaint = performance.now();
     for (let index = 0; index < keys.length; index++) {
@@ -220,10 +316,17 @@
       }
     }
     await workerReady();
-    const {workspace, product, materials, documents} = pack;
-    const meta = {workspace, product, materials, documents, slot, updated: Date.now()};
+    const {product, materials, documents} = pack;
+    const meta = {workspace:existing?.workspace || pack.workspace, product, materials, documents, slot, archive, updated:Date.now(),
+      settings:{columns:document.getElementById("column-aliases").value, suppliers:document.getElementById("supplier-aliases").value, ocr:document.getElementById("scan-ocr").checked}};
+    if (existing) meta.previousSlot = existing.slot;
     await replaceFiles(slot, pack.files, meta);
-    location.assign(activeReader.href + "#tour");
+    if (existing) {
+      library.unshift(meta);
+      showSaved();
+      announce("Updated ZIP saved on this device.", "ZIP mis à jour enregistré sur cet appareil.", "ZIP actualizado guardado en este dispositivo.");
+      location.hash = "comparison-" + slot;
+    } else location.assign(activeReader.href + "#tour");
   }
 
   function showError(error) {
@@ -234,6 +337,8 @@
     else if (error.message === "size" || error.name === "QuotaExceededError") announce("This workspace exceeds the browser’s storage limit. Open it in the local tracker.", "Cet espace dépasse la capacité de stockage du navigateur. Ouvrez-le dans l’application locale.", "Este espacio de trabajo supera el límite de almacenamiento del navegador. Ábrelo en la aplicación local.");
     else if (error.message === "mapping") announce("Use one mapping per line, in the form field = source heading.", "Inscrivez une correspondance par ligne sous la forme champ = en-tête source.", "Escribe una correspondencia por línea con el formato campo = encabezado de origen.");
     else if (error.message === "cancel") announce("Analysis cancelled.", "Analyse annulée.", "Análisis cancelado.");
+    else if (error.message === "revision-product") announce("Choose the updated full ZIP for the same assembly.", "Choisissez le ZIP complet mis à jour pour le même assemblage.", "Elige el ZIP completo actualizado del mismo ensamble.");
+    else if (error.message === "revision-dossier") announce("This comparison needs both saved versions and their evidence dossiers. Reopen or reimport the earlier ZIP.", "Cette comparaison nécessite les deux versions et leurs dossiers de justificatifs. Rouvrez ou réimportez le premier ZIP.", "Esta comparación requiere las dos versiones y sus expedientes. Vuelve a abrir o importar el ZIP anterior.");
     else if (error.message === "runtime") announce("The analysis engine could not start. Reconnect, reload this page and try again.", "Le moteur d’analyse n’a pas démarré. Reconnectez-vous, rechargez la page et réessayez.", "El motor de análisis no pudo iniciarse. Vuelve a conectarte, recarga la página e inténtalo de nuevo.");
     else announce("This workspace could not be opened. Check the ZIP and try again.", "Impossible d’ouvrir cet espace. Vérifiez le ZIP, puis réessayez.", "No se pudo abrir este espacio de trabajo. Revisa el ZIP e inténtalo de nuevo.");
   }
@@ -264,8 +369,9 @@
     rendering: ["Building the evidence workspace…", "Création de l’espace de justificatifs…", "Creando el espacio de trabajo con la evidencia…"]
   };
 
-  function analyze(file) {
+  function analyze(file, baseline) {
     const settings = options();
+    if (baseline) { settings.name = baseline.workspace; settings.product = baseline.product; }
     const worker = new Worker(new URL(document.body.dataset.importWorker || "static/import-worker.js", site), {type: "module"});
     return new Promise((resolve, reject) => {
       analysis = {worker, reject};
@@ -278,6 +384,7 @@
           const counts = data.total ? " " + data.current + "/" + data.total : "";
           announce(...labels.map(label => label + counts));
         } else if (data.type === "products") {
+          if (baseline && !data.products.includes(baseline.product)) { reject(new Error("revision-product")); return; }
           products.replaceChildren(...data.products.map(code => new Option(code, code)));
           selection.hidden = false;
           products.focus();
@@ -313,6 +420,7 @@
   async function openFiles(files) {
     if (busy || !files.length) return;
     setBusy(true);
+    const baseline = comparisonBase;
     notice.classList.remove("is-error");
     try {
       if (files.some(file => !/\.zip$/i.test(file.name))) throw new Error("type");
@@ -323,7 +431,7 @@
       if (header.byteLength < 4 || ![0x04034b50, 0x06054b50].includes(new DataView(header).getUint32(0, true))) throw new Error("type");
       if (!window.DOMPurify?.isSupported || !window.indexedDB || !navigator.serviceWorker) throw new Error("worker");
       if (file.size > 256 * MB) throw new Error("size");
-      await install(await analyze(file));
+      await install(await analyze(file, baseline), file.name, baseline);
     } catch (error) {
       if (error.message === "analysis") {
         notice.classList.add("is-error");
@@ -398,20 +506,35 @@
       if (!confirm(t("Remove this workspace from this browser?", "Retirer cette copie de ce navigateur ?", "¿Quitar este espacio de trabajo de este navegador?"))) return;
       await replaceFiles(action.dataset.remove, {}, null);
       try {
-        const prefix = "particulars.flags:" + new URL(action.dataset.remove + "/", reader).pathname + ":";
-        Object.keys(localStorage).filter(key => key.startsWith(prefix)).forEach(key => localStorage.removeItem(key));
+        const suffix = new URL(action.dataset.remove + "/", reader).pathname + ":";
+        const prefixes = ["particulars.flags:", "particulars.followups:"].map(name => name + suffix);
+        Object.keys(localStorage).filter(key => prefixes.some(prefix => key.startsWith(prefix))).forEach(key => localStorage.removeItem(key));
       } catch { /* The workspace can be removed when preferences storage is disabled. */ }
       library = library.filter(meta => meta.slot !== action.dataset.remove);
       showSaved();
+      if ([comparisonBase?.slot, visibleReport?.previous.slot, visibleReport?.latest.slot].includes(action.dataset.remove)) location.hash = "saved-area";
     } catch (error) { showError(error); } finally { setBusy(false); }
   });
-  window.addEventListener("particulars:preferences", () => { showSaved(); if (message) announce(...message); });
+  window.addEventListener("particulars:preferences", () => {
+    showSaved(); displayTarget();
+    if (visibleReport) revisions.render(reportPanel, visibleReport);
+    if (message) announce(...message);
+  });
+  window.addEventListener("hashchange", revisionRoute);
+  savedList.addEventListener("click", event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash && !busy && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      revisionRoute();
+    }
+  });
+  document.getElementById("revision-cancel").addEventListener("click", () => { location.hash = "saved-area"; });
   async function restore() {
     if (!window.indexedDB || busy) return;
     try {
       const connection = await storage();
       const all = await requestResult(connection.transaction("meta").objectStore("meta").getAll());
-      if (!busy) { library = all.filter(meta => meta.slot).sort((a,b) => b.updated - a.updated); showSaved(); }
+      if (!busy) { library = all.filter(meta => meta.slot).sort((a,b) => b.updated - a.updated); showSaved(); await revisionRoute(); }
     } catch { /* Public sample links remain available when local storage is disabled. */ }
   }
   window.addEventListener("pageshow", restore);

@@ -3,7 +3,7 @@
 Open the evidence workspace on an iPhone or Android phone. The app starts on the
 [public demo](https://4onv.github.io/Particulars/), uses the same material and review
 pages as the website, and opens the phone’s share sheet for JSON and CSV dossiers.
-Choose **English** or **Français** in the header and tap the moon to switch
+Choose **English**, **Français** or **Español** in the header and tap the moon to switch
 appearance. The phone remembers these settings for the loading screen, connection
 errors, and dossier-sharing messages.
 

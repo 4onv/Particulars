@@ -15,6 +15,8 @@
 
 {% macro finding_label(kind) -%}
 {% set labels = {
+  'CONFLICT_ORIGIN': ('Conflicting origins', 'Origines contradictoires', 'Orígenes contradictorios'),
+  'UNKNOWN_ORIGIN': ('Origin needs evidence', 'Origine à documenter', 'Falta evidencia del origen'),
   'UNREADABLE_DOCUMENT': ('File needs readable text', 'Texte du fichier à obtenir','El archivo necesita texto legible'),
   'MISSING_DOCUMENT': ('Unmatched document reference', 'Référence sans document correspondant','Referencia sin documento correspondiente'),
   'NO_TRADE_CONTENT': ('No trade claim extracted', 'Aucune déclaration commerciale extraite','No se extrajo ninguna declaración comercial')

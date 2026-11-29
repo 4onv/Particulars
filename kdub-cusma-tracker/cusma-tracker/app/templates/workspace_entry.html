@@ -1,4 +1,4 @@
-{% from 'ui.html' import wordmark %}
+{% from 'ui.html' import wordmark, icon %}
 {% macro asset(name) %}{{ assets.get(name, 'static/' ~ name) }}{% endmacro %}
 <!doctype html>
 <html lang="en" data-view="overview" data-show-intro>
@@ -33,22 +33,17 @@
   </template>
   <section class="entry-hero" aria-labelledby="entry-title">
     <div class="entry-copy">
-      <p class="entry-caption" data-fr="Espaces d’entreprise">Company workspaces</p>
-      <h1 id="entry-title" data-fr="Suivre l’origine des pièces">Trace your parts</h1>
-      <p class="entry-lead" data-fr="D’où vient chaque pièce, et quel document le prouve ?">Where does each part come from, and which document proves it?</p>
-      <p class="entry-detail" data-fr="Regroupez votre nomenclature et vos documents fournisseurs dans un ZIP. Particulars relie chaque pièce aux factures et déclarations qui en indiquent l’origine.">Put your bill of materials and supplier records in one ZIP. Particulars links each part to the invoices and declarations that identify its origin.</p>
+      <h1 id="entry-title" data-fr="Suivre l’origine des pièces" data-es="Rastrea el origen de tus piezas">Trace your parts</h1>
+      <p class="entry-lead" data-fr="Retrouvez le pays d’origine de chaque pièce et le document du fournisseur qui le confirme." data-es="Encuentra el país de origen de cada pieza y el documento del proveedor que lo respalda.">Find each part’s country of origin and the supplier document that proves it.</p>
+      <a class="button primary entry-quick-demo" href="workspaces/bramhaven/#tour">{{ icon('player-play')|replace('/static/', 'static/') }}<span data-fr="Ouvrir la démo Bramhaven" data-es="Abrir la demo de Bramhaven">Open the Bramhaven demo</span></a>
       <div class="entry-intake js-only" id="zip-intake">
         <div class="entry-dropzone" role="group" aria-labelledby="drop-title">
           <svg class="upload-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
           <div><strong id="drop-title" data-fr="Déposez votre ZIP ici">Drop your ZIP here</strong>
             <span data-fr="L’analyse se fait sur cet appareil.">Analysis runs on this device.</span></div>
-          <button class="button primary" id="pick-pack" type="button" aria-describedby="drop-title" data-fr="Choisir un ZIP">Choose ZIP</button>
+          <button class="button" id="pick-pack" type="button" aria-describedby="drop-title" data-fr="Choisir un ZIP">Choose ZIP</button>
           <input type="file" hidden id="pack-file" accept=".zip">
         </div>
-        <label class="scan-option"><input type="checkbox" id="scan-ocr" aria-describedby="scan-hint">
-          <span data-fr="Lire les documents numérisés avec la ROC">Read scanned documents with OCR</span></label>
-        <small id="scan-hint" data-fr="La reconnaissance de texte en français, en anglais et en espagnol s’exécute sur cet appareil et peut prendre quelques minutes." data-es="El reconocimiento de texto en inglés, francés y español se ejecuta en este dispositivo y puede tardar unos minutos.">English, French and Spanish text recognition runs on this device and can take a few minutes.</small>
-        <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
       </div>
       <div class="entry-selection" id="choose-product" hidden>
         <label for="product-select" data-fr="Choisissez l’assemblage à analyser">Choose the assembly to analyze</label>
@@ -61,6 +56,7 @@
       <details class="entry-help"><summary data-fr="Que doit contenir mon ZIP ?">What belongs in the ZIP?</summary>
         <p data-fr="Ajoutez la nomenclature avec les identifiants de pièces et les quantités, puis les factures ou certificats fournisseurs. Vous pouvez garder votre structure de dossiers.">Include the bill of materials with part IDs and quantities, plus any supplier invoices or certificates. Keep your existing folder structure.</p>
           <p data-fr="Le navigateur lit les fichiers CSV, TSV, XLSX, DOCX, EML, texte et PDF avec texte sélectionnable. Activez la reconnaissance optique de caractères (ROC) pour les images et les pages PDF numérisées prises en charge. Vérifiez toujours le texte reconnu dans le document original.">The browser reads CSV, TSV, XLSX, DOCX, EML, plain text and PDFs with selectable text. Turn on optical character recognition (OCR) for supported images and scanned PDF pages. Check recognized text against the original.</p>
+        <a class="sample-zip" download href="examples/rivage.zip" data-fr="Télécharger un ZIP d’exemple">Download a sample ZIP</a>
         <a href="https://github.com/4onv/Particulars/blob/kdub-cusma-tracker/kdub-cusma-tracker/cusma-tracker/README.md#open-an-event-workspace" data-fr="Formats, correspondances et import local">File formats, column mapping and local import</a>
       </details>
       <details class="entry-help"><summary data-fr="Comment le pays est-il établi ?">How is a country attributed?</summary>
@@ -68,6 +64,9 @@
         <p data-fr="Le graphique compte chaque matière une fois. Comparez les pays signalés et documentés, puis ouvrez une citation pour vérifier le rapprochement.">The country chart counts each material once. Compare reported and documented origins, then open a citation to check the match.</p>
       </details>
       <details class="entry-help import-options"><summary data-fr="Réglages d’import facultatifs">Optional import settings</summary>
+        <label class="scan-option"><input type="checkbox" id="scan-ocr" aria-describedby="scan-hint">
+          <span data-fr="Lire les documents numérisés avec la ROC">Read scanned documents with OCR</span></label>
+        <small id="scan-hint" data-fr="La reconnaissance de texte en français, en anglais et en espagnol s’exécute sur cet appareil et peut prendre quelques minutes." data-es="El reconocimiento de texto en inglés, francés y español se ejecuta en este dispositivo y puede tardar unos minutos.">English, French and Spanish text recognition runs on this device and can take a few minutes.</small>
         <label for="company-name" data-fr="Nom de l’entreprise">Company name</label>
         <input id="company-name" maxlength="100" placeholder="Use archive name" data-fr-placeholder="Utiliser le nom de l’archive">
         <label for="column-aliases" data-fr="Colonnes personnalisées de la nomenclature">Custom BOM headings</label>
